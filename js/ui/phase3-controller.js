@@ -310,12 +310,9 @@ export function createPhase3Controller(api) {
   let browseLoadToken = 0;
 
   function isAndroidBrowse() {
-    return (
-      Boolean(api.desktopBridge?.isAndroid) &&
-      !uiState.librarySearch &&
-      uiState.libraryType === 'all' &&
-      !uiState.libraryFolderFilter
-    );
+    // Android always browses folder by folder: a folder list first, then the files of the folder you open.
+    // Only an active search switches to a flat result list across every folder.
+    return Boolean(api.desktopBridge?.isAndroid) && !uiState.librarySearch;
   }
 
   async function loadBrowseLevel() {
@@ -428,7 +425,11 @@ export function createPhase3Controller(api) {
 
 const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
 
-  function buildBrowseFolderRow(iconLabel, name, subtitle, onOpen) {
+  function libKindAllowed(kind) {
+    return uiState.libraryType === 'all' || uiState.libraryType === kind;
+  }
+
+  function buildBrowseFolderRow(iconLabel, name, subtitle, onOpen, onRemove) {
     const row = document.createElement('div');
     row.className = 'track-row lib-track-row lib-browse-folder';
     row.setAttribute('role', 'option');
@@ -449,6 +450,19 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       infoCell.appendChild(subSpan);
     }
     row.append(iconCell, infoCell);
+    if (typeof onRemove === 'function') {
+      const rem = document.createElement('button');
+      rem.type = 'button';
+      rem.className = 'lib-folder-act is-danger';
+      rem.title = p3t('libRemoveFolder');
+      rem.setAttribute('aria-label', p3t('libRemoveFolder'));
+      rem.textContent = '×';
+      rem.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onRemove();
+      });
+      row.appendChild(rem);
+    }
     row.addEventListener('click', onOpen);
     row.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -478,11 +492,30 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
 
     if (!libraryNav.isBrowsing()) {
       // Roots view: the folders the user has granted, not their contents
+      const cachedFolders = libraryManager.getFolders();
       for (const root of roots) {
+        const cached = cachedFolders.find((f) => f.path === root.treeUri);
+        const cachedItems = Array.isArray(cached?.items) ? cached.items : null;
+        let subtitle = '';
+        if (cachedItems) {
+          const n = cachedItems.filter((it) => libKindAllowed(it.kind)).length;
+          if (n === 0 && uiState.libraryType !== 'all') continue;
+          subtitle = n + ' ' + p3t(n === 1 ? 'libItemOne' : 'libItemMany');
+        }
         frag.appendChild(
-          buildBrowseFolderRow(LIB_FOLDER_ICON_SVG, root.name, '', () => {
-            if (libraryNav.enterRoot(root.treeUri)) loadBrowseLevel();
-          })
+          buildBrowseFolderRow(
+            LIB_FOLDER_ICON_SVG,
+            root.name,
+            subtitle,
+            () => {
+              if (libraryNav.enterRoot(root.treeUri)) loadBrowseLevel();
+            },
+            () => {
+              libraryManager.removeFolder(root.treeUri);
+              renderLibrary();
+              api.showNotice(p3t('libFolderRemoved', { name: root.name }));
+            }
+          )
         );
       }
     } else {
@@ -540,10 +573,11 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
             })
           );
         }
-        for (const file of files) {
+        const shownFiles = files.filter((f) => libKindAllowed(f.kind));
+        for (const file of shownFiles) {
           frag.appendChild(buildBrowseFileRow(file));
         }
-        if (folders.length === 0 && files.length === 0) {
+        if (folders.length === 0 && shownFiles.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'no-results';
           empty.textContent = p3t('libBrowseEmpty');
@@ -877,6 +911,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
   function renderLibrary() {
     if (!dom.libList) return;
     const folders = libraryManager.getFolders();
+    if (api.desktopBridge?.isAndroid) uiState.libraryFolderFilter = '';
 
     // Android: file-manager style hierarchical browsing; desktop keeps the
     // flat library UX below. The flat empty-state still handles "no folders".
@@ -917,7 +952,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     // Render compact folder filter strip (matching Queue theme tokens)
     if (dom.libFolderChips) {
       const chipFrag = document.createDocumentFragment();
-      if (folders.length > 0) {
+      if (folders.length > 0 && !api.desktopBridge?.isAndroid) {
         const allChip = document.createElement('button');
         allChip.type = 'button';
         allChip.className = `lib-folder-all${!uiState.libraryFolderFilter ? ' is-active' : ''}`;

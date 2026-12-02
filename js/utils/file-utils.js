@@ -3,11 +3,17 @@
  */
 
 export const AUDIO_EXTENSIONS = Object.freeze(
-  new Set(['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'opus', 'wma', 'weba'])
+  new Set([
+    'mp3', 'wav', 'ogg', 'oga', 'flac', 'm4a', 'aac', 'opus', 'wma', 'weba', 'aiff', 'aif', 'mka',
+    'mp2', 'mpga', 'amr', 'awb', 'm4b', 'm4r', 'mid', 'midi', 'ac3', 'ape', 'wv', 'caf', 'spx', 'dts',
+  ])
 );
 
 export const VIDEO_EXTENSIONS = Object.freeze(
-  new Set(['mp4', 'webm', 'mkv', 'mov', 'ogv', 'm4v', 'avi'])
+  new Set([
+    'mp4', 'webm', 'mkv', 'mov', 'ogv', 'm4v', 'avi', '3gp', '3g2', 'mpg', 'mpeg', 'mpe', 'ts', 'mts',
+    'm2ts', 'flv', 'f4v', 'wmv', 'asf', 'vob', 'divx', 'ogm',
+  ])
 );
 
 export const SUBTITLE_EXTENSIONS = Object.freeze(new Set(['vtt', 'srt']));

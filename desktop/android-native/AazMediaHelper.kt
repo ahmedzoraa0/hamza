@@ -41,10 +41,12 @@ class AazMediaHelper(
 
     companion object {
         private val AUDIO_EXTS = setOf(
-            "mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma", "aiff", "aif", "weba", "mka"
+            "mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma", "aiff", "aif", "weba", "mka",
+            "mp2", "mpga", "amr", "awb", "m4b", "m4r", "mid", "midi", "ac3", "ape", "wv", "caf", "spx", "dts"
         )
         private val VIDEO_EXTS = setOf(
-            "mp4", "webm", "mkv", "mov", "m4v", "avi", "ogv", "3gp"
+            "mp4", "webm", "mkv", "mov", "m4v", "avi", "ogv", "3gp",
+            "3g2", "mpg", "mpeg", "mpe", "ts", "mts", "m2ts", "flv", "f4v", "wmv", "asf", "vob", "divx", "ogm"
         )
         private val SUBTITLE_EXTS = setOf("srt", "vtt")
         private val PLAYLIST_EXTS = setOf("xspf", "m3u8", "m3u", "pls")

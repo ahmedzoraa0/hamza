@@ -291,7 +291,63 @@ class AazContentServer(private val context: Context) {
         return -1L
     }
 
+    /**
+     * Looks at the first bytes of the file: the container really inside it decides the MIME type, so a
+     * file with a wrong or missing extension (or a generic provider MIME) still reaches the decoder correctly.
+     */
+    private fun sniffMimeType(uri: Uri, nameLower: String): String? {
+        val head = ByteArray(16)
+        var n = 0
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                while (n < head.size) {
+                    val r = input.read(head, n, head.size - n)
+                    if (r <= 0) break
+                    n += r
+                }
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        if (n < 4) return null
+        fun b(i: Int): Int = if (i < n) head[i].toInt() and 0xFF else -1
+        fun tag(off: Int, text: String): Boolean {
+            for (i in text.indices) {
+                if (b(off + i) != text[i].code) return false
+            }
+            return true
+        }
+        return when {
+            tag(0, "ID3") -> "audio/mpeg"
+            tag(0, "OggS") -> if (nameLower.endsWith(".ogv")) "video/ogg" else "audio/ogg"
+            tag(0, "fLaC") -> "audio/flac"
+            tag(0, "RIFF") && tag(8, "WAVE") -> "audio/wav"
+            tag(0, "RIFF") && tag(8, "AVI ") -> "video/x-msvideo"
+            tag(0, "#!AMR") -> "audio/amr"
+            tag(0, "FORM") && (tag(8, "AIFF") || tag(8, "AIFC")) -> "audio/aiff"
+            b(0) == 0x1A && b(1) == 0x45 && b(2) == 0xDF && b(3) == 0xA3 ->
+                if (nameLower.endsWith(".webm")) "video/webm"
+                else if (nameLower.endsWith(".mka")) "audio/x-matroska"
+                else "video/x-matroska"
+            tag(4, "ftyp") -> {
+                val audioBrand = tag(8, "M4A ") || tag(8, "M4B ") || tag(8, "M4P ")
+                val audioName = nameLower.endsWith(".m4a") || nameLower.endsWith(".m4b") ||
+                    nameLower.endsWith(".mp3") || nameLower.endsWith(".aac") || nameLower.endsWith(".m4r")
+                if (tag(8, "qt  ")) "video/quicktime"
+                else if (tag(8, "3gp") || tag(8, "3g2")) "video/3gpp"
+                else if (audioBrand || audioName) "audio/mp4"
+                else "video/mp4"
+            }
+            b(0) == 0xFF && (b(1) and 0xF6) == 0xF0 -> "audio/aac"
+            b(0) == 0xFF && (b(1) and 0xE0) == 0xE0 -> "audio/mpeg"
+            else -> null
+        }
+    }
+
     private fun resolveMimeType(uri: Uri): String {
+        val nameForSniff = queryDisplayName(uri).lowercase(Locale.US)
+        val sniffed = sniffMimeType(uri, nameForSniff)
+        if (sniffed != null) return sniffed
         val raw = try {
             context.contentResolver.getType(uri)
         } catch (_: Exception) {
@@ -316,6 +372,17 @@ class AazContentServer(private val context: Context) {
             name.endsWith(".ogg") || name.endsWith(".oga") -> "audio/ogg"
             name.endsWith(".opus") -> "audio/opus"
             name.endsWith(".weba") -> "audio/webm"
+            name.endsWith(".mka") -> "audio/x-matroska"
+            name.endsWith(".amr") || name.endsWith(".awb") -> "audio/amr"
+            name.endsWith(".aif") || name.endsWith(".aiff") -> "audio/aiff"
+            name.endsWith(".m4b") || name.endsWith(".m4r") -> "audio/mp4"
+            name.endsWith(".mid") || name.endsWith(".midi") -> "audio/midi"
+            name.endsWith(".wma") -> "audio/x-ms-wma"
+            name.endsWith(".mpg") || name.endsWith(".mpeg") -> "video/mpeg"
+            name.endsWith(".ts") || name.endsWith(".mts") || name.endsWith(".m2ts") -> "video/mp2t"
+            name.endsWith(".flv") -> "video/x-flv"
+            name.endsWith(".wmv") || name.endsWith(".asf") -> "video/x-ms-wmv"
+            name.endsWith(".3g2") -> "video/3gpp2"
             else -> "application/octet-stream"
         }
     }
