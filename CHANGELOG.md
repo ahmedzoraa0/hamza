@@ -4,6 +4,18 @@ All notable changes to **AAZ Player** are documented in this file.
 
 ---
 
+## [1.13.0] - 2026-12-03
+
+### Fixed (Android)
+- The app now fits the screen: content stays below the status bar and front camera and above the system navigation buttons (and above the keyboard), and uses the whole screen again in fullscreen video.
+- Device library: Android now always browses folder by folder. The library opens on a list of folders (with item counts), tapping a folder shows only its files, and Back goes up one level. The old crowded row of folder chips is gone on Android.
+- Videos follow their own shape: landscape videos turn the screen to landscape, portrait videos stay portrait, and the phone can still flip 180 degrees. The rotation lock still wins.
+- Background playback: audio and video keep playing when the app goes to the background or the screen turns off.
+- Playback: the media server now detects the real file type from its first bytes (so a wrong or missing extension does not break playback), and if streaming a local file fails the app retries once from memory before showing an error. More audio and video extensions are recognised (amr, mid, ac3, ape, wv, mpg, flv, wmv, vob and more).
+
+### Changed
+- Dropdowns (default speed, aspect ratio, subtitle language, audio device and others) open Hamza's own themed sheet instead of the Android/Windows system picker. Back closes it.
+
 ## [1.12.0] - 2026-12-01
 
 ### Changed (Android — touch-first)

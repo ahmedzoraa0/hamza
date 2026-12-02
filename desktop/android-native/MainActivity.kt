@@ -165,6 +165,7 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
 
         applyDarkSystemBars()
+        installSystemInsetsPadding()
         setupSensorOrientationListener()
         AazPlaybackService.actionDispatch = { action ->
             emitJsEvent("media-action", JSONObject.quote(action))
@@ -206,6 +207,21 @@ class MainActivity : TauriActivity() {
         } catch (_: Exception) {
         }
         super.onPause()
+        keepWebViewAliveForBackgroundPlayback()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        keepWebViewAliveForBackgroundPlayback()
+    }
+
+    /** Audio/video keep playing with the screen off or in another app: never let the WebView freeze its timers/media. */
+    private fun keepWebViewAliveForBackgroundPlayback() {
+        if (!isPlaybackActive) return
+        try {
+            activeWebView?.resumeTimers()
+        } catch (_: Exception) {
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -285,6 +301,11 @@ class MainActivity : TauriActivity() {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
                 if (!isVideoActive || orientationLocked) return
+                // A video that picked a sensor-based landscape/portrait lock lets Android rotate it
+                // (180 degree flips included) without this listener fighting the choice.
+                if (currentForcedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
+                    currentForcedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                ) return
 
                 val desired = when {
                     orientation in 65..115 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
@@ -339,11 +360,53 @@ class MainActivity : TauriActivity() {
     private fun emitOrientationEvent() {
         val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             currentForcedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+            currentForcedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
             currentForcedOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
         val payload = JSONObject()
             .put("locked", orientationLocked)
             .put("landscape", isLand)
         emitJsEvent("orientation-change", payload)
+    }
+
+    /**
+     * Keeps the app inside the system bars, the camera cut-out and the keyboard: the content container
+     * is padded by the real insets (the WebView reports 0 for env(safe-area-inset-*) on many devices,
+     * which made the header slide under the front camera and the bottom nav sit under the nav buttons).
+     * Fullscreen video hides the bars, so the padding drops to 0 automatically then.
+     */
+    @Suppress("DEPRECATION")
+    private fun installSystemInsetsPadding() {
+        val content = findViewById<View>(android.R.id.content) ?: return
+        content.setBackgroundColor(Color.parseColor("#060b08"))
+        content.setOnApplyWindowInsetsListener { v, insets ->
+            var left = 0
+            var top = 0
+            var right = 0
+            var bottom = 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val m = insets.getInsets(
+                    WindowInsets.Type.systemBars() or
+                        WindowInsets.Type.displayCutout() or
+                        WindowInsets.Type.ime()
+                )
+                left = m.left
+                top = m.top
+                right = m.right
+                bottom = m.bottom
+            } else {
+                left = insets.systemWindowInsetLeft
+                top = insets.systemWindowInsetTop
+                right = insets.systemWindowInsetRight
+                bottom = insets.systemWindowInsetBottom
+            }
+            v.setPadding(left, top, right, bottom)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsets.CONSUMED
+            } else {
+                insets.consumeSystemWindowInsets()
+            }
+        }
+        content.requestApplyInsets()
     }
 
     private fun applyDarkSystemBars() {
@@ -363,6 +426,7 @@ class MainActivity : TauriActivity() {
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = parsedColor
                 activeWebView?.setBackgroundColor(parsedColor)
+                findViewById<View>(android.R.id.content)?.setBackgroundColor(parsedColor)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val lightMask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                         WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -736,6 +800,8 @@ class MainActivity : TauriActivity() {
                 val target = when (mode) {
                     "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    "sensor-landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    "sensor-portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                     else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
                 currentForcedOrientation = target

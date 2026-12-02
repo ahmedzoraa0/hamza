@@ -9,6 +9,7 @@ import { attachDesktopBridge } from './core/desktop-bridge.js';
 import { initWorkspaceShell } from './ui/workspace-shell.js';
 import { initPlayerApp } from './app/player-app.js';
 import { applyAndroidRules } from './core/android-rules.js';
+import { initCustomSelect } from './ui/custom-select.js';
 
 const bridge = attachDesktopBridge(window);
 const isAndroidApp = Boolean(bridge && bridge.isAndroid);
@@ -17,6 +18,9 @@ if (isAndroidApp) {
   // Touch-first rules: no page zoom, no desktop context menus, no text selection outside inputs
   applyAndroidRules(document, window);
 }
+
+// Themed dropdown sheet instead of the OS-native <select> popup (every platform)
+initCustomSelect(document, window);
 
 const urlParams = new URLSearchParams(window.location.search);
 const currentTabId = urlParams.get('aaz_tab');

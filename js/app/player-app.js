@@ -7281,7 +7281,22 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateABLoopUI();
         renderBookmarks();
         applyVideoTransform();
+        adaptAndroidOrientationToVideo(track);
       });
+
+      // Android: a landscape video turns the screen to landscape, a portrait video keeps it portrait.
+      // The sensor-based modes still let the phone flip 180 degrees, and the rotation lock wins over this.
+      function adaptAndroidOrientationToVideo(track) {
+        if (!desktopBridge?.isAndroid || typeof desktopBridge.setOrientation !== 'function') return;
+        if (!track || track.kind !== 'video' || state.videoDisplayMode !== 'video') return;
+        if (window.__aazOrientLocked) return;
+        const w = el.media.videoWidth;
+        const h = el.media.videoHeight;
+        if (!(w > 0 && h > 0)) return;
+        desktopBridge
+          .setOrientation(w >= h ? 'sensor-landscape' : 'sensor-portrait')
+          .catch((err) => errorHandler.log('android.autoOrientation', err));
+      }
 
       el.media.addEventListener('timeupdate', () => {
         if (state.abPointA !== null && state.abPointB !== null && el.media.currentTime >= state.abPointB) {
@@ -7338,6 +7353,29 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (state.currentKey) persistPlaybackState();
       });
 
+      // Android background playback: when the app goes to the background (home, another app, screen off)
+      // the WebView may pause the media on its own. If it was playing a moment ago, keep it playing.
+      let hiddenAtTs = 0;
+      let wasPlayingWhenHidden = false;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          hiddenAtTs = Date.now();
+          wasPlayingWhenHidden = !el.media.paused && !el.media.ended;
+        } else {
+          hiddenAtTs = 0;
+          wasPlayingWhenHidden = false;
+        }
+      });
+      el.media.addEventListener('pause', () => {
+        if (!desktopBridge?.isAndroid || !document.hidden || !wasPlayingWhenHidden) return;
+        if (el.media.ended || Date.now() - hiddenAtTs > 3000) return;
+        window.setTimeout(() => {
+          if (document.hidden && el.media.paused && !el.media.ended) {
+            el.media.play().catch((err) => errorHandler.log('android.backgroundResume', err));
+          }
+        }, 0);
+      });
+
       el.media.addEventListener('seeked', () => {
         if (state.activeSubtitleUrl && state.subtitlesEnabled) renderActiveSubtitleCues();
         if (state.currentKey) persistPlaybackState();
@@ -7374,11 +7412,45 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (!advanced) persistPlaybackState(0);
       });
 
-      el.media.addEventListener('error', () => {
+      // Android: when streaming a local file through the app's media server fails, read the file once into
+      // memory and play it from there before giving up (covers servers/providers that mislabel the stream).
+      let blobRetryKey = '';
+      async function retryTrackAsBlob(track) {
+        if (!desktopBridge?.isAndroid || !track || !track.fileUrl) return false;
+        if (blobRetryKey === track.key) return false;
+        blobRetryKey = track.key;
+        const failedKey = track.key;
+        const resumeAt = Number.isFinite(el.media.currentTime) ? el.media.currentTime : 0;
+        try {
+          const res = await fetch(track.fileUrl);
+          if (!res.ok) return false;
+          const len = Number(res.headers.get('content-length') || 0);
+          if (len > 250 * 1024 * 1024) return false;
+          const blob = await res.blob();
+          if (state.currentKey !== failedKey) return true;
+          const url = URL.createObjectURL(blob);
+          if (state.activeObjectUrl) URL.revokeObjectURL(state.activeObjectUrl);
+          state.activeObjectUrl = url;
+          state.pendingSeekTime = resumeAt > 0 ? resumeAt : null;
+          el.media.src = url;
+          el.media.load();
+          await el.media.play().catch((err) => errorHandler.log('media.blobRetryPlay', err));
+          return true;
+        } catch (err) {
+          errorHandler.log('media.blobRetry', err);
+          return false;
+        }
+      }
+
+      el.media.addEventListener('error', async () => {
         stopAutosaveTimer();
         updatePlayButtonUI();
         AudioStudio.stopVisualizer();
         const track = getCurrentTrack();
+        const code = el.media.error ? el.media.error.code : 0;
+        if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
+          if (await retryTrackAsBlob(track)) return;
+        }
         errorHandler.notifyMediaError(el.media.error, track ? track.name : '');
       });
 
@@ -8468,6 +8540,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
             const syncOrientationUI = (locked, landscape = null) => {
               androidOrientationLocked = Boolean(locked);
+              window.__aazOrientLocked = androidOrientationLocked;
               const buttons = [
                 [el.orientLockBtn, el.orientUnlockedIcon, el.orientLockedIcon],
                 [el.fsOrientLockBtn, el.fsOrientUnlockedIcon, el.fsOrientLockedIcon],
@@ -8807,6 +8880,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
 
             window.__aazHandleAndroidBack = () => {
+              // An open dropdown sheet is the top-most layer: Back closes it first
+              if (typeof window.__aazCloseCustomSelect === 'function' && window.__aazCloseCustomSelect()) return true;
               // A zoomed picture is the top-most "layer": Back first returns it to 1x
               if (state.videoZoom > 1 || state.videoPanX || state.videoPanY) {
                 state.videoZoom = 1;
