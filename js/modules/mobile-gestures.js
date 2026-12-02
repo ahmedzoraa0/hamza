@@ -115,7 +115,8 @@ export function createMobileGestureController(handlers = {}) {
 
   function handlePinchScale(scaleFactor) {
     if (locked) return { action: 'blocked-locked' };
-    const clamped = Math.min(3, Math.max(0.5, Number(scaleFactor) || 1));
+    // Only the video picture zooms on touch devices: 1x (fit) up to 4x, never smaller than the frame.
+    const clamped = Math.min(4, Math.max(1, Number(scaleFactor) || 1));
     if (typeof handlers.onPinchZoom === 'function') {
       handlers.onPinchZoom(clamped);
     }

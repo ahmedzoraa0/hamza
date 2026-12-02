@@ -4,6 +4,20 @@ All notable changes to **AAZ Player** are documented in this file.
 
 ---
 
+## [1.12.0] - 2026-12-01
+
+### Changed (Android — touch-first)
+- The Android app now follows native touch rules instead of web/desktop behaviour: the page can never be zoomed (only the video picture can be pinched/panned, with a zoom chip), no text selection / callouts / image drags, no pull-to-refresh or overscroll dragging, and no desktop-style context menus.
+- Long-pressing a queue row or saved playlist opens a **bottom sheet** with large 52px actions; the finger that opened it can no longer dismiss it or trigger an item when lifted.
+- Touch targets raised to 44–48dp (top bar, icon buttons, selects, chips, settings rows); settings checkboxes became real switches with a 46px hit area.
+- `:hover` styles now apply only to real pointers (`@media (hover: hover)`), so nothing stays "stuck" highlighted after a tap.
+- Touch-first copy: the empty state no longer mentions drag & drop; keyboard hints are hidden on sheets.
+- Native WebView lock-down (`MainActivity.kt`): no zoom controls, no native long-press toolbar, no popup windows, fixed text scale, no scrollbars/overscroll.
+
+### Added
+- `docs/ANDROID-RULES.md` (the rules and where each is enforced) and `docs/PLATFORMS.md` (why one repo with platform layers, and the phased plan for separate desktop/Android builds).
+- Tests for the Android helpers, hover guard, touch-target rules and native lock-down.
+
 ## [1.11.0] - 2026-11-27
 
 ### Added

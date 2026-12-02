@@ -30,6 +30,13 @@ import {
 } from '../utils/time-utils.js';
 import { appendQueryParam } from '../utils/file-utils.js';
 import {
+  clampVideoZoom,
+  snapVideoZoom,
+  clampVideoPan,
+  videoTransformCss,
+  videoZoomLabel,
+} from '../modules/video-zoom.js';
+import {
   createVisualizer,
   sanitizeVizMode,
   sanitizeVizPrefs,
@@ -90,6 +97,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           : (IS_TAB_FRAME && window.parent.aazDesktop && window.parent.aazDesktop.isElectron
             ? window.parent.aazDesktop
             : null);
+
+      // Touch-first copy: the Android app never talks about drag & drop, right-click or keyboard shortcuts.
+      if (desktopBridge && desktopBridge.isAndroid) {
+        document.querySelector('[data-i18n="emptyDesc"]')?.setAttribute('data-i18n', 'emptyDescMobile');
+      }
 
       function postToShell(type, extra = {}) {
         if (!IS_TAB_FRAME) return;
@@ -197,6 +209,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         mediaStage: document.getElementById('mediaStage'),
         videoFrame: document.getElementById('videoFrame'),
         videoViewportStage: document.getElementById('videoViewportStage'),
+        videoZoomChip: document.getElementById('videoZoomChip'),
         videoSnapshotFlash: document.getElementById('videoSnapshotFlash'),
         speedBoostBadge: document.getElementById('speedBoostBadge'),
         speedBoostText: document.getElementById('speedBoostText'),
@@ -493,7 +506,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         splitFileRequest: false,
         splitAutoPlayNext: false,
         videoAspect: 'default',       // 'default' | '16:9' | '4:3' | '21:9' | '16:10' | '1:1' | 'fill'
-        videoZoom: 1,                 // 0.25 | 0.5 | 1 | 1.5 | 2
+        videoZoom: 1,                 // desktop menu: 0.25 | 0.5 | 1 | 1.5 | 2 — touch pinch: 1..4
+        videoPanX: 0,                 // touch pan while zoomed (px)
+        videoPanY: 0,
         videoCrop: 'default',         // 'default' | '16:9' | '21:9' | '4:3' | '1:1' | 'fill'
         appVersion: '1.6.0',
         updateState: 'idle',          // 'idle' | 'available' | 'downloading' | 'downloaded'
@@ -630,6 +645,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           filterStarred: 'Starred',
           emptyTitle: 'No media loaded',
           emptyDesc: 'Open a folder, choose media or playlist files, or drag & drop them anywhere.',
+          emptyDescMobile: 'Tap Open Files to choose audio, video or playlists from your phone.',
           savedSubtitle: 'Each playlist remembers its last track & second',
           btnImport: 'Import',
           nothingPlaying: 'Nothing playing',
@@ -934,6 +950,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           filterStarred: 'المفضلة',
           emptyTitle: 'لا توجد ملفات محملة بعد',
           emptyDesc: 'افتح مجلدا أو اختر ملفات صوت وفيديو أو قوائم تشغيل، أو اسحبها مباشرة إلى النافذة.',
+          emptyDescMobile: 'اضغط «فتح ملفات» لاختيار الصوت أو الفيديو أو قوائم التشغيل من هاتفك.',
           savedSubtitle: 'كل قائمة تحتفظ بآخر ملف وثانية توقفت عندها',
           btnImport: 'استيراد',
           nothingPlaying: 'لا يوجد ملف قيد التشغيل',
@@ -2779,6 +2796,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const pl = state.savedPlaylists.find((p) => p.id === playlistId);
         if (!pl) return;
         closeAllMenus();
+        markContextMenuOpened();
         state.activeContextSavedPlId = playlistId;
 
         el.savedPlContextMenu.hidden = false;
@@ -2967,6 +2985,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             if (e.target.closest('button, input')) return;
             startPointerSavedPlReorder(e, card, pl);
           });
+
+          if (desktopBridge?.isAndroid) {
+            attachTouchLongPress(card, (x, y) => openSavedPlContextMenu(pl.id, x, y));
+          }
 
           card.addEventListener('contextmenu', (e) => {
             e.preventDefault();
@@ -4644,7 +4666,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
 
-        stage.style.transform = zoom === 1 ? 'none' : `scale(${zoom})`;
+        const pan = clampVideoPan(state.videoPanX, state.videoPanY, zoom, fw, fh);
+        state.videoPanX = pan.x;
+        state.videoPanY = pan.y;
+        stage.style.transform = videoTransformCss(zoom, pan.x, pan.y);
+        if (el.videoZoomChip) {
+          const zoomed = zoom > 1 || pan.x !== 0 || pan.y !== 0;
+          el.videoZoomChip.hidden = !zoomed;
+          if (zoomed) el.videoZoomChip.textContent = `${videoZoomLabel(zoom)}  ✕`;
+        }
 
         document.querySelectorAll('.menu-action[data-aspect]').forEach((item) => {
           item.classList.toggle('is-checked', item.dataset.aspect === aspect);
@@ -4670,6 +4700,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function setVideoZoom(val, notify = true) {
         const z = Number(val);
         state.videoZoom = Number.isFinite(z) && z > 0 ? z : 1;
+        if (state.videoZoom <= 1) {
+          state.videoPanX = 0;
+          state.videoPanY = 0;
+        }
         applyVideoTransform();
         if (notify) {
           showNotice(t('zoomChanged', { val: `${state.videoZoom}x` }));
@@ -4689,6 +4723,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function resetVideoTransform(notify = true) {
         state.videoAspect = 'default';
         state.videoZoom = 1;
+        state.videoPanX = 0;
+        state.videoPanY = 0;
         state.videoCrop = 'default';
         applyVideoTransform();
         if (notify) showNotice(t('videoResetNotice'));
@@ -5732,11 +5768,48 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.activeContextSavedPlId = '';
       }
 
+      /** Touch long-press (Android): opens bottom-sheet actions instead of a desktop right-click menu. */
+      function attachTouchLongPress(node, onLongPress, ms = 480, slop = 10) {
+        let timer = null;
+        let sx = 0;
+        let sy = 0;
+        const cancel = () => {
+          if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        };
+        node.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' || e.button !== 0) return;
+          if (e.target.closest('button, input, .track-drag-handle')) return;
+          sx = e.clientX;
+          sy = e.clientY;
+          cancel();
+          timer = setTimeout(() => {
+            timer = null;
+            pointerDragSuppressClickUntil = Date.now() + 500;
+            savedPlDragSuppressClickUntil = Date.now() + 500;
+            try {
+              if (navigator.vibrate) navigator.vibrate(14);
+            } catch (err) {
+              errorHandler.log('touch.longPressHaptic', err);
+            }
+            onLongPress(sx, sy);
+            contextMenuGuardUntil = Infinity;
+          }, ms);
+        });
+        node.addEventListener('pointermove', (e) => {
+          if (timer !== null && Math.hypot(e.clientX - sx, e.clientY - sy) > slop) cancel();
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => node.addEventListener(type, cancel));
+      }
+
       function openPlaylistContextMenu(trackKey, clientX, clientY) {
         if (!el.playlistContextMenu) return;
         const track = state.allTracks.find((tr) => tr.key === trackKey);
         if (!track) return;
         closeAllMenus();
+        markContextMenuOpened();
         state.activeContextTrackKey = trackKey;
 
         const isUpNext = state.upNextKeys.includes(trackKey);
@@ -5954,6 +6027,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             if (e.target.closest('.track-star-btn')) return;
             startPointerTrackReorder(e, row, track);
           });
+
+          if (desktopBridge?.isAndroid) {
+            attachTouchLongPress(row, (x, y) => openPlaylistContextMenu(track.key, x, y));
+          }
 
           // Right-click Playlist Track Context Menu
           row.addEventListener('contextmenu', (e) => {
@@ -6185,6 +6262,26 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         closeAllSubmenus(el.contextMenu);
       }
 
+      // Menus opened by a touch long-press must survive the click the browser may still synthesize on finger-up.
+      let contextMenuGuardUntil = 0;
+      function markContextMenuOpened() {
+        contextMenuGuardUntil = Date.now() + 450;
+      }
+      /** True while the opening gesture is still going on (or just ended): taps must not dismiss/choose. */
+      function contextMenuGuardActive() {
+        return Date.now() < contextMenuGuardUntil;
+      }
+      // A long-press keeps the guard up until the finger is lifted, then 450ms more.
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((type) =>
+        window.addEventListener(
+          type,
+          () => {
+            if (contextMenuGuardUntil === Infinity) contextMenuGuardUntil = Date.now() + 450;
+          },
+          true
+        )
+      );
+
       function closeAllMenus() {
         el.menuBar.querySelectorAll('.menu-item.is-open').forEach((item) => {
           item.classList.remove('is-open');
@@ -6268,13 +6365,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
       });
 
-      document.addEventListener('click', () => closeAllMenus());
+      document.addEventListener('click', () => {
+        if (contextMenuGuardActive()) return;
+        closeAllMenus();
+      });
       window.addEventListener('resize', () => closeContextMenu());
       window.addEventListener('blur', () => closeAllMenus());
 
       function openStageContextMenu(clientX, clientY) {
         if (!el.contextMenu) return;
         closeAllMenus();
+        markContextMenuOpened();
         el.contextMenu.hidden = false;
         el.contextMenu.style.left = '0px';
         el.contextMenu.style.top = '0px';
@@ -6445,6 +6546,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const actionBtn = e.target.closest('.menu-action');
           if (!actionBtn || actionBtn.classList.contains('menu-sub-trigger')) return;
           e.stopPropagation();
+          if (contextMenuGuardActive()) return;
           executeMenuAction(actionBtn);
         });
       }
@@ -7647,6 +7749,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.resumeBanner.hidden = true;
       });
       el.closeNoticeBtn.addEventListener('click', () => hideNotice());
+      if (el.videoZoomChip) {
+        el.videoZoomChip.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          state.videoZoom = 1;
+          state.videoPanX = 0;
+          state.videoPanY = 0;
+          applyVideoTransform();
+        });
+      }
       // Toast stays while the user is reading/aiming at it, then resumes its countdown.
       el.statusNotice.addEventListener('pointerenter', pauseNotice);
       el.statusNotice.addEventListener('pointerleave', resumeNotice);
@@ -7706,6 +7817,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const btn = e.target.closest('[data-plcmd]');
           if (!btn) return;
           e.stopPropagation();
+          // The finger that opened the sheet is still lifting: never treat that tap as a choice.
+          if (contextMenuGuardActive()) return;
           executePlaylistContextCommand(btn.dataset.plcmd);
         });
       }
@@ -7715,6 +7828,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const btn = e.target.closest('[data-splcmd]');
           if (!btn) return;
           e.stopPropagation();
+          if (contextMenuGuardActive()) return;
           executeSavedPlContextCommand(btn.dataset.splcmd);
         });
       }
@@ -8487,7 +8601,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 );
               },
               onPinchZoom: (scale) => {
-                state.videoZoom = Number(scale.toFixed(2));
+                state.videoZoom = snapVideoZoom(scale);
+                if (state.videoZoom === 1) {
+                  state.videoPanX = 0;
+                  state.videoPanY = 0;
+                }
                 applyVideoTransform();
               },
               onCloseTopModal: () => {
@@ -8528,6 +8646,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               let touchAxis = 'none';
               let pinchStartDist = 0;
               let pinchStartZoom = 1;
+              let pinchStartMidX = 0;
+              let pinchStartMidY = 0;
+              let pinchStartPanX = 0;
+              let pinchStartPanY = 0;
+              let touchLastX = 0;
+              const setGesturing = (on) => {
+                if (el.videoViewportStage) el.videoViewportStage.classList.toggle('is-gesturing', on);
+              };
               let touchMoved = false;
               let touchHoldTimer = null;
               let touchHoldActivated = false;
@@ -8555,14 +8681,20 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                     const dy = ev.touches[0].clientY - ev.touches[1].clientY;
                     pinchStartDist = Math.hypot(dx, dy);
                     pinchStartZoom = state.videoZoom || 1;
+                    pinchStartMidX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+                    pinchStartMidY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+                    pinchStartPanX = state.videoPanX || 0;
+                    pinchStartPanY = state.videoPanY || 0;
                     touchAxis = 'pinch';
                     touchMoved = true;
+                    setGesturing(true);
                     return;
                   }
                   if (ev.touches.length === 1) {
                     clearTouchHold(false);
                     touchStartX = ev.touches[0].clientX;
                     touchStartY = ev.touches[0].clientY;
+                    touchLastX = touchStartX;
                     touchLastY = touchStartY;
                     touchAxis = 'none';
                     touchMoved = false;
@@ -8588,6 +8720,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                     const dx = ev.touches[0].clientX - ev.touches[1].clientX;
                     const dy = ev.touches[0].clientY - ev.touches[1].clientY;
                     const dist = Math.hypot(dx, dy);
+                    // Two fingers: pinch zooms the picture, moving both fingers pans it
+                    const midX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+                    const midY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+                    state.videoPanX = pinchStartPanX + (midX - pinchStartMidX);
+                    state.videoPanY = pinchStartPanY + (midY - pinchStartMidY);
                     mobileGestures.handlePinchScale(pinchStartZoom * (dist / pinchStartDist));
                     return;
                   }
@@ -8596,6 +8733,22 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                   const curY = ev.touches[0].clientY;
                   if (Math.hypot(curX - touchStartX, curY - touchStartY) > TOUCH_SLOP_PX) {
                     clearTouchHold(false);
+                  }
+                  // Zoomed in: one finger drags the picture instead of changing volume / brightness
+                  if (state.videoZoom > 1 && touchAxis !== 'vertical') {
+                    if (touchAxis === 'none' && Math.hypot(curX - touchStartX, curY - touchStartY) > TOUCH_SLOP_PX) {
+                      touchAxis = 'pan';
+                      setGesturing(true);
+                    }
+                    if (touchAxis === 'pan') {
+                      touchMoved = true;
+                      state.videoPanX += curX - touchLastX;
+                      state.videoPanY += curY - touchLastY;
+                      touchLastX = curX;
+                      touchLastY = curY;
+                      applyVideoTransform();
+                    }
+                    return;
                   }
                   if (touchAxis === 'none') {
                     touchAxis = decideGestureAxis(curX - touchStartX, curY - touchStartY, TOUCH_SLOP_PX);
@@ -8620,6 +8773,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
               const handleTouchFinish = (ev, isCancel) => {
                 const wasHoldBoost = touchHoldActivated;
+                setGesturing(false);
                 clearTouchHold(true);
                 if (wasHoldBoost || isCancel) {
                   touchAxis = 'none';
@@ -8653,9 +8807,18 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
 
             window.__aazHandleAndroidBack = () => {
+              // A zoomed picture is the top-most "layer": Back first returns it to 1x
+              if (state.videoZoom > 1 || state.videoPanX || state.videoPanY) {
+                state.videoZoom = 1;
+                state.videoPanX = 0;
+                state.videoPanY = 0;
+                applyVideoTransform();
+                return true;
+              }
               const hasOpenModal = Boolean(
                 document.querySelector('.modal-backdrop:not([hidden])') ||
                   (el.contextMenu && !el.contextMenu.hidden) ||
+                  document.querySelector('.context-menu:not([hidden])') ||
                   document.querySelector('.menu-item.is-open')
               );
               const isPlaying = !el.media.paused && !el.media.ended;

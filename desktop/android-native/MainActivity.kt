@@ -233,6 +233,22 @@ class MainActivity : TauriActivity() {
         webView.setBackgroundColor(Color.parseColor("#060b08"))
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.domStorageEnabled = true
+        // Touch-first rules: the page itself is never zoomable (only the video picture, handled in JS),
+        // and the WebView must not show overscroll glow or built-in zoom controls.
+        webView.settings.setSupportZoom(false)
+        webView.settings.builtInZoomControls = false
+        webView.settings.displayZoomControls = false
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.isLongClickable = false
+        webView.isHapticFeedbackEnabled = false
+        // Touch-first app shell: no native selection/context toolbar, no extra windows, fixed text scale
+        // (the layout is built in CSS px; system font scale would otherwise break the player chrome).
+        webView.setOnLongClickListener { true }
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
+        webView.settings.textZoom = 100
+        webView.settings.setSupportMultipleWindows(false)
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.addJavascriptInterface(AazAndroidBridge(), "AAZAndroid")
     }
 

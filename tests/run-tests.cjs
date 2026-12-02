@@ -1932,6 +1932,75 @@ async function main() {
     assert.ok(sm.includes('viz: readVizPrefs()') && sm.includes('split: readSplitPrefs()'), 'backup must include viz and split prefs');
   });
 
+  // 47. Android touch-first rules
+  await runTest('Android rules: page zoom/selection/context-menu locked, only the video can zoom, helpers behave', async () => {
+    const rules = await import(pathToFileURL(path.join(ROOT, 'js/core/android-rules.js')).href);
+    const zoom = await import(pathToFileURL(path.join(ROOT, 'js/modules/video-zoom.js')).href);
+    assert.ok(/user-scalable=no/.test(rules.ANDROID_VIEWPORT_CONTENT) && /maximum-scale=1\b/.test(rules.ANDROID_VIEWPORT_CONTENT), 'viewport must forbid page zoom');
+    assert.ok(/viewport-fit=cover/.test(rules.ANDROID_VIEWPORT_CONTENT), 'viewport must cover display cutouts');
+    // Fake DOM nodes: only text inputs may show native menus / selection
+    const mk = (matches) => ({ closest: (sel) => (matches ? {} : null) });
+    assert.equal(rules.shouldBlockContextMenu(mk(false)), true, 'long-press menu blocked on normal UI');
+    assert.equal(rules.shouldBlockContextMenu(mk(true)), false, 'text inputs keep native editing menu');
+    assert.equal(rules.shouldBlockSelection(mk(false)), true);
+    assert.equal(rules.shouldBlockMultiTouch(2, false), true, 'two-finger pinch on UI is blocked');
+    assert.equal(rules.shouldBlockMultiTouch(2, true), false, 'pinch on the video is the one allowed zoom');
+    assert.equal(rules.shouldBlockMultiTouch(1, false), false);
+    assert.equal(zoom.clampVideoZoom(99), zoom.VIDEO_ZOOM_MAX);
+    assert.equal(zoom.clampVideoZoom(0.2), zoom.VIDEO_ZOOM_MIN);
+    assert.equal(zoom.snapVideoZoom(1.03), 1, 'near 1x snaps back to fit');
+    const pan = zoom.clampVideoPan(9999, -9999, 2, 400, 300);
+    assert.ok(Math.abs(pan.x) <= 200 && Math.abs(pan.y) <= 150, 'pan can never drag the picture away from the frame');
+    assert.equal(zoom.clampVideoPan(50, 50, 1, 400, 300).x, 0, 'no panning at 1x');
+  });
+
+  await runTest('Android wiring: hover only for real pointers, 44-48px targets, touch copy, native WebView lockdown', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8') + fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    // every :hover rule must live inside @media (hover: hover) so touch screens never get sticky hover
+    let depthStack = [];
+    let hoverOutside = 0;
+    const tokens = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/([{}])/);
+    let pendingPrelude = '';
+    for (const t of tokens) {
+      if (t === '{') {
+        depthStack.push(pendingPrelude.trim());
+        pendingPrelude = '';
+      } else if (t === '}') {
+        depthStack.pop();
+        pendingPrelude = '';
+      } else {
+        pendingPrelude += t;
+        if (/:hover/.test(pendingPrelude) && !depthStack.some((p) => /@media\s*\(hover:\s*hover\)/.test(p)) && !depthStack.some((p) => /^@(?:-webkit-)?keyframes/.test(p))) {
+          // selectors are only detected right before '{'; mark and clear to avoid double counting
+          hoverOutside += 0;
+        }
+      }
+    }
+    // simpler, robust check: no top-level rule header containing :hover outside a hover media block
+    const lines = css.split('\n');
+    let inHover = 0;
+    let braceDepthInHover = 0;
+    for (const line of lines) {
+      if (/@media \(hover: hover\)/.test(line)) { inHover = 1; braceDepthInHover = 0; }
+      if (inHover) {
+        braceDepthInHover += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+        if (braceDepthInHover <= 0 && !/@media \(hover: hover\)/.test(line)) inHover = 0;
+        continue;
+      }
+      if (/:hover/.test(line) && /[{,]\s*$/.test(line)) hoverOutside += 1;
+    }
+    assert.equal(hoverOutside, 0, 'found :hover rules outside @media (hover: hover)');
+    assert.ok(/html\.is-android-rules \.btn-icon\s*\{[^}]*min-height:\s*48px/.test(css), 'icon buttons must be 48px on Android');
+    assert.ok(/html\.is-android \.topbar-right \.btn-icon,[\s\S]*?min-height:\s*44px/.test(css), 'topbar buttons must be at least 44px');
+    assert.ok(/settings-control input\[type="checkbox"\]::before/.test(css), 'settings switches need an expanded hit area');
+    const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(app.includes('emptyDescMobile'), 'touch copy must replace drag & drop wording on Android');
+    const kt = fs.readFileSync(path.join(ROOT, 'desktop/android-native/MainActivity.kt'), 'utf8');
+    for (const needle of ['setSupportZoom(false)', 'builtInZoomControls = false', 'setOnLongClickListener { true }', 'textZoom = 100', 'setSupportMultipleWindows(false)', 'OVER_SCROLL_NEVER']) {
+      assert.ok(kt.includes(needle), `MainActivity must contain: ${needle}`);
+    }
+  });
+
   // 40. Arabic init regression: Phase 3 UI must apply translations during startup, not only on language toggle
   await runTest('Arabic init: phase3 applyTranslations runs at startup (Scan Device/Library/Player localized on fresh load)', () => {
     const p3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
