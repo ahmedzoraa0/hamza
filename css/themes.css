@@ -1983,8 +1983,10 @@ html[dir="rtl"][data-skin="pebble"] {
   transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 
-.theme-mode-pill:hover {
+@media (hover: hover) {
+  .theme-mode-pill:hover {
   color: var(--text-primary);
+}
 }
 
 .theme-mode-pill.is-active {
@@ -2039,10 +2041,12 @@ html[dir="rtl"][data-skin="pebble"] {
   transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
-.theme-card:hover {
+@media (hover: hover) {
+  .theme-card:hover {
   border-color: var(--border-strong);
   background-color: var(--bg-surface-hover);
   transform: translateY(-2px);
+}
 }
 
 .theme-card.is-active {

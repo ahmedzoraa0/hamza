@@ -8,11 +8,14 @@
 import { attachDesktopBridge } from './core/desktop-bridge.js';
 import { initWorkspaceShell } from './ui/workspace-shell.js';
 import { initPlayerApp } from './app/player-app.js';
+import { applyAndroidRules } from './core/android-rules.js';
 
 const bridge = attachDesktopBridge(window);
 const isAndroidApp = Boolean(bridge && bridge.isAndroid);
 if (isAndroidApp) {
   document.documentElement.classList.add('is-android');
+  // Touch-first rules: no page zoom, no desktop context menus, no text selection outside inputs
+  applyAndroidRules(document, window);
 }
 
 const urlParams = new URLSearchParams(window.location.search);
