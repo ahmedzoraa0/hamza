@@ -1261,8 +1261,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
           card.addEventListener('click', () => {
             applySkin(skin.id, true, true);
-            const chosenName = state.lang === 'ar' ? skin.nameAr : skin.nameEn;
-            showNotice(t('skinAppliedNotice', { name: chosenName }));
           });
 
           frag.appendChild(card);
@@ -1468,7 +1466,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const idx = order.indexOf(state.vizMode);
         const next = order[(idx + 1) % order.length];
         setVizMode(next, true);
-        showNotice(`${t('vizStyleTitle')}: ${vizModeLabel(next)}`);
       }
 
       function setVizPrefs(partial, persist = true) {
@@ -1999,10 +1996,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       function noticeDurationMs(message, isError, hasUndo) {
         const len = String(message || '').length;
-        const base = isError ? 6000 : 3800;
-        const extra = Math.max(0, len - 48) * 45;
-        const ms = base + extra + (hasUndo ? 3000 : 0);
-        return Math.min(ms, 12000);
+        // Short toasts: they go away right when the action is over (errors a little longer, undo long enough to tap)
+        const base = isError ? 3200 : 1400;
+        const extra = Math.max(0, len - 40) * 25;
+        const ms = base + extra + (hasUndo ? 2800 : 0);
+        return Math.min(ms, isError ? 6000 : 4500);
       }
 
       function hostNoticeElement() {
@@ -2038,10 +2036,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function resumeNotice() {
         if (el.statusNotice.hidden || noticeTimer) return;
         el.statusNotice.classList.remove('is-paused');
-        scheduleNoticeHide(Math.max(1500, noticeRemainingMs));
+        scheduleNoticeHide(Math.max(900, noticeRemainingMs));
       }
 
-      function showNotice(message, isError = false, undoAction = null) {
+      // Toast policy: only errors, undo prompts and things the user needs to know are shown.
+      // Routine / self-evident confirmations are dropped (showNotice); useful info uses showInfo.
+      function showInfo(message) {
+        showNotice(message, false, null, true);
+      }
+
+      function showNotice(message, isError = false, undoAction = null, keep = false) {
+        if (!isError && !undoAction && !keep) return;
         clearNoticeTimers();
         hostNoticeElement();
         el.statusNoticeText.textContent = message;
@@ -2117,7 +2122,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         downloadTextFile(`${safeFileName}.${exported.ext}`, exported.content, exported.mime);
         const skippedSuffix = exported.skippedCount > 0 ? ` (${exported.skippedCount} skipped)` : '';
-        showNotice(`Exported "${safeFileName}.${exported.ext}" (${exported.exportedCount} tracks${skippedSuffix}).`);
+        showInfo(`Exported "${safeFileName}.${exported.ext}" (${exported.exportedCount} tracks${skippedSuffix}).`);
       }
 
       async function handleImportedPlaylistContent(filename, rawText, baseFilePath = '') {
@@ -2162,7 +2167,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 autoPlay: true,
               });
               const missingNote = missingCount > 0 ? ` (${missingCount} missing)` : '';
-              showNotice(`Imported "${filename}" (${orderedTracks.length} tracks loaded${missingNote}).`);
+              showInfo(`Imported "${filename}" (${orderedTracks.length} tracks loaded${missingNote}).`);
               return;
             }
           }
@@ -2212,12 +2217,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             renderPlaylist();
             await loadTrackByKey(ordered[0].key, { autoPlay: true, startTime: 0 });
             const missingNote = missingCount > 0 ? ` (${missingCount} missing)` : '';
-            showNotice(`Applied "${filename}" (${ordered.length} matching tracks${missingNote}).`);
+            showInfo(`Applied "${filename}" (${ordered.length} matching tracks${missingNote}).`);
             return;
           }
         }
 
-        showNotice(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة on Windows to open file paths directly).`);
+        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة on Windows to open file paths directly).`);
       }
 
       /* =======================================================================
@@ -2424,7 +2429,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             if (Array.isArray(pl.trackKeys) && pl.trackKeys.length > 0) {
               tracks = applySavedPlaylistOrder(tracks, pl.trackKeys, true);
               if (tracks.length === 0) {
-                showNotice(t('savedFilesMissing', { name: pl.name }), true);
+                showInfo(t('savedFilesMissing', { name: pl.name }), true);
                 return;
               }
               state.sortMode = 'custom';
@@ -2450,7 +2455,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         // 3. Desktop missing-files guard: never silently open a wrong folder!
         if (desktopBridge) {
-          showNotice(t('savedFilesMissing', { name: pl.name }), true);
+          showInfo(t('savedFilesMissing', { name: pl.name }), true);
           return;
         }
 
@@ -2471,7 +2476,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                   if (Array.isArray(pl.trackKeys) && pl.trackKeys.length > 0) {
                     tracks = applySavedPlaylistOrder(tracks, pl.trackKeys, true);
                     if (tracks.length === 0) {
-                      showNotice(t('savedFilesMissing', { name: pl.name }), true);
+                      showInfo(t('savedFilesMissing', { name: pl.name }), true);
                       return;
                     }
                     state.sortMode = 'custom';
@@ -2511,7 +2516,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           currentTime: targetTime,
           folderName: pl.name
         };
-        showNotice(`Select folder "${pl.folderName || pl.name}" to resume "${pl.name}" at ${formatTime(targetTime)}.`);
+        showInfo(`Select folder "${pl.folderName || pl.name}" to resume "${pl.name}" at ${formatTime(targetTime)}.`);
         await openFolderWithPersistence(true);
       }
 
@@ -3487,7 +3492,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         // Browser: pick files, then hand the second one to the new pane.
         state.splitFileRequest = true;
-        showNotice(t('splitOpenWebHint'));
+        showInfo(t('splitOpenWebHint'));
         el.filesInput.value = '';
         el.filesInput.click();
       }
@@ -3888,7 +3893,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         } catch (err) {
           errorHandler.log('fonts.loadSystem', err);
           if (userTriggered) {
-            showNotice(state.lang === 'ar' ? 'تم عرض الخطوط الأساسية المتاحة.' : 'Showing standard system fonts.');
+            showInfo(state.lang === 'ar' ? 'تم عرض الخطوط الأساسية المتاحة.' : 'Showing standard system fonts.');
           }
         }
 
@@ -3923,7 +3928,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateSubtitleOffsetUI();
         renderActiveSubtitleCues();
         if (showToast) {
-          showNotice(t('subSyncNotice', { offset: formatSubtitleOffset(state.subtitleOffsetSec) }));
         }
       }
 
@@ -3932,7 +3936,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateSubtitleOffsetUI();
         renderActiveSubtitleCues();
         if (showToast) {
-          showNotice(t('subSyncNotice', { offset: formatSubtitleOffset(0) }));
         }
       }
 
@@ -4584,9 +4587,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const cur = Number.isFinite(state.playbackRate) ? state.playbackRate : 1;
         const nextRaw = Math.round((cur + Number(delta || 0)) * 100) / 100;
         const applied = setPlaybackRate(nextRaw, true);
-        if (announce) {
-          showNotice(t('speedNotice', { rate: formatPlaybackRate(applied) }));
-        }
         return applied;
       }
 
@@ -4693,7 +4693,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         applyVideoTransform();
         if (notify) {
           const label = val === 'default' ? t('aspectDefault') : val === 'fill' ? t('aspectFill') : val;
-          showNotice(t('aspectChanged', { val: label }));
         }
       }
 
@@ -4706,7 +4705,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         applyVideoTransform();
         if (notify) {
-          showNotice(t('zoomChanged', { val: `${state.videoZoom}x` }));
         }
       }
 
@@ -4716,7 +4714,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         applyVideoTransform();
         if (notify) {
           const label = val === 'default' ? t('cropDefault') : val === 'fill' ? t('cropFill') : val;
-          showNotice(t('cropChanged', { val: label }));
         }
       }
 
@@ -4727,7 +4724,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.videoPanY = 0;
         state.videoCrop = 'default';
         applyVideoTransform();
-        if (notify) showNotice(t('videoResetNotice'));
       }
 
       function stepVideoFrame(direction) {
@@ -4771,7 +4767,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const res = await desktopBridge.saveSnapshot(base64, fileName);
             if (res && res.saved) {
               const savedName = res.path ? res.path.split(/[\\/]/).pop() : fileName;
-              showNotice(t('snapshotSaved', { name: savedName || fileName }));
+              showInfo(t('snapshotSaved', { name: savedName || fileName }));
             }
           } else {
             const a = document.createElement('a');
@@ -4780,7 +4776,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             document.body.appendChild(a);
             a.click();
             a.remove();
-            showNotice(t('snapshotSaved', { name: fileName }));
+            showInfo(t('snapshotSaved', { name: fileName }));
           }
         } catch (err) {
           errorHandler.log('video.snapshot', err);
@@ -4958,7 +4954,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             el.media.pause();
             persistPlaybackState();
             clearSleepTimer();
-            showNotice('Sleep timer finished — playback paused and state saved.');
+            showInfo('Sleep timer finished — playback paused and state saved.');
             return;
           }
           el.sleepBadge.textContent = `Sleep ${Math.ceil(rem / 60000)}m`;
@@ -5136,7 +5132,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (state.videoDisplayMode === 'audio') setVideoDisplayMode('video', true);
           const ok = await desktopBridge.enterPictureInPicture();
           if (!ok) {
-            showNotice(
+            showInfo(
               state.lang === 'ar'
                 ? 'وضع صورة داخل صورة غير مدعوم على هذا الجهاز.'
                 : 'Picture-in-Picture is not supported on this device.'
@@ -5145,7 +5141,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
         if (!document.pictureInPictureEnabled) {
-          showNotice('Picture-in-Picture is not supported in this browser.');
+          showInfo('Picture-in-Picture is not supported in this browser.');
           return;
         }
         try {
@@ -5156,7 +5152,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         } catch (err) {
           errorHandler.log('video.pictureInPicture', err);
-          showNotice('Could not enter Picture-in-Picture mode.');
+          showInfo('Could not enter Picture-in-Picture mode.');
         }
       }
 
@@ -5631,7 +5627,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateNowPlayingUI();
         updateTransportAvailability();
         persistPlaybackState();
-        showNotice(t('plShuffledNotice'));
       }
 
       function removeDuplicateTracks() {
@@ -6762,7 +6757,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.media.pause();
           syncCastButtonState();
           renderCastDevices();
-          showNotice(t('castSentNotice', { title: track.displayName, device: device.name }));
+          showInfo(t('castSentNotice', { title: track.displayName, device: device.name }));
         } catch (err) {
           errorHandler.notify(ErrorCategory.NETWORK_DLNA, err, device.name);
         }
@@ -6832,7 +6827,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const { status, version, percent, message } = payload;
 
         if (status === 'checking') {
-          showNotice(t('updateChecking'));
+          showInfo(t('updateChecking'));
         } else if (status === 'available') {
           state.updateState = 'available';
           el.updateBannerText.textContent = t('updateAvailable', { v: version || '' });
@@ -6858,7 +6853,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.updateActionBtn.textContent = t('updateBtnRestart');
           el.updateBanner.hidden = false;
         } else if (status === 'not-available') {
-          showNotice(t('updateLatest'));
+          showInfo(t('updateLatest'));
         } else if (status === 'error') {
           errorHandler.notify(ErrorCategory.UPDATE, message || t('updateError'));
         }
@@ -6866,13 +6861,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       async function triggerUpdateCheck() {
         if (!desktopBridge || !desktopBridge.checkForUpdates) {
-          showNotice(t('updateDevHint'));
+          showInfo(t('updateDevHint'));
           return;
         }
-        showNotice(t('updateChecking'));
+        showInfo(t('updateChecking'));
         const res = await desktopBridge.checkForUpdates();
         if (res?.status === 'dev-mode') {
-          showNotice(t('updateDevHint'));
+          showInfo(t('updateDevHint'));
         } else if (res?.status === 'error') {
           errorHandler.notify(ErrorCategory.UPDATE, res.message || t('updateError'));
         }
@@ -6889,7 +6884,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           desktopBridge.openNewWindow();
           return;
         }
-        showNotice(t('newWindowBrowserHint'));
+        showInfo(t('newWindowBrowserHint'));
       }
 
       function canSwitchAudioOutput() {
@@ -7113,7 +7108,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         notifyShellTabState();
         if (!silent) {
           const shownName = state.audioSinkLabel || state.defaultAudioDevice?.label || t('outputDefault');
-          showNotice(t('outputSwitched', { name: shownName }));
         }
         return true;
       }
@@ -7399,13 +7393,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           state.stopAfterKey = '';
           renderPlaylist();
           persistPlaybackState(0);
-          showNotice(t('plStoppedAfterNotice', { name: finishedTrack ? finishedTrack.displayName : '' }));
+          showInfo(t('plStoppedAfterNotice', { name: finishedTrack ? finishedTrack.displayName : '' }));
           return;
         }
         if (state.sleepEndAt === 'track') {
           clearSleepTimer();
           persistPlaybackState(0);
-          showNotice('Sleep timer finished at end of track.');
+          showInfo('Sleep timer finished at end of track.');
           return;
         }
         const advanced = playNextTrack(true, true);
@@ -8031,7 +8025,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (!state.castServerInfo) return;
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(state.castServerInfo.receiverUrl).then(() => {
-              showNotice(t('castUrlCopied'));
+              showInfo(t('castUrlCopied'));
             }).catch((err) => errorHandler.log('clipboard.copyCastUrl', err));
           }
         });
@@ -8119,6 +8113,23 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       bindScrubber(el.seekBar);
       bindScrubber(el.fsSeekBar);
 
+      // Desktop: mouse wheel over the player changes the volume (5% per notch, up to the 200% boost range)
+      if (!desktopBridge?.isAndroid) {
+        const wheelTarget = document.querySelector('.stage-area, .media-stage, #mediaStage') || el.mediaStage;
+        const onWheelVolume = (e) => {
+          if (e.ctrlKey || e.target.closest('.playlist-list, .modal-backdrop, .context-menu, select, textarea, input[type="text"], input[type="search"]')) return;
+          if (!e.deltaY) return;
+          e.preventDefault();
+          const step = 0.05 * (e.shiftKey ? 2 : 1);
+          const cur = Number.isFinite(state.volume) ? state.volume : 1;
+          const next = Math.max(0, Math.min(MAX_VOLUME, Math.round((cur + (e.deltaY < 0 ? step : -step)) * 100) / 100));
+          if (el.media.muted && next > 0) el.media.muted = false;
+          setVolume(next, true);
+        };
+        if (wheelTarget) wheelTarget.addEventListener('wheel', onWheelVolume, { passive: false });
+        const dockEl = document.querySelector('.transport-dock');
+        if (dockEl) dockEl.addEventListener('wheel', onWheelVolume, { passive: false });
+      }
       el.volumeSlider.addEventListener('input', (e) => setVolume(e.target.value, false));
       el.volumeSlider.addEventListener('change', (e) => setVolume(e.target.value, true));
       el.muteBtn.addEventListener('click', toggleMute);
@@ -8580,7 +8591,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               try {
                 const locked = await desktopBridge.toggleOrientationLock();
                 syncOrientationUI(locked);
-                showNotice(t(locked ? 'orientLockedNotice' : 'orientUnlockedNotice'));
                 showMobileVideoHud(true);
               } catch (err) {
                 errorHandler.log('android.toggleOrientLock', err);
@@ -8654,24 +8664,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               onSeekDelta: (delta) => {
                 if (!getCurrentTrack()) return;
                 skipBySeconds(delta);
-                showNotice(delta > 0 ? `+${delta}s` : `${delta}s`);
               },
               onTogglePlay: () => togglePlayPause(),
               onBrightnessChange: (level) => {
                 desktopBridge.setScreenBrightness?.(level).catch((err) => errorHandler.log('android.brightness', err));
-                showNotice(
-                  state.lang === 'ar'
-                    ? `السطوع: ${Math.round(level * 100)}%`
-                    : `Brightness: ${Math.round(level * 100)}%`
-                );
               },
               onVolumeChange: (level) => {
                 setVolume(level, true);
-                showNotice(
-                  state.lang === 'ar'
-                    ? `الصوت: ${Math.round(level * 100)}%`
-                    : `Volume: ${Math.round(level * 100)}%`
-                );
               },
               onPinchZoom: (scale) => {
                 state.videoZoom = snapVideoZoom(scale);
@@ -8704,7 +8703,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               },
               onConfirmExit: () => {
                 lastBackConfirmAt = Date.now();
-                showNotice(
+                showInfo(
                   state.lang === 'ar'
                     ? 'اضغط رجوع مرة أخرى للخروج من التطبيق.'
                     : 'Press Back again to exit همزة.'

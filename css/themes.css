@@ -2067,10 +2067,23 @@ html[dir="rtl"][data-skin="pebble"] {
   align-items: center;
   justify-content: space-between;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.theme-card,
+.theme-card-info {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .theme-card-name {
-  font-size: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.theme-card-name {
+  font-size: clamp(10px, 2.9vw, 12px);
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;

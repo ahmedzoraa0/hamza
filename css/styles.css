@@ -5529,7 +5529,17 @@
 
       /* Hide desktop volume slider on phone — hardware keys + right-edge swipe handle volume */
       html.is-android .dock-right .volume-group {
-        display: none;
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      html.is-android .dock-right .volume-slider {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 60px;
+      }
+      html.is-android .dock-right .volume-readout {
+        width: 34px;
       }
 
       /* EQ drawer scrollable & compact on phone */
@@ -6379,4 +6389,21 @@ html.is-android-rules .time-right-btn {
 @keyframes aazSelectRise {
   from { transform: translateY(24px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
+}
+
+/* v1.13.1: fit the real Android screen. The native layer already pads the WebView by the
+   system bars/cutout, so size to the padded area instead of 100vw/100vh. */
+html.is-android,
+html.is-android body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+html.is-android .app-shell,
+html.is-android .workspace-shell {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
 }
