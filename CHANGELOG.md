@@ -4,6 +4,18 @@ All notable changes to **AAZ Player** are documented in this file.
 
 ---
 
+## [1.13.1] - 2026-12-03
+
+### Changed
+- Far fewer toasts: routine confirmations (theme, volume, speed, zoom, aspect, shuffle, etc.) are gone. Only errors, undo prompts and things you need to know remain, and they disappear quickly.
+- Volume slider is back in the player bar on Android too; on desktop the mouse wheel over the player changes volume.
+
+### Fixed
+- Theme picker: long names stay inside their box.
+- Android layout sizes to the real screen area instead of 100vw/100vh.
+
+---
+
 ## [1.13.0] - 2026-12-03
 
 ### Fixed (Android)
