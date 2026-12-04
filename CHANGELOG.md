@@ -7,6 +7,8 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 ## [1.15.0] - 2026-12-04
 
 ### Added
+- Added a dedicated lyrics and translation panel with static text, synchronized `.LRC` playback, local per-track saving, manual `.LRC`/`.TXT` loading, and embedded lyrics reading from authorized desktop audio files.
+- Added an explicit browser-search action using the current track title/artist; no lyrics are fetched automatically from third-party sites.
 - Added five seasonal and atmospheric themes: Winter Glass, Summer Coast, Spring Bloom, Autumn Ember, and Cosmos Night, each with dedicated dark and light palettes.
 - Expanded the media-library metadata model with artist, album, genre, year, track number, artwork reference, codec, bitrate, and sample rate fields.
 - Added desktop-side audio tag probing through Lofty for title, artist, album, genre, recording year, track number, duration, bitrate, and sample rate during selected-folder scans.
