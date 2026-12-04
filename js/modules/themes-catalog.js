@@ -1,5 +1,5 @@
 /**
- * Hamza Theme Studio Catalog — 15 Distinct Visual Themes (Dark + Light = 30 Modes).
+ * Hamza Theme Studio Catalog — 21 Distinct Visual Themes (Dark + Light = 42 Modes).
  * Themes range from signature green identity to seasonal and atmospheric palettes while transforming
  * surface materials, supporting accent palettes, box geometry, borders, shadows, controls & typography.
  */
@@ -143,6 +143,14 @@ export const SKINS = Object.freeze([
     tagEn: 'Organic',
     tagAr: 'انسيابي',
   }),
+
+  Object.freeze({ id:'winter', nameEn:'Winter Glass', nameAr:'شتاء بلوري', descEn:'Glacial blue, frosted glass, crystalline edges and quiet snowfall', descAr:'أزرق جليدي وزجاج متجمد وحواف بلورية وتساقط ثلجي هادئ', tagEn:'Seasonal · Winter', tagAr:'موسمي · الشتاء' }),
+  Object.freeze({ id:'spring', nameEn:'Spring Bloom', nameAr:'ربيع مزهر', descEn:'Fresh botanical greens, blossom pinks, new leaves and gentle morning light', descAr:'أخضر نباتي نضر ووردي الأزهار وأوراق جديدة وضوء صباحي لطيف', tagEn:'Seasonal · Spring', tagAr:'موسمي · الربيع' }),
+  Object.freeze({ id:'summer', nameEn:'Summer Solstice', nameAr:'صيف مشمس', descEn:'Sun-warmed amber, ocean teal, radiant highlights and subtle heat haze', descAr:'كهرماني دافئ وتركواز بحري ولمعان شمسي وتموجات حرارية خفيفة', tagEn:'Seasonal · Summer', tagAr:'موسمي · الصيف' }),
+  Object.freeze({ id:'autumn', nameEn:'Autumn Ember', nameAr:'خريف نحاسي', descEn:'Copper, rust and maple tones with layered paper and warm wood textures', descAr:'نحاسي وقرميدي وألوان القيقب مع ملمس ورقي ودرجات خشبية دافئة', tagEn:'Seasonal · Autumn', tagAr:'موسمي · الخريف' }),
+  Object.freeze({ id:'roblox', nameEn:'Roblox Block Party', nameAr:'روبلوكس المكعبات', descEn:'Toy-block geometry, bold primary accents, beveled tiles and snap-together interactions', descAr:'هندسة مكعبات مرحة وألوان أساسية وبلاطات بارزة وتفاعلات تشبه تركيب القطع', tagEn:'Block World', tagAr:'عالم المكعبات' }),
+  Object.freeze({ id:'egyptian', nameEn:'Ancient Egyptian Civilization', nameAr:'الحضارة المصرية القديمة', descEn:'Papyrus, Nile blue, lapis lazuli, lotus, faience and carved architectural geometry', descAr:'بردي وأزرق النيل واللازورد واللوتس والخزف الأزرق وزخارف معمارية محفورة', tagEn:'Ancient World', tagAr:'حضارة عريقة' }),
+
 ]);
 
 export const SKIN_IDS = new Set(SKINS.map((s) => s.id));
