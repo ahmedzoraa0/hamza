@@ -1,6 +1,14 @@
 # Changelog / سجل التغييرات
 
-All notable changes to **Hamza (حمزة)** are documented in this file.
+All notable changes to **Hamza (همزة)** are documented in this file.
+
+---
+
+## [1.15.0] - 2026-12-04
+
+### Fixed
+- Corrected the Arabic product name to **همزة** (Heh, U+0647) throughout user-visible Windows, Android, installer, metadata, and application UI surfaces. The misspelling shipped in v1.14.1 is retained only in historical release notes.
+- Windows installer upgrades remove the incorrectly named shortcuts from v1.14.1 and create the correctly named همزة shortcuts without changing the stable product name, executable, install directory, or package identifier.
 
 ---
 
