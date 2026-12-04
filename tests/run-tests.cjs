@@ -2165,6 +2165,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(/html\.is-android-rules \.btn-icon\s*\{[^}]*min-height:\s*48px/.test(css), 'icon buttons must be 48px on Android');
     assert.ok(/html\.is-android \.topbar-right \.btn-icon,[\s\S]*?min-height:\s*44px/.test(css), 'topbar buttons must be at least 44px');
     assert.ok(/settings-control input\[type="checkbox"\]::before/.test(css), 'settings switches need an expanded hit area');
+    assert.ok(!/html\.is-android #miniPlayerBtn/.test(css), 'Android must expose the Mini Player entry point');
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(app.includes('emptyDescMobile'), 'touch copy must replace drag & drop wording on Android');
     const kt = fs.readFileSync(path.join(ROOT, 'desktop/android-native/MainActivity.kt'), 'utf8');
