@@ -8,7 +8,6 @@ import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -63,7 +62,16 @@ class AazCastHelper(private val context: Context) {
     @Synchronized
     fun startServer(mediaPath: String, title: String, subtitleVtt: String?): JSONObject {
         val cleanPath = mediaPath.trim()
-        require(cleanPath.isNotEmpty()) { "No media path provided for LAN cast." }
+        require(cleanPath.isNotEmpty() && cleanPath.length <= 8192) { "Invalid media URI for LAN cast." }
+        val mediaUri = Uri.parse(cleanPath)
+        require(mediaUri.scheme == "content" && !mediaUri.authority.isNullOrBlank()) {
+            "LAN casting only accepts user-granted content URIs."
+        }
+        context.contentResolver.openAssetFileDescriptor(mediaUri, "r")?.use { }
+            ?: throw SecurityException("Media URI is not readable by the application.")
+        require(subtitleVtt == null || subtitleVtt.length <= 2 * 1024 * 1024) {
+            "Subtitle data exceeds the LAN cast limit."
+        }
 
         val host = findLocalLanIpv4()
             ?: throw IllegalStateException("Connect to a local Wi-Fi network to cast media.")
@@ -85,7 +93,7 @@ class AazCastHelper(private val context: Context) {
             sessionToken = generateHexToken(16)
         }
         activeMediaPath = cleanPath
-        activeTitle = title.ifBlank { "همزة" }
+        activeTitle = title.take(512).ifBlank { "همزة" }
         activeSubtitleVtt = subtitleVtt?.takeIf { it.isNotBlank() }
 
         val encodedToken = URLEncoder.encode(sessionToken, "UTF-8")
@@ -353,34 +361,26 @@ class AazCastHelper(private val context: Context) {
             return
         }
 
-        if (path.startsWith("content://")) {
-            val uri = Uri.parse(path)
-            val mime = context.contentResolver.getType(uri) ?: guessMimeFromName(activeTitle)
-            val afd = try {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")
-            } catch (_: Exception) {
-                null
-            }
-            if (afd == null) {
-                sendSimpleError(output, 404, "Media Unavailable")
-                return
-            }
-            afd.use { descriptor ->
-                val totalLength = descriptor.length
-                val fis = descriptor.createInputStream()
-                fis.use { stream ->
-                    streamRangeResponse(output, method, rangeHeader, mime, totalLength, stream)
-                }
-            }
-        } else {
-            val file = File(path)
-            if (!file.exists() || !file.isFile) {
-                sendSimpleError(output, 404, "File Not Found")
-                return
-            }
-            val mime = guessMimeFromName(file.name)
-            FileInputStream(file).use { fis ->
-                streamRangeResponse(output, method, rangeHeader, mime, file.length(), fis)
+        val uri = Uri.parse(path)
+        if (uri.scheme != "content" || uri.authority.isNullOrBlank()) {
+            sendSimpleError(output, 403, "Unapproved Media URI")
+            return
+        }
+        val mime = context.contentResolver.getType(uri) ?: guessMimeFromName(activeTitle)
+        val afd = try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")
+        } catch (_: Exception) {
+            null
+        }
+        if (afd == null) {
+            sendSimpleError(output, 404, "Media Unavailable")
+            return
+        }
+        afd.use { descriptor ->
+            val totalLength = descriptor.length
+            val fis = descriptor.createInputStream()
+            fis.use { stream ->
+                streamRangeResponse(output, method, rangeHeader, mime, totalLength, stream)
             }
         }
     }

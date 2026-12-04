@@ -1214,6 +1214,10 @@ async function main() {
     assert.ok(mediaHelperKt.includes('PNG_SIGNATURE'), 'Android snapshot saving must validate PNG content');
     const castHelperKt = fs.readFileSync(path.join(nativeDir, 'AazCastHelper.kt'), 'utf8');
     assert.ok(!castHelperKt.includes('a == 169 && b == 254'), 'Android DLNA SSRF guard must block link-local metadata addresses');
+    assert.ok(castHelperKt.includes('mediaUri.scheme == "content"') && castHelperKt.includes('openAssetFileDescriptor(mediaUri'), 'Android LAN casting must require an app-readable SAF/MediaStore URI');
+    assert.ok(!castHelperKt.includes('File(path)'), 'Android LAN casting must never stream arbitrary filesystem paths');
+    assert.ok(castHelperKt.includes('subtitleVtt.length <= 2 * 1024 * 1024'), 'Android LAN casting must cap subtitle payload size');
+
     assert.ok(mediaHelperKt.includes('openOutputStream(uri)') && mediaHelperKt.includes('pendingUri?.let'), 'failed MediaStore writes must not be reported as successful or leave pending rows');
 
 
