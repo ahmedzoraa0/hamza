@@ -3194,6 +3194,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       el.videoFrame.addEventListener('mousemove', wakeFullscreenHud);
+      el.videoFrame.addEventListener('pointermove', wakeFullscreenHud, { passive: true });
       el.videoFrame.addEventListener('mousedown', wakeFullscreenHud);
       el.videoFrame.addEventListener('mouseleave', () => {
         if (!isFullscreenActive()) {
@@ -3279,6 +3280,31 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         notify: (message) => showInfo(message),
       });
       void lyricsPanel;
+
+      // Keep lyrics controls in the active fullscreen top layer instead of behind it.
+      const lyricsToggle = document.getElementById('lyricsToggleBtn');
+      const lyricsDialog = document.getElementById('lyricsPanel');
+      const lyricsHome = [lyricsToggle, lyricsDialog].map((node) => ({ node, parent: node?.parentNode || null, next: node?.nextSibling || null }));
+      let lyricsOverlayHost = null;
+      function syncLyricsFullscreenPlacement() {
+        const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
+          (state.electronFsFallback && !el.videoFrame.hidden ? el.videoFrame : null);
+        if (fullscreenHost) {
+          if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
+          fullscreenHost.append(lyricsToggle, lyricsDialog);
+          fullscreenHost.classList.add('has-lyrics-overlay');
+          lyricsOverlayHost = fullscreenHost;
+          return;
+        }
+        if (lyricsOverlayHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
+        lyricsOverlayHost = null;
+        for (const entry of lyricsHome) {
+          if (entry.node && entry.parent) entry.parent.insertBefore(entry.node, entry.next?.parentNode === entry.parent ? entry.next : null);
+        }
+      }
+      document.addEventListener('fullscreenchange', syncLyricsFullscreenPlacement);
+      document.addEventListener('webkitfullscreenchange', syncLyricsFullscreenPlacement);
+      syncLyricsFullscreenPlacement();
 
       function getCurrentQueuePosition() {
         const queue = getModeQueue();
