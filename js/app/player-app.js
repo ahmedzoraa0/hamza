@@ -1192,7 +1192,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       let themeMotionController = null;
       function syncThemeMotionButton(){if(!el.themeMotionToggleBtn)return;const on=state.themeMotionEnabled!==false;el.themeMotionToggleBtn.textContent=state.lang==='ar'?(on?'الحركة: مفعلة':'الحركة: متوقفة'):(on?'Motion: On':'Motion: Off');el.themeMotionToggleBtn.setAttribute('aria-pressed',String(on))}
-      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement);themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
+      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement,{mount:document.querySelector('.media-stage')||document.querySelector('#mediaStage')});themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
+      function syncStageMotion(){const playing=Boolean(el.media&&!el.media.paused&&!el.media.ended);themeMotionController?.setPlaying?.(playing);const disc=document.getElementById('stageDisc');if(disc)disc.classList.toggle('is-playing',playing)}
       function syncActiveSkinReadout() {
         const meta = getSkinMeta(state.skin);
         const label = state.lang === 'ar' ? meta.nameAr : meta.nameEn;
@@ -1768,6 +1769,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             isPlaying: () => !el.media.paused && !el.media.ended,
             isVisible: () => Boolean(el.audioStage) && !el.audioStage.hidden,
             logoUrl: './brand/hamza-icon.svg',
+            onLevel: (level) => {
+              const root = document.documentElement;
+              const bass = Math.round(Math.max(0, Math.min(1, Number(level && level.bass) || 0)) * 100) / 100;
+              const pulse = Math.round(Math.max(0, Math.min(1, Number(level && level.pulse) || 0)) * 100) / 100;
+              if (root.style.getPropertyValue('--audio-bass') !== String(bass)) root.style.setProperty('--audio-bass', String(bass));
+              if (root.style.getPropertyValue('--audio-pulse') !== String(pulse)) root.style.setProperty('--audio-pulse', String(pulse));
+              const live = level && level.playing && level.hasData ? 'live' : 'idle';
+              if (root.dataset.audio !== live) root.dataset.audio = live;
+            },
           });
           this.viz.setPrefs(state.vizPrefs);
           this.viz.setMode(state.vizMode);
@@ -5416,6 +5426,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.nowPlayingKicker.textContent = 'همزة';
           el.trackTitle.textContent = t(isAndroid ? 'stageEmptyTitleMobile' : 'stageEmptyTitle');
           el.trackTitle.classList.add('is-empty');
+          if (el.audioStage) el.audioStage.classList.remove('has-track');
           el.trackSubpath.textContent = t(isAndroid ? 'stageEmptySubMobile' : 'stageEmptySub');
           el.dockNowTitle.textContent = t('nothingPlaying');
           el.dockNowMeta.textContent = t('idle');
@@ -5440,6 +5451,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.nowPlayingKicker.textContent = `${pos} · ${kindLabel} · ${track.ext}`;
         el.trackTitle.textContent = track.displayName;
         el.trackTitle.classList.remove('is-empty');
+        if (el.audioStage) el.audioStage.classList.add('has-track');
         el.trackSubpath.textContent = track.folderPath
           ? `${state.folderName} / ${track.folderPath} · ${track.name}`
           : `${state.folderName} · ${track.name}`;
@@ -7636,6 +7648,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         applyEffectivePlaybackRate(speedBoost.active ? speedBoost.boostedRate : (state.playbackRate || 1));
         updatePlayButtonUI();
         startAutosaveTimer();
+        syncStageMotion();
         if (!el.audioStage.hidden) AudioStudio.startVisualizer();
       });
 
@@ -7643,6 +7656,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (AudioStudio.initialized && AudioStudio.ctx && AudioStudio.ctx.state === 'suspended') {
           AudioStudio.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlaying', err));
         }
+        syncStageMotion();
       });
 
       el.media.addEventListener('pause', () => {
@@ -7651,6 +7665,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updatePlayButtonUI();
         stopAutosaveTimer();
         AudioStudio.stopVisualizer();
+        syncStageMotion();
         if (state.currentKey) persistPlaybackState();
       });
 

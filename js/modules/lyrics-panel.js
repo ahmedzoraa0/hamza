@@ -101,16 +101,21 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     content.querySelectorAll('.lyrics-line.is-active').forEach((node) => node.classList.remove('is-active'));
     if (next >= 0) {
       const node = content.querySelector('[data-index="' + next + '"]');
-      if (node) { node.classList.add('is-active'); node.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (node) {
+        node.classList.add('is-active');
+        const target = node.offsetTop - content.clientHeight / 2 + node.offsetHeight / 2;
+        content.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+      }
     }
   }
   async function loadTrack() {
     const track = getTrack?.(), key = getKey(track);
     currentKey = key; data = { lyrics: '', translation: '' };
-    const audioTrack = Boolean(track && track.kind !== 'video');
-    [els.edit, els.load, els.search].forEach((button) => { if (button) button.disabled = !audioTrack; });
+    // The panel works for any loaded media, video included: blocking video only
+    // made the button look broken. With no track it explains the empty state.
+    [els.edit, els.load, els.search].forEach((button) => { if (button) button.disabled = !track; });
     if (els.track) els.track.textContent = track ? trackLabel(track) : t('noTrack');
-    if (!key || !audioTrack) { render(); if (content) content.textContent = track?.kind === 'video' ? t('audioOnly') : t('noTrack'); return; }
+    if (!key) { render(); return; }
     const saved = readStore()[key];
     if (saved && typeof saved === 'object') data = { lyrics: String(saved.lyrics || ''), translation: String(saved.translation || '') };
     if (!data.lyrics && bridge?.getEmbeddedLyrics) {
@@ -141,6 +146,9 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     if (els.editor) els.editor.placeholder = lang() === 'ar' ? 'اكتب الكلمات أو الصقها هنا…' : 'Paste or write lyrics here…';
     if (els.close) els.close.setAttribute('aria-label', lang() === 'ar' ? 'إغلاق الكلمات' : 'Close lyrics');
     toggle.setAttribute('aria-label', lang() === 'ar' ? 'فتح الكلمات' : 'Open lyrics');
+    toggle.title = t('lyrics');
+    const toggleLabel = toggle.querySelector('[data-lyrics-label]');
+    if (toggleLabel) toggleLabel.textContent = t('lyrics');
   }
   function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); applyLabels(); loadTrack(); }
   function close() { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); els.editorWrap.hidden = true; }
@@ -166,6 +174,7 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     els.file.value = '';
   });
   mediaEl.addEventListener('loadedmetadata', loadTrack);
+  mediaEl.addEventListener('loadstart', loadTrack);
   const onEmptied = () => { if (!panel.hidden) { data = { lyrics: '', translation: '' }; render(); } };
   mediaEl.addEventListener('emptied', onEmptied);
   toggle.hidden = false;
@@ -179,6 +188,7 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     toggle.removeEventListener('click', open);
     mediaEl.removeEventListener('timeupdate', onTimeUpdate);
     mediaEl.removeEventListener('loadedmetadata', loadTrack);
+    mediaEl.removeEventListener('loadstart', loadTrack);
     mediaEl.removeEventListener('emptied', onEmptied);
     doc.removeEventListener('keydown', onKeyDown);
   } };

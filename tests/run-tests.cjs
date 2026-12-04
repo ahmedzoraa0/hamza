@@ -2508,17 +2508,38 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
 
-  await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
+  await runTest('Theme worlds: every theme owns a scene, a pointer and music reaction', async () => {
     const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
     assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
     assert.equal(motion.sanitizeThemeMotion('off'), false);
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
-    assert.ok(motionSource.includes("cursor.className = 'theme-atmosphere__cursor'"), 'pointer halo must be a separate overlay node');
-    assert.ok(!motionSource.includes('theme-custom-cursor'), 'theme effects must never hide the native OS cursor');
-    assert.ok(motionSource.includes('document.fullscreenElement || document.webkitFullscreenElement') && motionSource.includes("document.addEventListener('aaz-fullscreen-state', syncOverlayParent)"), 'pointer overlay must follow the active fullscreen element');
-    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
+    const worldCss = fs.readFileSync(path.join(ROOT, 'css/world.css'), 'utf8');
+    const cursorCss = fs.readFileSync(path.join(ROOT, 'css/cursors.css'), 'utf8');
+    const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const ids = themesCatalog.SKINS.map((skin) => skin.id).sort();
+    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), ids, 'every catalog theme must have a motion identity');
+    assert.deepEqual([...motion.THEME_WORLDS].sort(), ids, 'every catalog theme must have a hand-built scene');
+    assert.ok(motionSource.includes('mount.insertBefore'), 'the world must mount inside the media stage');
+    assert.ok(appSource.includes("mount:document.querySelector('.media-stage')"), 'the player must hand the media stage to the world');
+    assert.ok(appSource.includes('onLevel:') && appSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
+    assert.ok(fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8').includes('onLevel({'), 'the visualizer must publish its level');
+    for (const id of ids) {
+      assert.ok(worldCss.includes(`[data-world="${id}"]`), `world.css must style the ${id} scene`);
+      const selector = id === 'foliage' ? ':root:not([data-skin]), :root[data-skin="foliage"]' : `:root[data-skin="${id}"]`;
+      assert.ok(cursorCss.includes(selector), `cursors.css must give ${id} its own pointer`);
+    }
+    assert.ok(!/cursor:\s*none/.test(worldCss + cursorCss), 'theme art must never hide the native pointer');
+    assert.ok(html.includes('id="lyricsToggleBtn"') && html.indexOf('id="lyricsToggleBtn"') > html.indexOf('class="dock-right"'), 'lyrics button must live in the transport dock');
+  });
+
+  await runTest('Library metadata: rescans keep known tags and never write undefined', () => {
+    const lib = fs.readFileSync(path.join(ROOT, 'js/modules/library-manager.js'), 'utf8');
+    assert.ok(lib.includes('known !== undefined'), 'metadata restore must skip unknown cached fields');
+    const phase3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(phase3.includes('const artworkSource = item.fullPath || item.artworkPath;'), 'embedded artwork must read the media file, not a sidecar image');
   });
 
   await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
