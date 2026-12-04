@@ -2157,8 +2157,8 @@ async fn aaz_get_embedded_lyrics(
         let tagged = lofty::read_from_path(&canon).ok()?;
         let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
         let text = tag
-            .get_string(&ItemKey::Lyrics)
-            .or_else(|| tag.get_string(&ItemKey::UnsyncLyrics))?;
+            .get_string(ItemKey::Lyrics)
+            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))?;
         let bounded = text.chars().take(200_000).collect::<String>();
         (!bounded.trim().is_empty()).then_some(bounded)
     })
