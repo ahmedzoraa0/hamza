@@ -8,7 +8,7 @@
 ## Design: element first, native on demand
 
 ```
-file selected ──► format-support.js ──► element (default)  ──error / silent audio──► native Media3 (Android, opt-in build)
+file selected ──► format-support.js ──► element (default)  ──error / silent audio──► native Media3 (Android, enabled in the release workflow)
                                     └─► native (container the WebView can't open: AVI, FLV, AC3, DTS, AMR, MPEG-TS, ...)
 ```
 
