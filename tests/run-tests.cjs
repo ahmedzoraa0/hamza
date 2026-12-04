@@ -1934,7 +1934,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
         intentionalLegacyHits.push(`${rel}:${idx + 1} — ${reason}`);
       });
     }
-    console.log('[brand-sweep] Intentional legacy references:\\n' + intentionalLegacyHits.join('\\n'));
+    console.log('[brand-sweep] Intentional legacy references:\n' + intentionalLegacyHits.join('\n'));
 
   });
 
@@ -2441,13 +2441,13 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   await runTest('Lyrics: parses LRC timestamps, offsets, multi-time lines, and plain text', async () => {
-    const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\\n[00:01.00][00:02.50]First line\\n[00:04.2]Second line');
+    const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\n[00:01.00][00:02.50]First line\n[00:04.2]Second line');
     assert.equal(parsed.timed, true);
     assert.equal(parsed.lines.length, 3);
     assert.equal(parsed.lines[0].time, 0.5);
     assert.equal(parsed.lines[1].time, 2);
     assert.equal(parsed.lines[2].time, 3.7);
-    const plain = lyricsPanelMod.parseLyricsText('Line one\\nLine two');
+    const plain = lyricsPanelMod.parseLyricsText('Line one\nLine two');
     assert.equal(plain.timed, false);
     assert.equal(plain.lines.length, 2);
   });

@@ -6723,7 +6723,7 @@ html[dir="rtl"].is-android .mobile-mini-info { align-items: flex-end; }
 
 
 /* Lyrics panel */
-.lyrics-floating-toggle{position:absolute;z-index:8;inset-inline-end:18px;bottom:18px;display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid var(--border-hairline);border-radius:999px;background:var(--bg-surface-elevated);color:var(--text-primary);box-shadow:0 8px 24px #0003;cursor:pointer;font:inherit}
+ .lyrics-floating-toggle{position:fixed;z-index:8;inset-inline-end:18px;bottom:18px;display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid var(--border-hairline);border-radius:999px;background:var(--bg-surface-elevated);color:var(--text-primary);box-shadow:0 8px 24px #0003;cursor:pointer;font:inherit}
 .lyrics-floating-toggle[hidden]{display:none}
 .lyrics-panel{position:fixed;z-index:10020;inset-inline-end:18px;bottom:72px;width:min(420px,calc(100vw - 28px));max-height:min(72vh,620px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border-hairline);border-radius:16px;background:var(--bg-surface-elevated);color:var(--text-primary);box-shadow:0 18px 55px #0008}
 .lyrics-panel[hidden]{display:none}

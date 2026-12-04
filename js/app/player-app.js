@@ -46,7 +46,7 @@ import {
   VIZ_MODES,
 } from '../modules/visualizer.js';
 import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
-import { initLyricsPanel } from '../modules/lyrics-panel.js';
+import { createLyricsPanel } from '../modules/lyrics-panel.js';
 import { createPhase3Controller } from '../ui/phase3-controller.js';
 import {
   DEFAULT_SKIN,
@@ -3263,7 +3263,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         return state.currentKey ? state.allTracks.find((tItem) => tItem.key === state.currentKey) || null : null;
       }
 
-      const lyricsPanel = initLyricsPanel({
+      const lyricsPanel = createLyricsPanel({
         mediaEl: el.media,
         getTrack: getCurrentTrack,
         bridge: desktopBridge,
