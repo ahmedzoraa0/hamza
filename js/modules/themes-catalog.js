@@ -1,5 +1,5 @@
 /**
- * Hamza Theme Studio Catalog — 21 Distinct Visual Themes (Dark + Light = 42 Modes).
+ * Hamza Theme Studio Catalog — 17 Distinct Visual Themes (Dark + Light = 34 Modes).
  * Themes range from signature green identity to seasonal and atmospheric palettes while transforming
  * surface materials, supporting accent palettes, box geometry, borders, shadows, controls & typography.
  */
@@ -54,15 +54,6 @@ export const SKINS = Object.freeze([
     tagAr: 'ويندوز 95',
   }),
   Object.freeze({
-    id: 'arcade',
-    nameEn: 'Game Boy LCD',
-    nameAr: 'جيم بوي كلاسيك',
-    descEn: '4-shade olive dot-matrix LCD screen in Light Mode & neon arcade cabinet in Dark Mode',
-    descAr: 'شاشة جيم بوي خضراء زيتونية بنقط الشاشة في الفاتح وخزانة أركيد في الداكن',
-    tagEn: 'Handheld',
-    tagAr: 'أركيد',
-  }),
-  Object.freeze({
     id: 'terminal',
     nameEn: 'Phosphor CRT',
     nameAr: 'شاشة تيرمينال CRT',
@@ -81,29 +72,20 @@ export const SKINS = Object.freeze([
     tagAr: 'مستقبلي',
   }),
   Object.freeze({
-    id: 'brutalist',
-    nameEn: 'Neo-Brutalist Pop',
-    nameAr: 'بروتاليزم جريء',
-    descEn: 'Bold warm poster cream, thick 3px ink frames, hard 5px shadows, green & acid-yellow pop',
-    descAr: 'حدود سوداء سميكة وظلال صلبة بارزة مع تباين قوي ولمسات خضراء وصفراء',
-    tagEn: 'Bold Pop',
-    tagAr: 'جريء',
-  }),
-  Object.freeze({
     id: 'hifi',
-    nameEn: 'Hi-Fi Stereo Deck',
+    nameEn: 'Hi-Fi Stereo',
     nameAr: 'جهاز استوديو Hi-Fi',
-    descEn: 'Brushed silver/gunmetal faceplate, walnut-brass trim, recessed green LCD & rotary dial',
-    descAr: 'واجهة معدنية مصقولة وإطار خشبي نحاسي وشاشة عرض خضراء غائرة',
+    descEn: 'Precision brushed-aluminium faceplate, warm walnut side panels, amber VU meters and tactile transport controls',
+    descAr: 'واجهة ألومنيوم مصقولة وجوانب من خشب الجوز ومؤشرات صوتية كهرمانية وأزرار تحكم دقيقة',
     tagEn: 'Hardware',
     tagAr: 'صوتيات',
   }),
   Object.freeze({
     id: 'glass',
-    nameEn: 'Aurora Frosted Glass',
-    nameAr: 'زجاجي ضبابي أورورا',
-    descEn: 'Translucent blurred acrylic panels floating over a luminous emerald-teal aurora backdrop',
-    descAr: 'ألواح زجاجية ضبابية شفافة تطفو فوق خلفية أورورا خضراء وزرقاء متوهجة',
+    nameEn: 'Aura Glass',
+    nameAr: 'أورا جلاس',
+    descEn: 'Layered translucent acrylic, responsive light refraction and a calm emerald glass atmosphere',
+    descAr: 'طبقات زجاجية شفافة وانكسارات ضوئية متفاعلة وأجواء زمردية هادئة',
     tagEn: 'Frosted',
     tagAr: 'زجاجي',
   }),
@@ -124,24 +106,6 @@ export const SKINS = Object.freeze([
     descAr: 'أزرار منفوخة ناعمة ثلاثية الأبعاد بإضاءة لامعة وحواف دائرية مريحة',
     tagEn: 'Clay 3D',
     tagAr: 'مجسّم',
-  }),
-  Object.freeze({
-    id: 'blueprint',
-    nameEn: 'CAD Blueprint',
-    nameAr: 'مخطط هندسي CAD',
-    descEn: 'Authentic architectural blueprint blue grid, dashed drafting rules & vibrant emerald controls',
-    descAr: 'ورق مخططات هندسية أزرق بشبكة إحداثيات دقيقة وأزرار خضراء واضحة',
-    tagEn: 'Drafting',
-    tagAr: 'هندسي',
-  }),
-  Object.freeze({
-    id: 'pebble',
-    nameEn: 'Botanical Pebble',
-    nameAr: 'طبيعي انسيابي',
-    descEn: 'Warm sandstone-linen surfaces, full-capsule pill controls, moss green & terracotta accents',
-    descAr: 'خلفية رملية دافئة وأزرار كبسولية دائرية بالكامل مع أخضر طبيعي ولمسات دافئة',
-    tagEn: 'Organic',
-    tagAr: 'انسيابي',
   }),
 
   Object.freeze({ id:'winter', nameEn:'Winter Glass', nameAr:'شتاء بلوري', descEn:'Glacial blue, frosted glass, crystalline edges and quiet snowfall', descAr:'أزرق جليدي وزجاج متجمد وحواف بلورية وتساقط ثلجي هادئ', tagEn:'Seasonal · Winter', tagAr:'موسمي · الشتاء' }),
