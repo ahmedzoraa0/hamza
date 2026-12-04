@@ -369,6 +369,9 @@ jobs:
 
       - name: Initialize Tauri Android project, adaptive icons & Phase 4 native Kotlin bridge
         working-directory: desktop
+        env:
+          # Ship the native Media3 player (fallback for files the WebView cannot play, e.g. some mp3). The WebView stays first.
+          AAZ_MEDIA3: '1'
         run: |
           npx @tauri-apps/cli android init --skip-targets-install
           npx @tauri-apps/cli icon assets/icon.png

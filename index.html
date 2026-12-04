@@ -1279,6 +1279,7 @@
 
       <div class="settings-body">
         <div class="settings-group">
+          <div class="settings-group-title" data-p3-i18n="setGrpPlayback">Playback</div>
           <div class="settings-row">
             <div class="settings-label-col">
               <label class="settings-label" for="setDefaultSpeed" data-p3-i18n="setSpeed">Default Playback Speed</label>
@@ -1335,6 +1336,7 @@
         </div>
 
         <div class="settings-group">
+          <div class="settings-group-title" data-p3-i18n="setGrpAppearance">Appearance &amp; subtitles</div>
           <div class="settings-row">
             <div class="settings-label-col">
               <label class="settings-label" for="setSubtitleLang" data-p3-i18n="setSubLang">Default Subtitle Language Preference</label>
@@ -1348,7 +1350,7 @@
             </div>
           </div>
 
-          <div class="settings-row">
+          <div class="settings-row settings-row-stack">
             <div class="settings-label-col">
               <span class="settings-label" data-i18n="setSkinLabel">Interface Style &amp; Theme</span>
               <span class="settings-sub" id="setActiveSkinName">Foliage Studio</span>
@@ -1358,7 +1360,7 @@
             </div>
           </div>
 
-          <div class="settings-row">
+          <div class="settings-row settings-row-stack">
             <div class="settings-label-col">
               <span class="settings-label" data-i18n="subModalTitle">Subtitle Style &amp; Font</span>
             </div>
@@ -1367,6 +1369,10 @@
             </div>
           </div>
 
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title" data-p3-i18n="setGrpAudioPrivacy">Sound &amp; privacy</div>
           <div class="settings-row" data-desktop-only="true">
             <div class="settings-label-col">
               <label class="settings-label" for="setAudioDevice" data-p3-i18n="setAudioOut">Preferred Audio Output Device</label>
@@ -1388,6 +1394,7 @@
         </div>
 
         <div class="settings-group" data-desktop-only="true">
+          <div class="settings-group-title" data-p3-i18n="setGrpSystem">System</div>
           <div class="settings-row">
             <div class="settings-label-col">
               <span class="settings-label" data-p3-i18n="setHwAccel">Graphics / Hardware Acceleration</span>
@@ -1400,7 +1407,8 @@
         </div>
 
         <div class="settings-group">
-          <div class="settings-row">
+          <div class="settings-group-title" data-p3-i18n="setGrpAbout">App &amp; updates</div>
+          <div class="settings-row settings-row-stack">
             <div class="settings-label-col">
               <span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>
               <span class="settings-sub" id="setAppVersionLabel">همزة v1.14.0</span>
@@ -1412,7 +1420,7 @@
         </div>
 
         <div class="settings-group">
-          <div class="settings-label" data-p3-i18n="setBackupHeading">Backup &amp; Restore Data</div>
+          <div class="settings-group-title" data-p3-i18n="setBackupHeading">Backup &amp; Restore Data</div>
           <div class="settings-sub" data-p3-i18n="setBackupDesc">Export or restore your saved playlists, watch history, media library, shortcuts, and settings as JSON.</div>
           <div class="settings-backup-actions">
             <button type="button" class="btn btn-primary" id="setExportBackupBtn" style="height:30px;font-size:12px" data-p3-i18n="setExportBackup">Export Backup (.json)</button>

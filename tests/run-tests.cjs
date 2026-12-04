@@ -2229,6 +2229,10 @@ async function main() {
     assert.equal(/catch\s*\{\s*\}/.test(app), false);
     const script = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(script.includes("process.env.AAZ_MEDIA3 === '1'"), 'Media3 must stay opt-in');
+    const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+    assert.ok(/AAZ_MEDIA3: '1'/.test(releaseYml), 'release workflow must build the Android APK with the native player');
+    const ffmpegCoord = script.match(/media3-ffmpeg-decoder:\$\{v\}\+1/);
+    assert.ok(ffmpegCoord && script.includes("'1.8.0'"), 'FFmpeg decoder version must match a published artifact (1.8.0+1)');
     assert.ok(script.includes('arm64-v8a'), 'FFmpeg native libs must be arm64-only');
     for (const f of ['desktop/android-native/AazNativeEngine.kt', 'desktop/android-native/media3/AazNativePlayer.kt']) {
       assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} missing`);
