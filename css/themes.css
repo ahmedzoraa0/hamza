@@ -2493,3 +2493,22 @@ html[dir="rtl"][data-skin="pebble"] {
 @media(prefers-reduced-motion:reduce){.theme-atmosphere{display:none!important}:root[data-motion="on"] *,:root[data-motion="on"] *::before,:root[data-motion="on"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .theme-mini-preview[data-preview-skin="winter"]{background:linear-gradient(145deg,#152a3c,#31566e);border:1px solid #8fc9eb;color:#eff9ff}.theme-mini-preview[data-preview-skin="spring"]{background:linear-gradient(145deg,#173b2a,#3c7950);border-color:#78b98a;color:#f0fff1}.theme-mini-preview[data-preview-skin="summer"]{background:radial-gradient(circle at 80% 20%,#ffd477 0 13px,transparent 14px),linear-gradient(145deg,#52331b,#176d75);border-color:#d99a48;color:#fff5e5}.theme-mini-preview[data-preview-skin="autumn"]{background:linear-gradient(145deg,#34211b,#75402c);border-color:#b76e49;color:#fff1e6}.theme-mini-preview[data-preview-skin="roblox"]{background:linear-gradient(135deg,#1a2b45,#3d536e);border:2px solid #7188a8;border-radius:4px;color:#f7faff}.theme-mini-preview[data-preview-skin="egyptian"]{background:linear-gradient(145deg,#171b20,#294d78 75%,#35b9bd);border:1px solid #d7b66e;color:#f8f0dc}
 
+
+/* Motion identity for every remaining visual world. */
+.theme-atmosphere.is-foliage .theme-particle{color:#8dd5a1;text-shadow:0 0 8px rgba(92,190,125,.35);animation-name:theme-leaf-fall}
+.theme-atmosphere.is-retro .theme-particle{color:#f4d36e;text-shadow:1px 1px 0 #604a8d;animation-name:theme-block-fall}
+.theme-atmosphere.is-brutalist .theme-particle{color:#f4f0e8;text-shadow:2px 2px 0 #222;animation-name:theme-block-fall}
+.theme-atmosphere.is-hifi .theme-particle{color:#d4b7ff;text-shadow:0 0 10px rgba(180,140,255,.6);animation-name:theme-spark-drift}
+.theme-atmosphere.is-editorial .theme-particle{color:#d6b98b;text-shadow:0 0 5px rgba(214,185,139,.3);animation-name:theme-egypt-drift}
+.theme-atmosphere.is-pebble .theme-particle{color:#c2a77a;text-shadow:0 2px 4px rgba(0,0,0,.3);animation-name:theme-block-fall}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+:root[data-motion="on"][data-skin="foliage"] .btn:hover,:root[data-motion="on"][data-skin="foliage"] .track-row:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(90,180,110,.18)}
+:root[data-motion="on"][data-skin="retro95"] .btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+:root[data-motion="on"][data-skin="brutalist"] .btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 #111}
+:root[data-motion="on"][data-skin="hifi"] .btn:hover{box-shadow:0 0 18px rgba(180,140,255,.35);filter:brightness(1.12)}
+:root[data-motion="on"][data-skin="editorial"] .btn:hover{transform:translateY(-1px);text-decoration-color:var(--accent)}
+:root[data-motion="on"][data-skin="pebble"] .btn:hover{transform:scale(1.025);box-shadow:0 5px 16px rgba(80,70,45,.18)}
+:root[data-motion="on"][data-skin="arcade"] .btn:hover,:root[data-motion="on"][data-skin="cyber"] .btn:hover{filter:brightness(1.18);box-shadow:0 0 18px var(--accent-soft)}
+:root[data-motion="on"][data-skin="terminal"] .btn:hover{box-shadow:0 0 12px rgba(80,255,150,.24);text-shadow:0 0 6px currentColor}
+:root[data-motion="on"][data-skin="blueprint"] .btn:hover{background-image:linear-gradient(90deg,transparent 48%,rgba(128,216,255,.1) 50%,transparent 52%)}
+}
