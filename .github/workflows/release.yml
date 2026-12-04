@@ -265,7 +265,7 @@ jobs:
             }
           }
           if ([string]::IsNullOrWhiteSpace($notes)) {
-            $notes = "همزة $tag — Security-hardened local audio & video player for Windows with overhauled Mini Player, native Windows taskbar media controls, 16 green-identity themes, and fail-closed SHA-256 + Minisign auto-updater."
+            $notes = "همزة $tag — Local audio and video player for Windows and Android with lyrics and translation, enriched media-library metadata, five Windows taskbar controls, a curated 17-theme studio with interactive motion, and signed SHA-256 + Minisign updates."
           }
           if ($env:IS_PRERELEASE -eq "true") {
             $notes = "> **Unsigned Preview Build:** Minisign secrets were not configured for this manual preview build. The in-app auto-updater refuses unsigned updates.`n`n$notes"
