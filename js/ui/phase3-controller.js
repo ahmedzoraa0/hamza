@@ -1566,6 +1566,10 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       dom.miniPlayerBtn.classList.toggle('is-active', uiState.miniActive);
       dom.miniPlayerBtn.setAttribute('aria-pressed', String(uiState.miniActive));
     }
+    const isAndroidMini = Boolean(api.desktopBridge?.isAndroid);
+    if (dom.miniPinBtn) dom.miniPinBtn.hidden = isAndroidMini;
+    if (dom.miniSizeBtn) dom.miniSizeBtn.hidden = isAndroidMini;
+    if (dom.miniMinBtn) dom.miniMinBtn.hidden = isAndroidMini;
     if (dom.miniPinBtn) {
       dom.miniPinBtn.classList.toggle('is-active', uiState.miniAlwaysOnTop);
       dom.miniPinBtn.setAttribute('aria-pressed', String(uiState.miniAlwaysOnTop));
