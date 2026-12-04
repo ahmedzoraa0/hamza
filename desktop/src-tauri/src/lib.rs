@@ -36,7 +36,8 @@ const REPO_CONFIG_JSON: &str = include_str!("repo_config.json");
 static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 const MAX_UPDATE_DOWNLOAD_BYTES: u64 = 150 * 1024 * 1024; // 150 MB hard cap
-const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024; // 16 MB max subtitle/playlist text file
+const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 16 MB max subtitle/playlist text file
 const MAX_DLNA_XML_BYTES: u64 = 256 * 1024; // 256 KB max UPnP XML description
 const MAX_CAST_CONCURRENT_CONNECTIONS: usize = 8;
 const MAX_SSDP_LOCATIONS: usize = 32;
@@ -380,6 +381,18 @@ fn validate_authorized_media_path(
     }
 
     Ok(canon)
+}
+
+fn detect_embedded_artwork_mime(data: &[u8]) -> Option<&'static str> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if data.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if data.len() >= 12 && &data[..4] == b"RIFF" && &data[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
 }
 
 fn generate_session_token() -> Result<String, String> {
@@ -2058,6 +2071,57 @@ async fn aaz_read_text_file(
     .ok()
     .flatten();
     Ok(text)
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+async fn aaz_get_embedded_artwork(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<Option<String>, String> {
+    let canon = match fs::canonicalize(Path::new(file_path.trim())) {
+        Ok(path) if path.is_file() => path,
+        _ => return Ok(None),
+    };
+    if !is_ext_in(&path_ext_lower(&canon), AUDIO_EXTS) {
+        return Ok(None);
+    }
+    let allowed = {
+        let files = state.authorized_files.lock().map_err(|e| e.to_string())?;
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        files.contains(&canon) || dirs.iter().any(|dir| canon.starts_with(dir))
+    };
+    if !allowed {
+        return Ok(None);
+    }
+
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        let tagged = lofty::read_from_path(&canon).ok()?;
+        let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+        let picture = tag
+            .get_picture_type(lofty::picture::PictureType::CoverFront)
+            .or_else(|| tag.pictures().first())?;
+        let bytes = picture.data();
+        if bytes.is_empty() || bytes.len() > MAX_EMBEDDED_ARTWORK_BYTES {
+            return None;
+        }
+        let mime = detect_embedded_artwork_mime(bytes)?;
+        Some(format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ))
+    })
+    .await
+    .unwrap_or(None))
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn aaz_get_embedded_artwork(
+    _state: State<'_, AppState>,
+    _file_path: String,
+) -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]
@@ -4758,6 +4822,7 @@ pub fn run() {
             aaz_select_files,
             aaz_read_folder,
             aaz_read_text_file,
+            aaz_get_embedded_artwork,
             aaz_find_nearby_subtitle,
             aaz_inspect_paths,
             aaz_set_always_on_top,
@@ -4792,6 +4857,16 @@ pub fn run() {
             stop_cast_server_for_app(app_handle);
         }
     });
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn embedded_artwork_mime_detection_accepts_only_supported_signatures() {
+    assert_eq!(detect_embedded_artwork_mime(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
+    assert_eq!(detect_embedded_artwork_mime(&[0xff, 0xd8, 0xff, 0xe0]), Some("image/jpeg"));
+    assert_eq!(detect_embedded_artwork_mime(b"RIFF0000WEBPdata"), Some("image/webp"));
+    assert_eq!(detect_embedded_artwork_mime(b"<svg></svg>"), None);
+    assert_eq!(detect_embedded_artwork_mime(b"not-an-image"), None);
 }
 
 #[cfg(all(test, not(target_os = "android")))]

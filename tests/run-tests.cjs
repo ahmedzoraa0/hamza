@@ -60,6 +60,7 @@ async function main() {
   const messaging = await import(pathToFileURL(path.join(ROOT, 'js/core/messaging.js')).href);
   const fileUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/file-utils.js')).href);
   const timeUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/time-utils.js')).href);
+  const artworkCacheMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/artwork-cache.js')).href);
   const errorHandlerMod = await import(pathToFileURL(path.join(ROOT, 'js/utils/error-handler.js')).href);
   const playlistIo = await import(pathToFileURL(path.join(ROOT, 'js/modules/playlist-io.js')).href);
   const storageMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/storage-manager.js')).href);
@@ -2419,6 +2420,23 @@ async function main() {
     // index.html p3-i18n hooks must exist for the mobile scan button
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('data-p3-i18n="libScanDevice"'), 'mobile scan button must carry the p3 i18n hook');
+  });
+
+  await runTest('Artwork cache: de-duplicates requests, bounds entries, validates data URLs, and clears', async () => {
+    let calls = 0;
+    const cache = artworkCacheMod.createArtworkCache(async (source) => {
+      calls += 1;
+      return source === 'good' ? 'data:image/png;base64,AAAA' : 'javascript:alert(1)';
+    }, { maxEntries: 2 });
+    const pair = await Promise.all([cache.get('k1', 'good'), cache.get('k1', 'good')]);
+    assert.equal(pair[0], 'data:image/png;base64,AAAA');
+    assert.equal(pair[1], pair[0]);
+    assert.equal(calls, 1, 'concurrent lookups should share one native request');
+    assert.equal(await cache.get('k2', 'bad'), null, 'unsupported data URLs must be rejected');
+    await cache.get('k3', 'good');
+    assert.equal(cache.size(), 2, 'LRU cache must stay within its configured bound');
+    cache.clear();
+    assert.equal(cache.size(), 0);
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

@@ -27,6 +27,7 @@ import {
 import { formatTime, formatBytes, formatRelativeDate } from '../utils/time-utils.js';
 import { ErrorCategory } from '../utils/error-handler.js';
 import { getVirtualRange } from '../modules/virtual-list.js';
+import { createArtworkCache } from '../modules/artwork-cache.js';
 
 const P3_I18N = {
   en: {
@@ -320,6 +321,11 @@ export function createPhase3Controller(api) {
     getStore,
     persist: () => persistDomain('mediaLibrary'),
   });
+
+  const artworkCache = createArtworkCache(
+    (filePath) => api.desktopBridge?.getEmbeddedArtwork?.(filePath) ?? null,
+    { maxEntries: 72 }
+  );
 
   // Android file-manager style hierarchical browsing (desktop keeps flat UX)
   const libraryNav = createLibraryNavigator();
@@ -1172,7 +1178,25 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
           ? formatBytes(item.size)
           : '';
 
-      row.append(idxCell, infoCell, rightCell);
+      const artworkCell = document.createElement('span');
+      artworkCell.className = 'lib-artwork-cell';
+      const artworkFallback = document.createElement('span');
+      artworkFallback.className = 'lib-artwork-fallback';
+      artworkFallback.setAttribute('aria-hidden', 'true');
+      artworkFallback.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      const artworkImg = document.createElement('img');
+      artworkImg.className = 'lib-artwork-thumb';
+      artworkImg.alt = '';
+      artworkImg.decoding = 'async';
+      artworkImg.loading = 'lazy';
+      artworkImg.hidden = true;
+      artworkImg.addEventListener('error', () => {
+        artworkImg.hidden = true;
+        artworkFallback.hidden = false;
+      });
+      artworkFallback.hidden = false;
+      artworkCell.append(artworkFallback, artworkImg);
+      row.append(idxCell, artworkCell, infoCell, rightCell);
 
       const playLibItem = async () => {
         if (item.fullPath && api.desktopBridge && api.desktopBridge.inspectPaths) {
@@ -1196,6 +1220,15 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
 
       frag.appendChild(row);
+      if (item.kind === 'audio' && item.fullPath && api.desktopBridge?.getEmbeddedArtwork && !api.desktopBridge.isAndroid) {
+        const artworkKey = String(item.fullPath) + "::" + String(item.mtimeMs || 0) + "::" + String(item.size || 0);
+        artworkCache.get(artworkKey, item.fullPath).then((dataUrl) => {
+          if (!dataUrl || !artworkImg.isConnected) return;
+          artworkImg.src = dataUrl;
+          artworkImg.hidden = false;
+          artworkFallback.hidden = true;
+        });
+      }
     });
 
     if (virtualRange.bottomPadding > 0) {

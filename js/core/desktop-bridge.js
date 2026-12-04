@@ -356,6 +356,10 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return invoke('aaz_select_files');
     },
+    getEmbeddedArtwork: (filePath) => {
+      if (isAndroid || typeof filePath !== 'string' || !filePath) return Promise.resolve(null);
+      return invoke('aaz_get_embedded_artwork', { filePath: filePath.slice(0, 8192) });
+    },
     readFolder: (folderPath) => {
       if (isAndroid && getAndroidNative() && String(folderPath || '').startsWith('content://')) {
         return callAndroidAsync((native, cbId) => native.readFolder(cbId, String(folderPath)));
