@@ -346,6 +346,15 @@ export function sanitizeState(raw) {
                     Number.isFinite(Number(it.duration)) && Number(it.duration) > 0
                       ? Number(it.duration)
                       : null,
+                  artist: typeof it.artist === 'string' ? it.artist.slice(0, 180) : '',
+                  album: typeof it.album === 'string' ? it.album.slice(0, 180) : '',
+                  genre: typeof it.genre === 'string' ? it.genre.slice(0, 100) : '',
+                  year: Number.isInteger(Number(it.year)) && Number(it.year) >= 1000 && Number(it.year) <= 9999 ? Number(it.year) : null,
+                  trackNumber: Number.isInteger(Number(it.trackNumber)) && Number(it.trackNumber) > 0 && Number(it.trackNumber) <= 999 ? Number(it.trackNumber) : null,
+                  artworkPath: typeof it.artworkPath === 'string' ? it.artworkPath.slice(0, 1024) : '',
+                  codec: typeof it.codec === 'string' ? it.codec.slice(0, 80) : '',
+                  bitrate: Number.isFinite(Number(it.bitrate)) && Number(it.bitrate) > 0 ? Math.min(1000000, Number(it.bitrate)) : null,
+                  sampleRate: Number.isFinite(Number(it.sampleRate)) && Number(it.sampleRate) > 0 ? Math.min(768000, Number(it.sampleRate)) : null,
                 }))
             : [],
         })),

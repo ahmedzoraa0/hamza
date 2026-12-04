@@ -3,6 +3,7 @@ package com.aaz.player
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -53,6 +54,7 @@ class AazMediaHelper(
         private const val MAX_SCAN_DEPTH = 8
         private const val MAX_SCAN_ITEMS = 4000
         private const val MAX_TEXT_BYTES = 10 * 1024 * 1024
+        private const val MAX_EMBEDDED_ARTWORK_BYTES = 512 * 1024
         private const val MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024
         private const val MAX_SNAPSHOT_BASE64_CHARS = ((MAX_SNAPSHOT_BYTES + 2) / 3) * 4 + 64
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
@@ -179,7 +181,11 @@ class AazMediaHelper(
                     val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId).toString()
                     val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx) else 0L
                     val mtime = if (modIdx >= 0 && !c.isNull(modIdx)) c.getLong(modIdx) else 0L
-                    entries.put(buildEntryJson(name, name, kind, size, mtime, docUri, ""))
+                    val entry = buildEntryJson(name, name, kind, size, mtime, docUri, "")
+                    if (kind == "audio") {
+                        enrichSafAudioMetadata(Uri.parse(docUri), name, entry)
+                    }
+                    entries.put(entry)
                 }
             }
         } catch (_: Exception) {
@@ -266,7 +272,11 @@ class AazMediaHelper(
                     val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx) else 0L
                     val mtime = if (modIdx >= 0 && !c.isNull(modIdx)) c.getLong(modIdx) else 0L
 
-                    entries.put(buildEntryJson(name, relKey, kind, size, mtime, docUri, relPrefix))
+                    val entry = buildEntryJson(name, relKey, kind, size, mtime, docUri, relPrefix)
+                    if (kind == "audio") {
+                        enrichSafAudioMetadata(Uri.parse(docUri), name, entry)
+                    }
+                    entries.put(entry)
                     count[0]++
 
                     if (kind == "video") {
@@ -325,7 +335,7 @@ class AazMediaHelper(
         kind: String,
         buckets: LinkedHashMap<String, MutableList<JSONObject>>
     ) {
-        val projection = arrayOf(
+        val commonProjection = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
@@ -333,6 +343,17 @@ class AazMediaHelper(
             MediaStore.MediaColumns.DURATION,
             MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
         )
+        val projection = if (kind == "audio") {
+            commonProjection + arrayOf(
+                MediaStore.Audio.AudioColumns.ARTIST,
+                MediaStore.Audio.AudioColumns.ALBUM,
+                MediaStore.Audio.AudioColumns.YEAR,
+                MediaStore.Audio.AudioColumns.TRACK,
+                MediaStore.Audio.AudioColumns.ALBUM_ID
+            )
+        } else {
+            commonProjection
+        }
         try {
             context.contentResolver.query(
                 collectionUri,
@@ -347,6 +368,11 @@ class AazMediaHelper(
                 val modIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                 val durIdx = c.getColumnIndex(MediaStore.MediaColumns.DURATION)
                 val bucketIdx = c.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+                val artistIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ARTIST)
+                val albumIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ALBUM)
+                val yearIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.YEAR)
+                val trackIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.TRACK)
+                val albumIdIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ALBUM_ID)
 
                 var count = 0
                 while (c.moveToNext() && count < MAX_SCAN_ITEMS) {
@@ -364,11 +390,60 @@ class AazMediaHelper(
                     if (durMs > 0L) {
                         obj.put("duration", durMs / 1000.0)
                     }
+                    if (kind == "audio") {
+                        val artist = if (artistIdx >= 0 && !c.isNull(artistIdx)) c.getString(artistIdx) else null
+                        val album = if (albumIdx >= 0 && !c.isNull(albumIdx)) c.getString(albumIdx) else null
+                        val year = if (yearIdx >= 0 && !c.isNull(yearIdx)) c.getInt(yearIdx) else 0
+                        val track = if (trackIdx >= 0 && !c.isNull(trackIdx)) c.getInt(trackIdx) else 0
+                        val albumId = if (albumIdIdx >= 0 && !c.isNull(albumIdIdx)) c.getLong(albumIdIdx) else 0L
+                        obj.put("codec", extOf(name).uppercase(Locale.US))
+                        if (!artist.isNullOrBlank()) obj.put("artist", artist.take(180))
+                        if (!album.isNullOrBlank()) obj.put("album", album.take(180))
+                        if (year in 1000..9999) obj.put("year", year)
+                        val trackNumber = if (track >= 1000) track % 1000 else track
+                        if (trackNumber in 1..999) obj.put("trackNumber", trackNumber)
+                        if (albumId > 0L) {
+                            val albumArtUri = Uri.parse("content://media/external/audio/albumart/$albumId")
+                            obj.put("artworkPath", albumArtUri.toString())
+                        }
+                    }
                     buckets.getOrPut(bucket) { ArrayList() }.add(obj)
                     count++
                 }
             }
         } catch (_: Exception) {
+        }
+    }
+
+    /** Read album-art content only from Android's MediaStore provider, with strict byte and signature bounds. */
+    fun readMediaStoreArtwork(uri: Uri): String? {
+        if (uri.scheme != "content" || uri.authority != "media" || uri.path?.startsWith("/external/audio/albumart/") != true) {
+            return null
+        }
+        return try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    if (total + read > MAX_EMBEDDED_ARTWORK_BYTES) return null
+                    out.write(buffer, 0, read)
+                    total += read
+                }
+                out.toByteArray()
+            } ?: return null
+            val mime = when {
+                bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(PNG_SIGNATURE) -> "image/png"
+                bytes.size >= 3 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte() -> "image/jpeg"
+                bytes.size >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                    String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
+                else -> return null
+            }
+            "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -551,6 +626,48 @@ class AazMediaHelper(
                 put("saved", false)
                 put("error", e.message ?: "Failed to save snapshot")
             }
+        }
+    }
+
+    /**
+     * Read audio tags from a file inside an already-authorized SAF tree.
+     * MediaMetadataRetriever uses the granted content URI directly; it never
+     * resolves the document to an arbitrary filesystem path or modifies it.
+     */
+    private fun enrichSafAudioMetadata(uri: Uri, fileName: String, entry: JSONObject) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            entry.put("codec", extOf(fileName).uppercase(Locale.US))
+
+            fun textTag(key: Int, jsonKey: String) {
+                val value = retriever.extractMetadata(key)?.trim()
+                if (!value.isNullOrBlank()) entry.put(jsonKey, value.take(180))
+            }
+
+            textTag(MediaMetadataRetriever.METADATA_KEY_TITLE, "title")
+            textTag(MediaMetadataRetriever.METADATA_KEY_ARTIST, "artist")
+            textTag(MediaMetadataRetriever.METADATA_KEY_ALBUM, "album")
+
+            val year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+                ?.take(4)?.toIntOrNull() ?: 0
+            if (year in 1000..9999) entry.put("year", year)
+
+            val trackRaw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+            val track = trackRaw?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+            if (track in 1..999) entry.put("trackNumber", track)
+
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            if (durationMs in 1L..604_800_000L) entry.put("duration", durationMs / 1000.0)
+
+            val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                ?.toIntOrNull() ?: 0
+            if (bitrate in 1_000..100_000_000) entry.put("bitrate", bitrate)
+        } catch (_: Exception) {
+            // Metadata is optional: an unreadable tag must not hide the media file.
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 

@@ -56,11 +56,13 @@ export function initWorkspaceShell() {
   let shellTheme = 'dark';
   let shellLang = 'en';
   let shellSkin = DEFAULT_SKIN;
+  let shellThemeMotionEnabled = true;
   let shellIsMaximized = false;
   try {
     shellTheme = localStorage.getItem('aaz_theme') || 'dark';
     shellLang = localStorage.getItem('aaz_lang') || 'en';
     shellSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+    shellThemeMotionEnabled = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
   } catch {}
 
   function syncWinMaxIcons(isMax) {
@@ -178,10 +180,12 @@ export function initWorkspaceShell() {
     tabStripTabs.replaceChildren(frag);
   }
 
-  function applyShellPrefs(theme, lang, skin = shellSkin) {
+  function applyShellPrefs(theme, lang, skin = shellSkin, motion = shellThemeMotionEnabled) {
     shellTheme = theme === 'light' ? 'light' : 'dark';
     shellLang = lang === 'ar' ? 'ar' : 'en';
     shellSkin = sanitizeSkin(skin);
+    shellThemeMotionEnabled = motion !== false;
+    document.documentElement.dataset.motion = shellThemeMotionEnabled ? 'on' : 'off';
     if (shellTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
     else document.documentElement.removeAttribute('data-theme');
     if (shellSkin !== DEFAULT_SKIN) document.documentElement.setAttribute('data-skin', shellSkin);
@@ -912,8 +916,8 @@ export function initWorkspaceShell() {
     }
 
     if (msg.type === 'aaz-sync-prefs') {
-      if (msg.theme || msg.lang || msg.skin) {
-        applyShellPrefs(msg.theme || shellTheme, msg.lang || shellLang, msg.skin || shellSkin);
+      if (msg.theme || msg.lang || msg.skin || typeof msg.themeMotionEnabled === 'boolean') {
+        applyShellPrefs(msg.theme || shellTheme, msg.lang || shellLang, msg.skin || shellSkin, typeof msg.themeMotionEnabled === 'boolean' ? msg.themeMotionEnabled : shellThemeMotionEnabled);
       }
       tabs.forEach((tb) => {
         if (tb.id !== tab.id && tb.iframe.contentWindow) {
@@ -922,6 +926,7 @@ export function initWorkspaceShell() {
             theme: msg.theme,
             lang: msg.lang,
             skin: msg.skin,
+            themeMotionEnabled: msg.themeMotionEnabled,
             subtitleStyle: msg.subtitleStyle,
           });
         }
@@ -931,16 +936,18 @@ export function initWorkspaceShell() {
 
   // Synchronize theme, visual skin, and language changes across separate windows
   window.addEventListener('storage', (e) => {
-    if (e.key === 'aaz_theme' || e.key === 'aaz_lang' || e.key === SKIN_STORAGE_KEY) {
+    if (e.key === 'aaz_theme' || e.key === 'aaz_lang' || e.key === SKIN_STORAGE_KEY || e.key === 'aaz_theme_motion_v1') {
       let nextTheme = shellTheme;
       let nextLang = shellLang;
       let nextSkin = shellSkin;
+      let nextMotion = shellThemeMotionEnabled;
       try {
         nextTheme = localStorage.getItem('aaz_theme') || 'dark';
         nextLang = localStorage.getItem('aaz_lang') || 'en';
         nextSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+        nextMotion = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
       } catch {}
-      applyShellPrefs(nextTheme, nextLang, nextSkin);
+      applyShellPrefs(nextTheme, nextLang, nextSkin, nextMotion);
       tabs.forEach((tb) => {
         if (tb.iframe && tb.iframe.contentWindow) {
           sendSafeMessage(tb.iframe.contentWindow, {
@@ -948,6 +955,7 @@ export function initWorkspaceShell() {
             theme: nextTheme,
             lang: nextLang,
             skin: nextSkin,
+            themeMotionEnabled: nextMotion,
           });
         }
       });
@@ -1123,7 +1131,7 @@ export function initWorkspaceShell() {
     }
     if (shellDesktop.onTaskbarAction) {
       shellDesktop.onTaskbarAction((action) => {
-        if (action !== 'prev' && action !== 'toggle-play' && action !== 'next') return;
+        if (!['prev', 'toggle-play', 'next', 'seek-backward', 'seek-forward'].includes(action)) return;
         const active = tabs.find((tb) => tb.id === activeTabId);
         if (active && active.iframe && active.iframe.contentWindow) {
           sendSafeMessage(active.iframe.contentWindow, {
