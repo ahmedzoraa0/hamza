@@ -2345,7 +2345,12 @@
       height: 56px;
       min-height: 56px;
       max-height: 56px;
+      margin-bottom: 2px;
       overflow: hidden;
+    }
+
+    .playlist-list.is-virtualized .track-row + .track-row {
+      margin-top: 0;
     }
 
     .playlist-virtual-spacer {
