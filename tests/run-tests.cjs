@@ -561,8 +561,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
-  await runTest('Theme Studio & Release Sync: 15 distinct skins have Dark/Light CSS pairs', () => {
-    assert.equal(themesCatalog.SKINS.length, 15, 'Theme Studio must keep exactly 15 visually distinct skins');
+  await runTest('Theme Studio & Release Sync: 21 distinct skins have Dark/Light CSS pairs', () => {
+    assert.equal(themesCatalog.SKINS.length, 21, 'Theme Studio must contain 21 distinct visual skins');
     const seenIds = new Set();
     for (const skin of themesCatalog.SKINS) {
       assert.ok(skin.id && !seenIds.has(skin.id), `Duplicate or empty skin id: ${skin.id}`);
@@ -570,13 +570,13 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       assert.ok(skin.nameEn && skin.nameAr, `Skin ${skin.id} must have EN & AR names`);
       assert.ok(skin.descEn && skin.descAr, `Skin ${skin.id} must have EN & AR descriptions`);
     }
-    for (const requiredId of ['minecraft', 'lego', 'mario', 'retro95', 'arcade', 'terminal', 'cyber', 'brutalist', 'hifi', 'glass', 'editorial', 'clay', 'blueprint', 'pebble']) {
+    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'arcade', 'terminal', 'cyber', 'brutalist', 'hifi', 'glass', 'editorial', 'clay', 'blueprint', 'pebble', 'winter', 'spring', 'summer', 'autumn', 'egyptian']) {
       assert.ok(seenIds.has(requiredId), `Missing expected iconic theme: ${requiredId}`);
     }
 
     const themesCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
     assert.equal(/https?:\/\//i.test(themesCss), false, 'themes.css must not reference external URLs');
-    for (const retiredId of ['roblox', 'winter', 'summer', 'spring', 'autumn', 'cosmos']) {
+    for (const retiredId of ['cosmos']) {
       assert.equal(themesCatalog.isValidSkin(retiredId), false, `Retired duplicate/palette-only skin "${retiredId}" must not remain selectable`);
       assert.equal(themesCss.includes(`data-skin="${retiredId}"`), false, `themes.css must not retain retired skin "${retiredId}"`);
     }
@@ -595,6 +595,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(html.includes('href="./css/themes.css"'), 'index.html must link ./css/themes.css');
     assert.ok(html.includes('id="themeGalleryModal"'), 'index.html must include #themeGalleryModal');
+    assert.ok(html.includes('id="themeMotionToggleBtn"'), 'Theme Studio must include motion toggle');
     assert.ok(html.includes('data-cmd="open-themes"'), 'View menu must include data-cmd="open-themes"');
     assert.equal(html.includes('id="openThemesBtn"'), false, 'Topbar must not include separate #openThemesBtn icon');
 
@@ -773,6 +774,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(fs.existsSync(taskbarPath), 'desktop/src-tauri/src/taskbar.rs must exist');
     const taskbarRs = fs.readFileSync(taskbarPath, 'utf8');
     assert.ok(taskbarRs.includes('ITaskbarList3'), 'taskbar.rs must implement Windows ITaskbarList3');
+    assert.ok(taskbarRs.includes('BTN_SEEK_BACK') && taskbarRs.includes('BTN_SEEK_FORWARD'), 'taskbar must include seek buttons');
     assert.ok(taskbarRs.includes('TaskbarButtonCreated'), 'taskbar.rs must recover after Explorer restart');
     assert.ok(taskbarRs.includes('aaz:taskbar-action'), 'taskbar.rs must emit aaz:taskbar-action');
     assert.ok(taskbarRs.includes('DestroyIcon'), 'taskbar.rs must dispose HICON handles');
