@@ -108,11 +108,9 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     const track = getTrack?.(), key = getKey(track);
     currentKey = key; data = { lyrics: '', translation: '' };
     const audioTrack = Boolean(track && track.kind !== 'video');
-    toggle.hidden = !audioTrack;
-    if (!audioTrack && !panel.hidden) close();
     [els.edit, els.load, els.search].forEach((button) => { if (button) button.disabled = !audioTrack; });
     if (els.track) els.track.textContent = track ? trackLabel(track) : t('noTrack');
-    if (!key || !audioTrack) { render(); return; }
+    if (!key || !audioTrack) { render(); if (content) content.textContent = track?.kind === 'video' ? t('audioOnly') : t('noTrack'); return; }
     const saved = readStore()[key];
     if (saved && typeof saved === 'object') data = { lyrics: String(saved.lyrics || ''), translation: String(saved.translation || '') };
     if (!data.lyrics && bridge?.getEmbeddedLyrics) {
