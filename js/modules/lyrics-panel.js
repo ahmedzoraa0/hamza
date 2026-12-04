@@ -162,20 +162,20 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     catch { notify('Could not read this lyrics file.'); }
     els.file.value = '';
   });
-  mediaEl.addEventListener('timeupdate', () => { if (!panel.hidden && activeTab) sync(mediaEl.currentTime || 0); });
   mediaEl.addEventListener('loadedmetadata', loadTrack);
-  mediaEl.addEventListener('emptied', () => { if (!panel.hidden) { data = { lyrics:'', translation:'' }; render(); } });
+  const onEmptied = () => { if (!panel.hidden) { data = { lyrics: '', translation: '' }; render(); } };
+  mediaEl.addEventListener('emptied', onEmptied);
   toggle.hidden = false;
   applyLabels();
   const onTimeUpdate = () => { if (!panel.hidden) sync(mediaEl.currentTime || 0); };
   const onKeyDown = (event) => { if (event.key === 'Escape' && !panel.hidden) close(); };
-  mediaEl.removeEventListener('timeupdate', onTimeUpdate);
   mediaEl.addEventListener('timeupdate', onTimeUpdate);
   doc.addEventListener('keydown', onKeyDown);
   return { open, close, loadTrack, applyLabels, destroy() {
     toggle.removeEventListener('click', open);
     mediaEl.removeEventListener('timeupdate', onTimeUpdate);
     mediaEl.removeEventListener('loadedmetadata', loadTrack);
+    mediaEl.removeEventListener('emptied', onEmptied);
     doc.removeEventListener('keydown', onKeyDown);
   } };
 }
