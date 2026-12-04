@@ -1813,10 +1813,14 @@ async function main() {
     assert.ok(rustSource.includes('همزة Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
     const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn aaz_read_folder('), rustSource.indexOf('async fn aaz_read_text_file('));
     assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
+    const inspectPathsRust = rustSource.slice(rustSource.indexOf('async fn aaz_inspect_paths('), rustSource.indexOf('fn aaz_set_always_on_top('));
+    assert.ok(inspectPathsRust.includes('base_file_path') && inspectPathsRust.includes('authorized_files'), 'playlist path inspection must be anchored to a native-selected playlist or prior file grant');
+    assert.ok(inspectPathsRust.includes('canon.starts_with(dir)') && inspectPathsRust.includes('canon.is_file()'), 'playlist path inspection must canonicalize files and block traversal outside granted folders');
     assert.ok(rustFolderReader.includes('pick_folder()'), 'ungranted saved-folder paths must require a native folder picker');
     assert.ok(rustFolderReader.includes('#[cfg(not(target_os = "android"))]'), 'native folder picker must remain desktop-only; Android uses SAF');
     const bridgeSource = fs.readFileSync(path.join(ROOT, 'js/core/desktop-bridge.js'), 'utf8');
     assert.ok(bridgeSource.includes("lang: win.document?.documentElement?.lang || 'en'"), 'saved-folder permission picker must receive the current UI language');
+    assert.ok(bridgeSource.includes('inspectPaths: (paths, baseFilePath = null)'), 'playlist inspection must pass the selected playlist path as its permission anchor');
     assert.ok(!rustSource.includes('AAZ Cast'), 'native LAN receiver UI must not expose the legacy brand');
     const phase3Source = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
     assert.ok(!phase3Source.includes('AAZ Desktop App'), 'English library copy must not expose the legacy brand');

@@ -2252,7 +2252,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         // In Desktop app: resolve real file paths directly from disk in exact playlist order!
         if (desktopBridge) {
-          const res = await desktopBridge.inspectPaths(locations);
+          const res = await desktopBridge.inspectPaths(locations, baseFilePath);
           if (res && res.entries && res.entries.length > 0) {
             const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries, {
               preserveOrder: true,

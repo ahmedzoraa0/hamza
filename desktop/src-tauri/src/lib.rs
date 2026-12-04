@@ -2096,8 +2096,57 @@ async fn aaz_find_nearby_subtitle(
 async fn aaz_inspect_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
+    base_file_path: Option<String>,
 ) -> Result<InspectResult, String> {
-    let result = tauri::async_runtime::spawn_blocking(move || inspect_path_list(paths))
+    const MAX_INSPECT_PATHS: usize = 1000;
+    const MAX_INSPECT_PATH_CHARS: usize = 8192;
+    if paths.len() > MAX_INSPECT_PATHS
+        || paths.iter().any(|path| path.len() > MAX_INSPECT_PATH_CHARS)
+    {
+        return Err("Playlist contains too many or oversized paths.".to_string());
+    }
+
+    let authorized_files = state
+        .authorized_files
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let authorized_dirs = state
+        .authorized_dirs
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+
+    // The base playlist must itself have been selected through the native file picker.
+    // Only sibling/child media or paths covered by an existing folder grant may be inspected.
+    let base_dir = base_file_path
+        .filter(|path| path.len() <= MAX_INSPECT_PATH_CHARS)
+        .and_then(|path| fs::canonicalize(path).ok())
+        .filter(|path| path.is_file() && authorized_files.contains(path))
+        .and_then(|path| path.parent().map(Path::to_path_buf));
+
+    let permitted_paths: Vec<String> = paths
+        .into_iter()
+        .filter_map(|raw| {
+            let path = PathBuf::from(raw.trim());
+            if path.as_os_str().is_empty() {
+                return None;
+            }
+            let canon = fs::canonicalize(path).ok()?;
+            if !canon.is_file() {
+                return None;
+            }
+            let already_granted = authorized_files.contains(&canon)
+                || authorized_dirs.iter().any(|dir| canon.starts_with(dir));
+            let beside_selected_playlist = base_dir
+                .as_ref()
+                .is_some_and(|dir| canon.starts_with(dir));
+            (already_granted || beside_selected_playlist)
+                .then(|| canon.to_string_lossy().into_owned())
+        })
+        .collect();
+
+    let result = tauri::async_runtime::spawn_blocking(move || inspect_path_list(permitted_paths))
         .await
         .unwrap_or(InspectResult {
             is_directory: false,
