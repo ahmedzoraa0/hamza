@@ -592,11 +592,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           cmdThemes: 'Theme Styles (21)...',
           themesBtnTitle: 'Theme Studio (21 Styles)',
           themesModalTitle: 'Theme Studio (21 Styles)',
-          themesModalSub: 'Choose from 15 clearly distinct visual styles — from block-based game looks and classic desktop UI to CRT, glass, blueprint and studio hardware — with Dark and Light modes.',
+          themesModalSub: 'Explore 21 distinct worlds: the four seasons, classic games, creative materials, retro interfaces and Ancient Egyptian Civilization — each with Dark and Light modes.',
           modeDark: 'Dark',
           modeLight: 'Light',
           setSkinLabel: 'Interface Style & Theme',
-          setSkinBtn: 'Choose Theme Style (15)...',
+          setSkinBtn: 'Choose Theme Style (21)...',
           skinAppliedNotice: 'Theme style: {name}',
           cmdToggleLang: 'Switch Language (عربي / EN)',
           cmdToggleSidebar: 'Show / Hide Playlist Sidebar',
@@ -1161,11 +1161,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           cmdThemes: 'أشكال الثيمات (21)...',
           themesBtnTitle: 'معرض الثيمات (21 شكلاً)',
           themesModalTitle: 'معرض الثيمات (21 شكلاً)',
-          themesModalSub: 'اختر من بين 15 تصميماً مختلفاً بوضوح، من أساليب الألعاب الكلاسيكية وواجهات الكمبيوتر القديمة إلى شاشة CRT والزجاج والمخططات الهندسية وأجهزة الصوت، مع الوضعين الداكن والفاتح.',
+          themesModalSub: 'استكشف 21 عالماً بصرياً مختلفاً: الفصول الأربعة والألعاب الكلاسيكية والخامات الإبداعية والواجهات القديمة والحضارة المصرية القديمة، مع الوضعين الداكن والفاتح.',
           modeDark: 'داكن',
           modeLight: 'فاتح',
           setSkinLabel: 'شكل وتصميم الواجهة',
-          setSkinBtn: 'اختيار شكل الثيم (15)...',
+          setSkinBtn: 'اختيار شكل الثيم (21)...',
           skinAppliedNotice: 'تم تفعيل الثيم: {name}'
         }
       };
