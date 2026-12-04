@@ -12,6 +12,7 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 - Added desktop-side audio tag probing through Lofty for title, artist, album, genre, recording year, track number, duration, bitrate, and sample rate during selected-folder scans.
 - Added lazy embedded album-art extraction and display in the desktop media library, with strict image-signature validation and a bounded in-memory cache.
 - Added artist/album/year sorting and metadata-aware search/display in the library, with known metadata preserved across folder rescans.
+- Added Android MediaStore audio artist, album, year, track-number, and album-art URI metadata, plus a permission-backed, bounded album-art reader for MediaStore album-art URIs.
 - Added fixed-row virtual rendering for large desktop media-library lists to reduce DOM work while scrolling.
 
 ### Changed
