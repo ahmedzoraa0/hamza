@@ -2496,6 +2496,18 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
 
+  await runTest('Theme visuals remain when Motion is disabled and fullscreen UI follows active theme', () => {
+    const themeCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    const stylesCss = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] #playPauseBtn'), 'Winter play control must have a static theme identity');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] .transport-dock{'), 'Winter transport surface must retain its static appearance');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] .range-input::-webkit-slider-thumb'), 'theme-specific range thumb styling must not depend on Motion');
+    assert.ok(!stylesCss.includes('cursor: none !important;'), 'fullscreen idle mode must not hide the native pointer');
+    assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
+    assert.ok(appSource.includes('syncLyricsFullscreenPlacement'), 'lyrics controls must be moved into fullscreen');
+  });
+
   await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
     const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
     assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
@@ -2503,9 +2515,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
-    assert.ok(motionSource.includes("cursor.className='theme-atmosphere__cursor'"), 'pointer halo must be a separate overlay node');
+    assert.ok(motionSource.includes("cursor.className = 'theme-atmosphere__cursor'"), 'pointer halo must be a separate overlay node');
     assert.ok(!motionSource.includes('theme-custom-cursor'), 'theme effects must never hide the native OS cursor');
-    assert.ok(motionSource.includes('document.fullscreenElement||document.webkitFullscreenElement'), 'pointer overlay must follow the active fullscreen element');
+    assert.ok(motionSource.includes('document.fullscreenElement || document.webkitFullscreenElement'), 'pointer overlay must follow the active fullscreen element');
     assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
   });
 
