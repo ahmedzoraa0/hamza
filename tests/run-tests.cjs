@@ -814,6 +814,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
     assert.ok(releaseYml.includes('allow_unsigned_preview'), 'release.yml must gate unsigned builds behind explicit allow_unsigned_preview');
+    assert.ok(releaseYml.includes('--title", "همزة $tag"'), 'stable release title must use the corrected Arabic brand');
+    assert.ok(releaseYml.includes('curated 17-theme studio'), 'fallback release notes must describe the final 17-theme catalog');
     assert.ok(releaseYml.includes('Release blocked (fail-closed)'), 'release.yml must fail closed when signing keys are missing');
     assert.ok(releaseYml.includes('aaz-player|version=$ver|file=$fileName|sha256=$fileHash'), 'release.yml must pass replay-resistant trusted comments to minisign');
 
