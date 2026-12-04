@@ -47,6 +47,7 @@ import {
 } from '../modules/visualizer.js';
 import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
 import { createLyricsPanel } from '../modules/lyrics-panel.js';
+import { getVirtualRange } from '../modules/virtual-list.js';
 import { createPhase3Controller } from '../ui/phase3-controller.js';
 import {
   DEFAULT_SKIN,
@@ -6071,13 +6072,21 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
-      function renderPlaylist() {
+      const PLAYLIST_VIRTUAL_THRESHOLD = 200;
+      const PLAYLIST_ROW_HEIGHT = 58; // 56px row + 2px inter-row gap
+      let lastRenderedVisibleQueue = null;
+      let playlistVirtualFrame = 0;
+      let playlistVirtualRenderedScrollTop = 0;
+
+      function renderPlaylist(visibleOverride = null) {
+        const previousScrollTop = el.playlistList.scrollTop;
         el.playlistList.innerHTML = '';
         if (state.allTracks.length === 0) {
           el.playlistList.appendChild(el.emptyState);
           return;
         }
-        const visible = getVisibleQueue();
+        const visible = Array.isArray(visibleOverride) ? visibleOverride : getVisibleQueue();
+        lastRenderedVisibleQueue = visible;
         if (visible.length === 0) {
           const msg = document.createElement('div');
           msg.className = 'no-results';
@@ -6090,8 +6099,23 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
 
+        const isVirtualized = visible.length > PLAYLIST_VIRTUAL_THRESHOLD;
+        el.playlistList.classList.toggle('is-virtualized', isVirtualized);
+        const maxScrollTop = Math.max(0, visible.length * PLAYLIST_ROW_HEIGHT - el.playlistList.clientHeight);
+        const safeScrollTop = isVirtualized ? Math.min(previousScrollTop, maxScrollTop) : previousScrollTop;
+        const virtualRange = isVirtualized
+          ? getVirtualRange(visible.length, safeScrollTop, el.playlistList.clientHeight, PLAYLIST_ROW_HEIGHT, 10)
+          : { start: 0, end: visible.length, topPadding: 0, bottomPadding: 0 };
         const frag = document.createDocumentFragment();
-        visible.forEach((track, idx) => {
+        if (virtualRange.topPadding > 0) {
+          const spacer = document.createElement('div');
+          spacer.className = 'playlist-virtual-spacer';
+          spacer.setAttribute('aria-hidden', 'true');
+          spacer.style.height = `${virtualRange.topPadding}px`;
+          frag.appendChild(spacer);
+        }
+        visible.slice(virtualRange.start, virtualRange.end).forEach((track, localIdx) => {
+          const idx = virtualRange.start + localIdx;
           const isActive = track.key === state.currentKey;
           const isStarred = state.starredKeys.has(track.key);
           const isWatched = state.watchedKeys.has(track.key);
@@ -6104,6 +6128,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const row = document.createElement('div');
           row.className = `track-row${isActive ? ' is-active' : ''}${isWatched ? ' is-watched' : ''}`;
           row.dataset.key = track.key;
+          row.dataset.index = String(idx);
+          row.setAttribute('aria-posinset', String(idx + 1));
+          row.setAttribute('aria-setsize', String(visible.length));
           row.setAttribute('role', 'option');
           row.setAttribute('tabindex', '0');
           row.setAttribute('aria-selected', String(isActive));
@@ -6118,7 +6145,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           idxCell.className = 'track-index';
           idxCell.innerHTML = isActive
             ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
-            : String(idx + 1).padStart(2, '0');
+            : String(Number(row.dataset.index ?? idx) + 1).padStart(2, '0');
 
           const infoCell = document.createElement('span');
           infoCell.className = 'track-info';
@@ -6232,8 +6259,27 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           });
           frag.appendChild(row);
         });
+        if (virtualRange.bottomPadding > 0) {
+          const spacer = document.createElement('div');
+          spacer.className = 'playlist-virtual-spacer';
+          spacer.setAttribute('aria-hidden', 'true');
+          spacer.style.height = `${virtualRange.bottomPadding}px`;
+          frag.appendChild(spacer);
+        }
         el.playlistList.appendChild(frag);
+        if (el.playlistList.scrollTop !== safeScrollTop) el.playlistList.scrollTop = safeScrollTop;
+        playlistVirtualRenderedScrollTop = safeScrollTop;
       }
+
+      el.playlistList.addEventListener('scroll', () => {
+        if (!lastRenderedVisibleQueue || lastRenderedVisibleQueue.length <= PLAYLIST_VIRTUAL_THRESHOLD) return;
+        if (Math.abs(el.playlistList.scrollTop - playlistVirtualRenderedScrollTop) < 1) return;
+        if (playlistVirtualFrame) return;
+        playlistVirtualFrame = requestAnimationFrame(() => {
+          playlistVirtualFrame = 0;
+          if (lastRenderedVisibleQueue) renderPlaylist(lastRenderedVisibleQueue);
+        });
+      }, { passive: true });
 
       let pointerDragSuppressClickUntil = 0;
 
@@ -6377,6 +6423,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
           if (isActive && scrollIntoView) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
+        if (scrollIntoView && !el.playlistList.querySelector('.track-row.is-active') &&
+            lastRenderedVisibleQueue?.length > PLAYLIST_VIRTUAL_THRESHOLD) {
+          const activeIndex = lastRenderedVisibleQueue.findIndex((track) => track.key === state.currentKey);
+          if (activeIndex >= 0) {
+            el.playlistList.scrollTop = activeIndex * PLAYLIST_ROW_HEIGHT;
+            renderPlaylist(lastRenderedVisibleQueue);
+            el.playlistList.querySelector('.track-row.is-active')?.scrollIntoView({ block: 'nearest' });
+          }
+        }
       }
 
       function updateTrackRowDuration(trackKey, duration) {
