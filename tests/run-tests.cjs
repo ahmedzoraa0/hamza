@@ -550,8 +550,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
-  await runTest('Theme Studio & Release Sync: seasonal and space skins have Dark/Light CSS pairs', () => {
-    assert.ok(themesCatalog.SKINS.length >= 21, 'Theme Studio must define at least 21 distinct skins');
+  await runTest('Theme Studio & Release Sync: 15 distinct skins have Dark/Light CSS pairs', () => {
+    assert.equal(themesCatalog.SKINS.length, 15, 'Theme Studio must keep exactly 15 visually distinct skins');
     const seenIds = new Set();
     for (const skin of themesCatalog.SKINS) {
       assert.ok(skin.id && !seenIds.has(skin.id), `Duplicate or empty skin id: ${skin.id}`);
@@ -559,12 +559,16 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       assert.ok(skin.nameEn && skin.nameAr, `Skin ${skin.id} must have EN & AR names`);
       assert.ok(skin.descEn && skin.descAr, `Skin ${skin.id} must have EN & AR descriptions`);
     }
-    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'arcade', 'winter', 'summer', 'spring', 'autumn', 'cosmos']) {
+    for (const requiredId of ['minecraft', 'lego', 'mario', 'retro95', 'arcade', 'terminal', 'cyber', 'brutalist', 'hifi', 'glass', 'editorial', 'clay', 'blueprint', 'pebble']) {
       assert.ok(seenIds.has(requiredId), `Missing expected iconic theme: ${requiredId}`);
     }
 
     const themesCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
     assert.equal(/https?:\/\//i.test(themesCss), false, 'themes.css must not reference external URLs');
+    for (const retiredId of ['roblox', 'winter', 'summer', 'spring', 'autumn', 'cosmos']) {
+      assert.equal(themesCatalog.isValidSkin(retiredId), false, `Retired duplicate/palette-only skin "${retiredId}" must not remain selectable`);
+      assert.equal(themesCss.includes(`data-skin="${retiredId}"`), false, `themes.css must not retain retired skin "${retiredId}"`);
+    }
     for (const skin of themesCatalog.SKINS) {
       if (skin.id === themesCatalog.DEFAULT_SKIN) continue;
       assert.ok(
@@ -1399,8 +1403,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.deepEqual(bridgeCalls, ['videoMode:true', 'toggleLock', 'rotateNow']);
   });
 
-  // 34. Phase 4: All 16 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
-  await runTest('Phase 4: 16-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
+  // 34. Phase 4: All 15 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
+  await runTest('Phase 4: 15-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
     const nativeDir = path.join(ROOT, 'desktop/android-native');
     const castKtPath = path.join(nativeDir, 'AazCastHelper.kt');
     const updaterKtPath = path.join(nativeDir, 'AazUpdater.kt');
@@ -1423,7 +1427,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(updaterKt.includes('canRequestPackageInstalls'), 'AazUpdater must handle API 26+ unknown-apps permission gate');
 
     const mainKt = fs.readFileSync(path.join(nativeDir, 'MainActivity.kt'), 'utf8');
-    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 16 themes');
+    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 15 themes');
     assert.ok(mainKt.includes('fun castDiscoverDevices('), 'MainActivity must expose castDiscoverDevices()');
     assert.ok(mainKt.includes('fun castStartServer('), 'MainActivity must expose castStartServer()');
     assert.ok(mainKt.includes('fun checkForUpdates('), 'MainActivity must expose checkForUpdates()');
