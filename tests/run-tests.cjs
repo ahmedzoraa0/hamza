@@ -674,7 +674,7 @@ async function main() {
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`حمزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -1743,7 +1743,7 @@ async function main() {
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
     // New exports carry the Hamza tag while keeping the aaz-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.ok(newExport.includes('"app": "حمزة"'), 'new exports must be tagged حمزة');
+    assert.ok(newExport.includes('"app": "همزة"'), 'new exports must be tagged همزة');
     assert.ok(newExport.includes('"backupFormat": "aaz-backup-v1"'), 'backup format key must stay aaz-backup-v1');
 
     // (b) Renamed release assets still satisfy both updater selection predicates
@@ -1785,7 +1785,7 @@ async function main() {
       assert.ok(!src.includes('AAZ Player'), `${rel} must not contain user-visible 'AAZ Player'`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>حمزة</title>'), 'document title must be حمزة');
+    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
   });
 
   // 41. Hamza brand assets + floating auto-dismiss toast
@@ -1794,7 +1794,7 @@ async function main() {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">حمزة</span>'), 'header wordmark must read حمزة');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
     const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
@@ -2271,6 +2271,35 @@ async function main() {
     // index.html p3-i18n hooks must exist for the mobile scan button
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('data-p3-i18n="libScanDevice"'), 'mobile scan button must carry the p3 i18n hook');
+  });
+
+
+  // 42. Arabic brand spelling regression: canonical name and user-visible surfaces.
+  await runTest('Brand identity: Arabic name is exactly همزة and the incorrect spelling is absent from shipped surfaces', () => {
+    const canonicalName = 'همزة';
+    assert.deepEqual(Array.from(canonicalName).map((ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629]);
+    const incorrectName = '\\u062d\\u0645\\u0632\\u0629';
+    const userVisibleFiles = [
+      'README.md', 'index.html', 'js/app/player-app.js', 'js/ui/workspace-shell.js',
+      'js/ui/phase3-controller.js', 'js/utils/error-handler.js', 'js/modules/storage-manager.js',
+      'js/modules/playlist-io.js', 'desktop/scripts/configure-android.cjs',
+      'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/windows/hooks.nsh',
+      'desktop/src-tauri/src/lib.rs', 'desktop/package.json', 'desktop/src-tauri/Cargo.toml',
+      'desktop/android-native/MainActivity.kt', 'desktop/android-native/AazPlaybackService.kt',
+      'desktop/android-native/AazUpdater.kt', 'desktop/android-native/AazCastHelper.kt',
+      'desktop/android-native/AazMediaHelper.kt', '.github/workflows/release.yml',
+    ];
+    for (const rel of userVisibleFiles) {
+      const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.equal(source.includes(incorrectName), false, rel + ' must not expose the incorrect Arabic spelling');
+    }
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert.ok(html.includes('<title>همزة</title>'), 'document title must use the canonical Arabic name');
+    assert.ok(html.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must use the canonical Arabic name');
+    const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
+    assert.equal(conf.app.windows[0].title, canonicalName);
+    assert.equal(conf.identifier, 'com.aaz.player', 'package identifier must remain stable for upgrades');
+    assert.equal(conf.productName, 'Hamza', 'ASCII productName must remain stable for upgrades');
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
