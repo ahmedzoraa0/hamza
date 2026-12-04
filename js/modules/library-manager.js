@@ -29,7 +29,7 @@ export function createLibraryManager({ getStore, persist }) {
       if (entry.kind !== 'audio' && entry.kind !== 'video') continue;
       items.push({
         name: String(entry.name),
-        title: stripExtension(entry.name),
+        title: cleanText(entry.title, 260) || stripExtension(entry.name),
         kind: entry.kind,
         fullPath: entry.fullPath || null,
         relPath: entry.relPath || entry.name,
