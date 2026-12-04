@@ -3228,6 +3228,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             requestAnimationFrame(() => AudioStudio.renderIdleFrame());
           }
         }
+        document.dispatchEvent(new Event('aaz-fullscreen-state'));
       };
       document.addEventListener('fullscreenchange', onFullscreenChange);
       document.addEventListener('webkitfullscreenchange', onFullscreenChange);
@@ -3304,6 +3305,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
       document.addEventListener('fullscreenchange', syncLyricsFullscreenPlacement);
       document.addEventListener('webkitfullscreenchange', syncLyricsFullscreenPlacement);
+      document.addEventListener('aaz-fullscreen-state', syncLyricsFullscreenPlacement);
       syncLyricsFullscreenPlacement();
 
       function getCurrentQueuePosition() {
