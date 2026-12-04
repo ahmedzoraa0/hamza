@@ -6764,3 +6764,14 @@ html[dir="rtl"].is-android .mobile-mini-info { align-items: flex-end; }
 .lyrics-editor-actions{padding:8px 0 0}
 .lyrics-actions{flex-wrap:wrap;border-top:1px solid var(--border-hairline)}
 @media(max-width:600px){.lyrics-panel{inset-inline:10px;bottom:76px;width:auto;max-height:68vh}.lyrics-floating-toggle{bottom:12px;inset-inline-end:12px}}
+
+/* Mini Player responsive polish across compact, standard and XL window sizes. */
+html.is-mini-player .mini-player-hud{inset:clamp(4px,1.1vw,9px);min-width:0;min-height:0}
+html.is-mini-player .mini-hud-top,html.is-mini-player .mini-hud-bottom{min-width:0;max-width:100%}
+html.is-mini-player .mini-hud-top{touch-action:pan-y;cursor:grab}
+html.is-mini-player .mini-hud-top:active{cursor:grabbing}
+html.is-mini-player .mini-hud-controls-row{min-width:0;flex-wrap:wrap}
+html.is-mini-player .mini-hud-transport,html.is-mini-player .mini-hud-vol-group{min-width:0}
+html.is-mini-player .mini-hud-btn{flex:0 0 auto;min-width:30px;min-height:30px}
+html.is-mini-player .mini-hud-seek{min-width:36px;min-height:20px}
+@media(max-width:420px){html.is-mini-player .mini-hud-bottom{gap:4px;padding:5px}html.is-mini-player .mini-hud-controls-row{gap:4px}html.is-mini-player .mini-hud-btn{height:28px;min-width:28px;padding:0 5px}}
