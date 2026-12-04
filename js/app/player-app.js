@@ -56,6 +56,7 @@ import {
   sanitizeSkin,
   getSkinMeta,
 } from '../modules/themes-catalog.js';
+import { createThemeMotionController, MOTION_STORAGE_KEY, sanitizeThemeMotion } from '../modules/theme-motion.js';
 import {
   createMobileGestureController,
   decideGestureAxis,
@@ -182,6 +183,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         themeGalleryDarkBtn: document.getElementById('themeGalleryDarkBtn'),
         themeGalleryLightBtn: document.getElementById('themeGalleryLightBtn'),
         themeGalleryGrid: document.getElementById('themeGalleryGrid'),
+        themeMotionToggleBtn: document.getElementById('themeMotionToggleBtn'),
         setActiveSkinName: document.getElementById('setActiveSkinName'),
         pinWindowBtn: document.getElementById('pinWindowBtn'),
         openFolderBtn: document.getElementById('openFolderBtn'),
@@ -587,9 +589,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           cmdPip: 'Picture-in-Picture',
           cmdFullscreen: 'Fullscreen',
           cmdToggleTheme: 'Switch Light / Dark Mode',
-          cmdThemes: 'Theme Styles (15)...',
-          themesBtnTitle: 'Theme Studio (15 Styles)',
-          themesModalTitle: 'Theme Studio (15 Styles)',
+          cmdThemes: 'Theme Styles (21)...',
+          themesBtnTitle: 'Theme Studio (21 Styles)',
+          themesModalTitle: 'Theme Studio (21 Styles)',
           themesModalSub: 'Choose from 15 clearly distinct visual styles — from block-based game looks and classic desktop UI to CRT, glass, blueprint and studio hardware — with Dark and Light modes.',
           modeDark: 'Dark',
           modeLight: 'Light',
@@ -1156,9 +1158,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           castSentNotice: 'جاري بث "{title}" على {device}.',
           castFailedNotice: 'تعذر البث إلى {device}: {err}',
           castBrowserUnsupported: 'بث المتصفح غير مدعوم هنا، استخدم اكتشاف الشاشات أو بث الواي فاي أو بث ويندوز اللاسلكي.',
-          cmdThemes: 'أشكال الثيمات (15)...',
-          themesBtnTitle: 'معرض الثيمات (15 شكلاً)',
-          themesModalTitle: 'معرض الثيمات (15 شكلاً)',
+          cmdThemes: 'أشكال الثيمات (21)...',
+          themesBtnTitle: 'معرض الثيمات (21 شكلاً)',
+          themesModalTitle: 'معرض الثيمات (21 شكلاً)',
           themesModalSub: 'اختر من بين 15 تصميماً مختلفاً بوضوح، من أساليب الألعاب الكلاسيكية وواجهات الكمبيوتر القديمة إلى شاشة CRT والزجاج والمخططات الهندسية وأجهزة الصوت، مع الوضعين الداكن والفاتح.',
           modeDark: 'داكن',
           modeLight: 'فاتح',
@@ -1188,6 +1190,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
+      let themeMotionController = null;
+      function syncThemeMotionButton(){if(!el.themeMotionToggleBtn)return;const on=state.themeMotionEnabled!==false;el.themeMotionToggleBtn.textContent=state.lang==='ar'?(on?'الحركة: مفعلة':'الحركة: متوقفة'):(on?'Motion: On':'Motion: Off');el.themeMotionToggleBtn.setAttribute('aria-pressed',String(on))}
+      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement);themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
       function syncActiveSkinReadout() {
         const meta = getSkinMeta(state.skin);
         const label = state.lang === 'ar' ? meta.nameAr : meta.nameEn;
@@ -1324,6 +1329,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       function applySkin(skinId, persist = true, broadcast = true) {
         state.skin = sanitizeSkin(skinId);
+        if(themeMotionController)themeMotionController.setTheme(state.skin);
         if (state.skin !== DEFAULT_SKIN) {
           document.documentElement.setAttribute('data-skin', state.skin);
         } else {
@@ -1391,6 +1397,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
 
         el.langToggleBtn.textContent = isAr ? 'EN' : 'عربي';
+        syncThemeMotionButton();
         el.searchInput.placeholder = t('searchPlaceholder');
         el.savePlNameInput.placeholder = t('playlistNamePlaceholder');
         el.subFontSearchInput.placeholder = t('subFontSearchPlaceholder');
@@ -7853,6 +7860,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       if (el.themeGalleryLightBtn) {
         el.themeGalleryLightBtn.addEventListener('click', () => applyTheme('light', true, true));
       }
+      if(el.themeMotionToggleBtn)el.themeMotionToggleBtn.addEventListener('click',()=>applyThemeMotion(!state.themeMotionEnabled,true,true));
       el.langToggleBtn.addEventListener('click', () => applyLanguage(state.lang === 'ar' ? 'en' : 'ar', true));
       el.vizModeBtns.forEach((btn) =>
         btn.addEventListener('click', () => {
@@ -9231,6 +9239,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             } else if (msg.type === 'aaz-apply-prefs') {
               if (msg.theme) applyTheme(msg.theme, false, false);
               if (msg.skin) applySkin(msg.skin, false, false);
+              if(typeof msg.themeMotionEnabled==='boolean')applyThemeMotion(msg.themeMotionEnabled,false,false);
               if (msg.lang) applyLanguage(msg.lang, false, false);
               if (msg.subtitleStyle) updateSubtitleStyle(msg.subtitleStyle, false, false);
             } else if (msg.type === 'aaz-shell-mini-state') {
@@ -9258,12 +9267,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         // Apply saved Theme, Visual Skin, Language (RTL/LTR), Visualizer Style & Subtitle Styling
         let savedTheme = 'dark';
         let savedSkin = DEFAULT_SKIN;
+        let savedThemeMotion = true;
         let savedLang = 'en';
         let savedViz = 'spectrum';
         let savedVizPrefs = null;
         try {
           savedTheme = localStorage.getItem('aaz_theme') || 'dark';
           savedSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+          savedThemeMotion = sanitizeThemeMotion(localStorage.getItem(MOTION_STORAGE_KEY) || 'on');
           savedLang = localStorage.getItem('aaz_lang') || 'en';
           savedViz = localStorage.getItem('aaz_viz_mode') || 'spectrum';
           const savedVizPrefsRaw = localStorage.getItem('aaz_viz_prefs');
@@ -9283,6 +9294,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         syncSubtitleControlsUI();
         applyTheme(savedTheme, false, false);
         applySkin(savedSkin, false, false);
+        applyThemeMotion(savedThemeMotion, false, false);
         state.vizPrefs = sanitizeVizPrefs(savedVizPrefs);
         setVizMode(savedViz, false);
         syncVizPickerUI();
