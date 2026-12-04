@@ -1012,9 +1012,13 @@ fn scan_local_directory_inner(
             let key = format!("{rel_prefix}{name}");
             let metadata = if kind == "audio" {
                 #[cfg(not(target_os = "android"))]
-                { read_audio_metadata(&full_path) }
+                {
+                    read_audio_metadata(&full_path)
+                }
                 #[cfg(target_os = "android")]
-                { AudioMetadata::default() }
+                {
+                    AudioMetadata::default()
+                }
             } else {
                 AudioMetadata::default()
             };
@@ -1195,9 +1199,13 @@ fn inspect_path_list(paths: Vec<String>) -> InspectResult {
                 .unwrap_or_default();
             let metadata = if kind == "audio" {
                 #[cfg(not(target_os = "android"))]
-                { read_audio_metadata(&path) }
+                {
+                    read_audio_metadata(&path)
+                }
                 #[cfg(target_os = "android")]
-                { AudioMetadata::default() }
+                {
+                    AudioMetadata::default()
+                }
             } else {
                 AudioMetadata::default()
             };
