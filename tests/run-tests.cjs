@@ -535,6 +535,17 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(controller.includes('if (item.album) subParts.push(item.album);'));
   });
 
+  await runTest('Playlist large-queue virtualization: fixed rows, overscan, scroll-window reuse and global row indices', () => {
+    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    const styles = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    assert.ok(playerApp.includes("import { getVirtualRange } from '../modules/virtual-list.js'"), 'player app must use the shared virtual range helper');
+    assert.ok(playerApp.includes('PLAYLIST_VIRTUAL_THRESHOLD = 200'), 'large playlists should switch to virtualization');
+    assert.ok(playerApp.includes('renderPlaylist(lastRenderedVisibleQueue)'), 'scroll rendering must reuse the already-derived queue');
+    assert.ok(playerApp.includes('aria-posinset') && playerApp.includes('aria-setsize'), 'virtual rows must expose their position to assistive technology');
+    assert.ok(styles.includes('.playlist-list.is-virtualized .track-row'), 'virtual queue rows must use fixed dimensions');
+    assert.ok(styles.includes('.playlist-virtual-spacer'), 'virtual queue must preserve off-screen scroll geometry');
+  });
+
   await runTest('Virtual list window: clamps ranges and preserves top/bottom spacer geometry', () => {
     const small = virtualListMod.getVirtualRange(10, 0, 600, 60, 8);
     assert.deepEqual(small, { start: 0, end: 10, topPadding: 0, bottomPadding: 0 });
