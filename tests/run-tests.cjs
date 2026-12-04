@@ -1217,6 +1217,14 @@ async function main() {
     assert.ok(castHelperKt.includes('mediaUri.scheme == "content"') && castHelperKt.includes('openAssetFileDescriptor(mediaUri'), 'Android LAN casting must require an app-readable SAF/MediaStore URI');
     assert.ok(!castHelperKt.includes('File(path)'), 'Android LAN casting must never stream arbitrary filesystem paths');
     assert.ok(castHelperKt.includes('subtitleVtt.length <= 2 * 1024 * 1024'), 'Android LAN casting must cap subtitle payload size');
+    const mainActivityKt = fs.readFileSync(path.join(nativeDir, 'MainActivity.kt'), 'utf8');
+    assert.ok(mainActivityKt.includes('allowFileAccess = false') && mainActivityKt.includes('allowContentAccess = false'), 'Android WebView must not expose direct file/content URI access');
+    assert.ok(mainActivityKt.includes('MIXED_CONTENT_NEVER_ALLOW') && mainActivityKt.includes('safeBrowsingEnabled = true'), 'Android WebView must block mixed content and enable Safe Browsing');
+    assert.ok(mainActivityKt.includes('isValidCallbackId') && mainActivityKt.includes('callbackId.length in 1..80'), 'Android JavaScript bridge callback IDs must be validated');
+    assert.ok(mainActivityKt.includes('isSafeContentUri') && mainActivityKt.includes('uri.authority.isNullOrBlank()'), 'Android JavaScript bridge must validate content URI schemes and authorities');
+    assert.ok(mainActivityKt.includes('pathsJson.length > 256 * 1024') && mainActivityKt.includes('arr.length() > 500'), 'Android JavaScript bridge must bound imported URI lists');
+    assert.ok(mainActivityKt.includes('content.length > 8 * 1024 * 1024') && mainActivityKt.includes('argsJson.length > 64 * 1024'), 'Android JavaScript bridge must bound exported text and native JSON arguments');
+
 
     assert.ok(mediaHelperKt.includes('openOutputStream(uri)') && mediaHelperKt.includes('pendingUri?.let'), 'failed MediaStore writes must not be reported as successful or leave pending rows');
 

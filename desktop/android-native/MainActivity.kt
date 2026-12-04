@@ -25,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
@@ -265,6 +266,16 @@ class MainActivity : TauriActivity() {
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
         webView.settings.textZoom = 100
+        // Tauri serves bundled assets from its app origin and media through the loopback content server.
+        // The WebView does not need direct file:// or content:// access.
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.settings.allowFileAccessFromFileURLs = false
+        webView.settings.allowUniversalAccessFromFileURLs = false
+        webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.settings.safeBrowsingEnabled = true
+        }
         webView.settings.setSupportMultipleWindows(false)
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.addJavascriptInterface(AazAndroidBridge(), "AAZAndroid")
@@ -536,7 +547,17 @@ class MainActivity : TauriActivity() {
         }
     }
 
+    private fun isValidCallbackId(callbackId: String): Boolean =
+        callbackId.length in 1..80 && callbackId.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+
+    private fun isSafeContentUri(raw: String): Boolean {
+        if (raw.length !in 1..8192) return false
+        val uri = Uri.parse(raw)
+        return uri.scheme == "content" && !uri.authority.isNullOrBlank()
+    }
+
     private fun resolveJsCallback(callbackId: String, jsonLiteral: String) {
+        if (!isValidCallbackId(callbackId)) return
         val wv = activeWebView ?: return
         val safeId = JSONObject.quote(callbackId)
         runOnUiThread {
@@ -584,6 +605,9 @@ class MainActivity : TauriActivity() {
         /** Typed native-player entry point: JSON in, JSON out (see js/core/desktop-bridge.js createNativePlayerApi). */
         @JavascriptInterface
         fun nativeCall(method: String, argsJson: String): String {
+            if (method.length !in 1..64 || !method.matches(Regex("[A-Za-z][A-Za-z0-9]*")) || argsJson.length > 64 * 1024) {
+                return JSONObject().put("ok", false).put("error", "invalid-arguments").toString()
+            }
             val engine = nativeEngine ?: return "{\"ok\":false,\"error\":\"unavailable\"}"
             return try {
                 engine.call(method, argsJson)
@@ -604,6 +628,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun selectFiles(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             runOnUiThread {
                 pendingFilesCallbackId = callbackId
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -626,12 +651,19 @@ class MainActivity : TauriActivity() {
         }
 
         @JavascriptInterface
-        fun selectFolder(callbackId: String) = launchFolderPicker(callbackId, shallow = false)
+        fun selectFolder(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
+            launchFolderPicker(callbackId, shallow = false)
+        }
 
         @JavascriptInterface
-        fun selectFolderShallow(callbackId: String) = launchFolderPicker(callbackId, shallow = true)
+        fun selectFolderShallow(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
+            launchFolderPicker(callbackId, shallow = true)
+        }
 
         private fun launchFolderPicker(callbackId: String, shallow: Boolean) {
+            if (!isValidCallbackId(callbackId)) return
             runOnUiThread {
                 pendingFolderCallbackId = callbackId
                 pendingFolderShallow = shallow
@@ -654,6 +686,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun listSafChildren(callbackId: String, treeUriStr: String, parentDocId: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (!isSafeContentUri(treeUriStr) || parentDocId.length > 4096) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
             ioExecutor.execute {
                 val res = if (treeUriStr.startsWith("content://")) {
                     mediaHelper.listSafChildren(Uri.parse(treeUriStr), parentDocId).toString()
@@ -666,6 +703,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun readFolder(callbackId: String, treeUriStr: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (!isSafeContentUri(treeUriStr)) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
             ioExecutor.execute {
                 val res = if (treeUriStr.startsWith("content://")) {
                     mediaHelper.scanSafTree(Uri.parse(treeUriStr)).toString()
@@ -678,13 +720,22 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun inspectPaths(callbackId: String, pathsJson: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (pathsJson.length > 256 * 1024) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
             ioExecutor.execute {
                 val uris = ArrayList<Uri>()
                 try {
                     val arr = JSONArray(pathsJson)
+                    if (arr.length() > 500) {
+                        resolveJsCallback(callbackId, "null")
+                        return@execute
+                    }
                     for (i in 0 until arr.length()) {
                         val s = arr.optString(i, "")
-                        if (s.startsWith("content://")) uris.add(Uri.parse(s))
+                        if (isSafeContentUri(s)) uris.add(Uri.parse(s))
                     }
                 } catch (_: Exception) {
                 }
@@ -695,6 +746,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun scanDeviceMedia(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             runOnUiThread {
                 if (hasMediaPermissions()) {
                     ioExecutor.execute {
@@ -710,6 +762,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun readTextFile(callbackId: String, uriStr: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (!isSafeContentUri(uriStr)) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
             ioExecutor.execute {
                 val text = if (uriStr.startsWith("content://")) {
                     mediaHelper.readTextFromUri(Uri.parse(uriStr))
@@ -723,6 +780,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun findNearbySubtitle(callbackId: String, videoUriStr: String, preferredLang: String, uiLang: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (!isSafeContentUri(videoUriStr) || preferredLang.length > 32 || uiLang.length > 32) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
             ioExecutor.execute {
                 val found = mediaHelper.findNearbySubtitle(videoUriStr, preferredLang, uiLang)
                 resolveJsCallback(callbackId, found?.toString() ?: "null")
@@ -731,6 +793,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun saveTextFile(callbackId: String, filename: String, content: String, mimeType: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (filename.length > 240 || content.length > 8 * 1024 * 1024 || mimeType.length > 128) {
+                resolveJsCallback(callbackId, JSONObject().put("saved", false).put("error", "Export exceeds the supported limit.").toString())
+                return
+            }
             runOnUiThread {
                 pendingSaveTextCallbackId = callbackId
                 pendingSaveTextContent = content
@@ -751,6 +818,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun saveSnapshot(callbackId: String, dataBase64: String, suggestedName: String) {
+            if (!isValidCallbackId(callbackId)) return
             ioExecutor.execute {
                 val res = mediaHelper.saveSnapshotPng(dataBase64, suggestedName)
                 resolveJsCallback(callbackId, res.toString())
@@ -909,6 +977,11 @@ class MainActivity : TauriActivity() {
         // Phase 4: Native Android LAN / DLNA Cast & Wi-Fi Receiver (R43-R46)
         @JavascriptInterface
         fun castStartServer(callbackId: String, mediaPath: String, title: String, subtitleVtt: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (mediaPath.length > 8192 || title.length > 512 || subtitleVtt.length > 2 * 1024 * 1024) {
+                resolveJsCallback(callbackId, JSONObject().put("__aazError", "Invalid cast input.").toString())
+                return
+            }
             netExecutor.execute {
                 val res = try {
                     castHelper.startServer(mediaPath, title, subtitleVtt.ifBlank { null })
@@ -928,6 +1001,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun castDiscoverDevices(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             netExecutor.execute {
                 val res = try {
                     castHelper.discoverDevices().toString()
@@ -940,6 +1014,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun castToDlna(callbackId: String, controlUrl: String, mediaUrl: String, title: String, mimeType: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (controlUrl.length > 4096 || mediaUrl.length > 4096 || title.length > 512 || mimeType.length > 128) {
+                resolveJsCallback(callbackId, JSONObject().put("__aazError", "Invalid DLNA request.").toString())
+                return
+            }
             netExecutor.execute {
                 val res = try {
                     castHelper.castToDlna(controlUrl, mediaUrl, title, mimeType)
@@ -952,6 +1031,11 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun castDlnaControl(callbackId: String, controlUrl: String, action: String) {
+            if (!isValidCallbackId(callbackId)) return
+            if (controlUrl.length > 4096 || action.lowercase(Locale.ROOT) !in setOf("play", "pause", "stop")) {
+                resolveJsCallback(callbackId, JSONObject().put("__aazError", "Invalid DLNA control request.").toString())
+                return
+            }
             netExecutor.execute {
                 val res = try {
                     castHelper.dlnaControl(controlUrl, action)
@@ -968,6 +1052,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun checkForUpdates(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             netExecutor.execute {
                 val res = updater.checkForUpdates()
                 resolveJsCallback(callbackId, res.toString())
@@ -976,6 +1061,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun downloadUpdate(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             netExecutor.execute {
                 val res = updater.downloadUpdate()
                 resolveJsCallback(callbackId, res.toString())
@@ -984,6 +1070,7 @@ class MainActivity : TauriActivity() {
 
         @JavascriptInterface
         fun installUpdate(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
             netExecutor.execute {
                 val res = updater.installUpdate()
                 resolveJsCallback(callbackId, res.toString())
