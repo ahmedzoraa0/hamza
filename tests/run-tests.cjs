@@ -60,6 +60,7 @@ async function main() {
   const messaging = await import(pathToFileURL(path.join(ROOT, 'js/core/messaging.js')).href);
   const fileUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/file-utils.js')).href);
   const timeUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/time-utils.js')).href);
+const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/lyrics-panel.js')).href);
   const artworkCacheMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/artwork-cache.js')).href);
   const errorHandlerMod = await import(pathToFileURL(path.join(ROOT, 'js/utils/error-handler.js')).href);
   const playlistIo = await import(pathToFileURL(path.join(ROOT, 'js/modules/playlist-io.js')).href);
@@ -2437,6 +2438,18 @@ async function main() {
     assert.equal(cache.size(), 2, 'LRU cache must stay within its configured bound');
     cache.clear();
     assert.equal(cache.size(), 0);
+  });
+
+  await runTest('Lyrics: parses LRC timestamps, offsets, multi-time lines, and plain text', async () => {
+    const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\\n[00:01.00][00:02.50]First line\\n[00:04.2]Second line');
+    assert.equal(parsed.timed, true);
+    assert.equal(parsed.lines.length, 3);
+    assert.equal(parsed.lines[0].time, 0.5);
+    assert.equal(parsed.lines[1].time, 2);
+    assert.equal(parsed.lines[2].time, 3.7);
+    const plain = lyricsPanelMod.parseLyricsText('Line one\\nLine two');
+    assert.equal(plain.timed, false);
+    assert.equal(plain.lines.length, 2);
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

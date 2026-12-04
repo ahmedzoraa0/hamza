@@ -919,7 +919,7 @@ fn parse_tag_year(value: Option<&str>) -> Option<u32> {
 
 #[cfg(not(target_os = "android"))]
 fn read_audio_metadata(path: &Path) -> AudioMetadata {
-    use lofty::file::TaggedFileExt;
+    use lofty::file::{AudioFile, TaggedFileExt};
     use lofty::tag::{Accessor, ItemKey};
 
     let mut metadata = AudioMetadata::default();
@@ -2100,6 +2100,7 @@ async fn aaz_get_embedded_artwork(
     }
 
     Ok(tauri::async_runtime::spawn_blocking(move || {
+        use lofty::file::TaggedFileExt;
         let tagged = lofty::read_from_path(&canon).ok()?;
         let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
         let picture = tag
@@ -2127,6 +2128,54 @@ async fn aaz_get_embedded_artwork(
 ) -> Result<Option<String>, String> {
     Ok(None)
 }
+
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+async fn aaz_get_embedded_lyrics(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<Option<String>, String> {
+    let canon = match fs::canonicalize(Path::new(file_path.trim())) {
+        Ok(path) if path.is_file() => path,
+        _ => return Ok(None),
+    };
+    if !is_ext_in(&path_ext_lower(&canon), AUDIO_EXTS) {
+        return Ok(None);
+    }
+    let allowed = {
+        let files = state.authorized_files.lock().map_err(|e| e.to_string())?;
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        files.contains(&canon) || dirs.iter().any(|dir| canon.starts_with(dir))
+    };
+    if !allowed {
+        return Ok(None);
+    }
+
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        use lofty::file::TaggedFileExt;
+        use lofty::tag::ItemKey;
+        let tagged = lofty::read_from_path(&canon).ok()?;
+        let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+        let text = tag
+            .get_string(&ItemKey::Lyrics)
+            .or_else(|| tag.get_string(&ItemKey::UnsyncLyrics))?;
+        let bounded = text.chars().take(200_000).collect::<String>();
+        (!bounded.trim().is_empty()).then_some(bounded)
+    })
+    .await
+    .unwrap_or(None))
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn aaz_get_embedded_lyrics(
+    _state: State<'_, AppState>,
+    _file_path: String,
+) -> Result<Option<String>, String> {
+    Ok(None)
+}
+
 
 #[tauri::command]
 async fn aaz_find_nearby_subtitle(
@@ -4827,6 +4876,7 @@ pub fn run() {
             aaz_read_folder,
             aaz_read_text_file,
             aaz_get_embedded_artwork,
+            aaz_get_embedded_lyrics,
             aaz_find_nearby_subtitle,
             aaz_inspect_paths,
             aaz_set_always_on_top,

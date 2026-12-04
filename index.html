@@ -1729,6 +1729,30 @@
     </div>
   </div>
 
+
+  <button type="button" id="lyricsToggleBtn" class="lyrics-floating-toggle" aria-label="Open lyrics" aria-controls="lyricsPanel" aria-expanded="false" title="Lyrics">♫ <span data-lyrics-label>Lyrics</span></button>
+  <section id="lyricsPanel" class="lyrics-panel" role="dialog" aria-modal="false" aria-labelledby="lyricsPanelTitle" hidden>
+    <header class="lyrics-panel-head">
+      <div><strong id="lyricsPanelTitle" data-lyrics-title>Lyrics</strong><div id="lyricsTrackLabel" class="lyrics-track-label" data-lyrics-track>No track selected</div></div>
+      <button type="button" id="lyricsCloseBtn" class="lyrics-close-btn" aria-label="Close lyrics">×</button>
+    </header>
+    <nav class="lyrics-tabs" aria-label="Lyrics and translation">
+      <button type="button" class="lyrics-tab is-active" data-lyrics-tab="lyrics" aria-pressed="true">Lyrics</button>
+      <button type="button" class="lyrics-tab" data-lyrics-tab="translation" aria-pressed="false">Translation</button>
+    </nav>
+    <div class="lyrics-content" id="lyricsContent" aria-live="polite"><p class="lyrics-empty">No lyrics loaded. Add text or open an LRC file.</p></div>
+    <div class="lyrics-editor-wrap" id="lyricsEditorWrap" hidden>
+      <textarea id="lyricsEditor" rows="5" maxlength="200000" placeholder="Paste or write lyrics here…"></textarea>
+      <div class="lyrics-editor-actions"><button type="button" id="lyricsSaveBtn">Save</button><button type="button" id="lyricsCancelBtn">Cancel</button></div>
+    </div>
+    <footer class="lyrics-actions">
+      <button type="button" id="lyricsEditBtn">Edit / Paste</button>
+      <button type="button" id="lyricsLoadBtn">Open .LRC / .TXT</button>
+      <button type="button" id="lyricsSearchBtn">Search in browser</button>
+      <input type="file" id="lyricsFileInput" accept=".lrc,.txt,text/plain" hidden />
+    </footer>
+  </section>
+
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

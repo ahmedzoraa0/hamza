@@ -46,6 +46,7 @@ import {
   VIZ_MODES,
 } from '../modules/visualizer.js';
 import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
+import { initLyricsPanel } from '../modules/lyrics-panel.js';
 import { createPhase3Controller } from '../ui/phase3-controller.js';
 import {
   DEFAULT_SKIN,
@@ -3261,6 +3262,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function getCurrentTrack() {
         return state.currentKey ? state.allTracks.find((tItem) => tItem.key === state.currentKey) || null : null;
       }
+
+      const lyricsPanel = initLyricsPanel({
+        mediaEl: el.media,
+        getTrack: getCurrentTrack,
+        bridge: desktopBridge,
+        getLang: () => state.lang || 'en',
+        notify: (message) => showInfo(message),
+      });
+      void lyricsPanel;
 
       function getCurrentQueuePosition() {
         const queue = getModeQueue();
