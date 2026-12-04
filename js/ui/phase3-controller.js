@@ -657,6 +657,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     { label: 'S', width: 360, height: 202 },
     { label: 'M', width: 480, height: 270 },
     { label: 'L', width: 640, height: 360 },
+    { label: 'XL', width: 800, height: 450 },
   ];
 
   // Grab DOM nodes safely
