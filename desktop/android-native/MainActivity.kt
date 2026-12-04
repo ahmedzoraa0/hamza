@@ -986,7 +986,7 @@ class MainActivity : TauriActivity() {
             }
         }
 
-        // Phase 4: Dynamic System Bar Styling for All 15 Dark/Light Themes (R42)
+        // Phase 4: Dynamic System Bar Styling for All 21 Dark/Light Themes (R42)
         @JavascriptInterface
         fun setSystemBarStyle(bgHex: String, isLight: Boolean) {
             applySystemBarStyle(bgHex, isLight)
