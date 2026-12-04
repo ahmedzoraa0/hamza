@@ -2689,3 +2689,32 @@ html[dir="rtl"][data-skin="pebble"] {
   opacity: .42;
   background: radial-gradient(ellipse at var(--theme-pointer-x,50%) var(--theme-pointer-y,40%), rgba(220,246,255,.22), transparent 48%);
 }
+
+
+/* Keep the real OS pointer; show only a restrained halo around it. */
+.theme-atmosphere__wash,.theme-atmosphere__orb{display:none!important}
+.theme-atmosphere{z-index:3;opacity:.34}
+.theme-atmosphere__cursor{position:fixed;z-index:10050;left:0;top:0;width:20px;height:20px;border:1px solid color-mix(in srgb,var(--accent) 78%,white 22%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 13%,transparent),transparent 72%);box-shadow:0 0 5px color-mix(in srgb,var(--accent) 24%,transparent);pointer-events:none;opacity:.68;transform:translate3d(-50%,-50%,0);transition:width 140ms ease,height 140ms ease,opacity 140ms ease}
+.theme-atmosphere__cursor[hidden]{display:none!important}
+.theme-atmosphere__cursor.is-interactive{width:24px;height:24px;border-radius:50%;opacity:.82}
+.theme-custom-cursor,.theme-custom-cursor body,.theme-custom-cursor body *{cursor:auto!important}
+:root[data-motion="off"] .theme-atmosphere{display:none!important}
+
+/* Static transport styling is independent from the Motion switch. */
+:root[data-skin="foliage"] #playPauseBtn,:root[data-skin="foliage"] .mini-hud-play{border-radius:13px 13px 13px 5px;border:1px solid var(--accent-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 9px var(--accent-soft)}
+:root[data-skin="winter"] #playPauseBtn,:root[data-skin="winter"] .mini-hud-play{border-radius:18px;border:1px solid color-mix(in srgb,var(--accent) 55%,white);background-image:linear-gradient(145deg,color-mix(in srgb,var(--bg-surface-elevated) 72%,white 28%),var(--bg-surface-elevated));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 9px var(--accent-soft)}
+:root[data-skin="spring"] #playPauseBtn,:root[data-skin="spring"] .mini-hud-play{border-radius:20px 20px 20px 7px;border:1px solid var(--accent-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 9px var(--accent-soft)}
+:root[data-skin="summer"] #playPauseBtn,:root[data-skin="summer"] .mini-hud-play{border-radius:999px;border:2px solid color-mix(in srgb,var(--accent) 70%,white);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 10px var(--accent-soft)}
+:root[data-skin="autumn"] #playPauseBtn,:root[data-skin="autumn"] .mini-hud-play{border-radius:7px 14px 7px 14px;border:1px solid var(--accent-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),2px 3px 0 color-mix(in srgb,var(--accent) 24%,transparent)}
+:root[data-skin="minecraft"] #playPauseBtn,:root[data-skin="minecraft"] .mini-hud-play{border-radius:2px;border:2px solid color-mix(in srgb,var(--accent) 75%,white);box-shadow:inset 2px 2px 0 rgba(255,255,255,.25),inset -2px -2px 0 rgba(0,0,0,.25),0 3px 0 color-mix(in srgb,var(--accent) 42%,black)}
+:root[data-skin="lego"] #playPauseBtn,:root[data-skin="lego"] .mini-hud-play{border-radius:9px;border:2px solid color-mix(in srgb,var(--accent) 70%,white);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 4px 0 color-mix(in srgb,var(--accent) 45%,black)}
+:root[data-skin="mario"] #playPauseBtn,:root[data-skin="mario"] .mini-hud-play{border-radius:8px;border:2px solid color-mix(in srgb,var(--accent) 72%,white);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 color-mix(in srgb,var(--accent) 55%,black)}
+:root[data-skin="retro95"] #playPauseBtn,:root[data-skin="retro95"] .mini-hud-play{border-radius:0;border:2px outset var(--border-strong);box-shadow:none}
+:root[data-skin="terminal"] #playPauseBtn,:root[data-skin="terminal"] .mini-hud-play{border-radius:2px;border:1px dashed var(--accent);box-shadow:inset 0 0 0 1px var(--accent-soft);font-family:var(--font-mono)}
+:root[data-skin="cyber"] #playPauseBtn,:root[data-skin="cyber"] .mini-hud-play{border-radius:2px;border:1px solid var(--accent);clip-path:polygon(10% 0,100% 0,100% 78%,90% 100%,0 100%,0 22%);box-shadow:0 0 10px var(--accent-soft)}
+:root[data-skin="hifi"] #playPauseBtn,:root[data-skin="hifi"] .mini-hud-play{border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 65%,white);box-shadow:inset 0 2px 3px rgba(255,255,255,.28),0 2px 7px rgba(0,0,0,.28)}
+:root[data-skin="glass"] #playPauseBtn,:root[data-skin="glass"] .mini-hud-play{border-radius:15px;border:1px solid color-mix(in srgb,var(--accent) 42%,white);background-image:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 3px 12px var(--accent-soft)}
+:root[data-skin="editorial"] #playPauseBtn,:root[data-skin="editorial"] .mini-hud-play{border-radius:1px;border:1px solid var(--gold-border);border-bottom:3px double var(--gold);box-shadow:none}
+:root[data-skin="clay"] #playPauseBtn,:root[data-skin="clay"] .mini-hud-play{border-radius:18px;border:1px solid color-mix(in srgb,var(--accent) 45%,white);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 5px 10px rgba(0,0,0,.18)}
+:root[data-skin="roblox"] #playPauseBtn,:root[data-skin="roblox"] .mini-hud-play{border-radius:4px;border:2px solid color-mix(in srgb,var(--accent) 65%,white);box-shadow:inset 2px 2px 0 rgba(255,255,255,.22),3px 3px 0 color-mix(in srgb,var(--accent) 35%,black)}
+:root[data-skin="egyptian"] #playPauseBtn,:root[data-skin="egyptian"] .mini-hud-play{border-radius:12px 12px 3px 3px;border:1px solid var(--gold-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 10px var(--accent-soft)}
