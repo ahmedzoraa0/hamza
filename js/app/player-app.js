@@ -8805,6 +8805,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             updatePlayButtonUI();
           } else if (action === 'prev') playPreviousTrack();
           else if (action === 'next') playNextTrack(true, false);
+          else if (action === 'seek-backward') skipBySeconds(-5);
+          else if (action === 'seek-forward') skipBySeconds(5);
         }
 
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
