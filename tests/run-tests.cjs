@@ -2517,7 +2517,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
     assert.ok(motionSource.includes("cursor.className = 'theme-atmosphere__cursor'"), 'pointer halo must be a separate overlay node');
     assert.ok(!motionSource.includes('theme-custom-cursor'), 'theme effects must never hide the native OS cursor');
-    assert.ok(motionSource.includes('document.fullscreenElement || document.webkitFullscreenElement'), 'pointer overlay must follow the active fullscreen element');
+    assert.ok(motionSource.includes('document.fullscreenElement || document.webkitFullscreenElement') && motionSource.includes("document.addEventListener('aaz-fullscreen-state', syncOverlayParent)"), 'pointer overlay must follow the active fullscreen element');
     assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
   });
 
