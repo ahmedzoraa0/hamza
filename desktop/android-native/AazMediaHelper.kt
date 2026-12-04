@@ -53,6 +53,9 @@ class AazMediaHelper(
         private const val MAX_SCAN_DEPTH = 8
         private const val MAX_SCAN_ITEMS = 4000
         private const val MAX_TEXT_BYTES = 10 * 1024 * 1024
+        private const val MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024
+        private const val MAX_SNAPSHOT_BASE64_CHARS = ((MAX_SNAPSHOT_BYTES + 2) / 3) * 4 + 64
+        private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
         fun extOf(name: String): String {
             val dot = name.lastIndexOf('.')
@@ -487,12 +490,22 @@ class AazMediaHelper(
         val cleanName = suggestedName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "aaz-snapshot.png" }
         val finalName = if (cleanName.lowercase(Locale.US).endsWith(".png")) cleanName else "$cleanName.png"
         val cleanB64 = dataBase64.substringAfter("base64,", dataBase64).trim()
+        if (cleanB64.length > MAX_SNAPSHOT_BASE64_CHARS) {
+            return JSONObject().apply { put("saved", false); put("error", "Snapshot exceeds the 32 MB limit") }
+        }
         val bytes = try {
             Base64.decode(cleanB64, Base64.DEFAULT)
         } catch (_: Exception) {
             return JSONObject().apply { put("saved", false); put("error", "Invalid image data") }
         }
+        if (bytes.size > MAX_SNAPSHOT_BYTES) {
+            return JSONObject().apply { put("saved", false); put("error", "Snapshot exceeds the 32 MB limit") }
+        }
+        if (bytes.size < PNG_SIGNATURE.size || !PNG_SIGNATURE.indices.all { bytes[it] == PNG_SIGNATURE[it] }) {
+            return JSONObject().apply { put("saved", false); put("error", "Invalid PNG image data") }
+        }
 
+        var pendingUri: Uri? = null
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
@@ -504,10 +517,14 @@ class AazMediaHelper(
                 val resolver = context.contentResolver
                 val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                     ?: return JSONObject().apply { put("saved", false); put("error", "Could not create image") }
-                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                pendingUri = uri
+                val output = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Could not open image output")
+                output.use { it.write(bytes) }
                 values.clear()
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
+                pendingUri = null
                 JSONObject().apply {
                     put("saved", true)
                     put("path", "Pictures/همزة/$finalName")
@@ -518,7 +535,9 @@ class AazMediaHelper(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                     "همزة"
                 )
-                if (!dir.exists()) dir.mkdirs()
+                if (!dir.exists() && !dir.mkdirs()) {
+                    throw IllegalStateException("Could not create snapshot folder")
+                }
                 val outFile = File(dir, finalName)
                 FileOutputStream(outFile).use { it.write(bytes) }
                 JSONObject().apply {
@@ -527,6 +546,7 @@ class AazMediaHelper(
                 }
             }
         } catch (e: Exception) {
+            pendingUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
             JSONObject().apply {
                 put("saved", false)
                 put("error", e.message ?: "Failed to save snapshot")

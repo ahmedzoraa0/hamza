@@ -1209,6 +1209,11 @@ async function main() {
     assert.ok(serverKt.includes('RejectedExecutionException'), 'AazContentServer must close clients rejected by the bounded pool');
     assert.ok(!serverKt.includes('newCachedThreadPool'), 'AazContentServer must not create an unbounded worker pool');
     assert.ok(serverKt.includes('socket.isClosed'), 'AazContentServer accept loop must not revive after a stop/start race');
+    const mediaHelperKt = fs.readFileSync(path.join(nativeDir, 'AazMediaHelper.kt'), 'utf8');
+    assert.ok(mediaHelperKt.includes('MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024'), 'Android snapshot decoding must have a strict memory cap');
+    assert.ok(mediaHelperKt.includes('PNG_SIGNATURE'), 'Android snapshot saving must validate PNG content');
+    assert.ok(mediaHelperKt.includes('openOutputStream(uri)') && mediaHelperKt.includes('pendingUri?.let'), 'failed MediaStore writes must not be reported as successful or leave pending rows');
+
 
     const configScript = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(configScript.includes('ic_launcher_foreground.xml'), 'configure-android.cjs must install vector adaptive icon foreground');
