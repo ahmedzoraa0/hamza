@@ -70,8 +70,8 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
         updatedAt: Number(value?.updatedAt) || 0,
       };
       const cost = key.length + safe.lyrics.length + safe.translation.length + 64;
-      if (cost > budget) continue;
-      bounded[key.slice(0, 8192)] = safe;
+      if (key.length > 8192 || cost > budget) continue;
+      bounded[key] = safe;
       budget -= cost;
     }
     try { win.localStorage.setItem(storeKey, JSON.stringify(bounded)); }
@@ -107,8 +107,12 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   async function loadTrack() {
     const track = getTrack?.(), key = getKey(track);
     currentKey = key; data = { lyrics: '', translation: '' };
+    const audioTrack = Boolean(track && track.kind !== 'video');
+    toggle.hidden = !audioTrack;
+    if (!audioTrack && !panel.hidden) close();
+    [els.edit, els.load, els.search].forEach((button) => { if (button) button.disabled = !audioTrack; });
     if (els.track) els.track.textContent = track ? trackLabel(track) : t('noTrack');
-    if (!key) { render(); return; }
+    if (!key || !audioTrack) { render(); return; }
     const saved = readStore()[key];
     if (saved && typeof saved === 'object') data = { lyrics: String(saved.lyrics || ''), translation: String(saved.translation || '') };
     if (!data.lyrics && bridge?.getEmbeddedLyrics) {
@@ -126,6 +130,7 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     render();
   }
   function applyLabels() {
+    panel.dir = lang() === 'ar' ? 'rtl' : 'ltr';
     const title = panel.querySelector('[data-lyrics-title]');
     if (title) title.textContent = t('title');
     if (els.edit) els.edit.textContent = t('edit');
