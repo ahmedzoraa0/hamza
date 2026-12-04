@@ -5496,6 +5496,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.fsSeekBar.value = val;
           setRangeFill(el.seekBar, ratio);
           setRangeFill(el.fsSeekBar, ratio);
+          if (el.mobileMiniNowBar) el.mobileMiniNowBar.style.setProperty('--mini-progress', `${(ratio * 100).toFixed(1)}%`);
         }
       }
 
