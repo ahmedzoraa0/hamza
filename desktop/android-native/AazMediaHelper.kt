@@ -325,7 +325,7 @@ class AazMediaHelper(
         kind: String,
         buckets: LinkedHashMap<String, MutableList<JSONObject>>
     ) {
-        val projection = arrayOf(
+        val commonProjection = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
@@ -333,6 +333,17 @@ class AazMediaHelper(
             MediaStore.MediaColumns.DURATION,
             MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
         )
+        val projection = if (kind == "audio") {
+            commonProjection + arrayOf(
+                MediaStore.Audio.AudioColumns.ARTIST,
+                MediaStore.Audio.AudioColumns.ALBUM,
+                MediaStore.Audio.AudioColumns.YEAR,
+                MediaStore.Audio.AudioColumns.TRACK,
+                MediaStore.Audio.AudioColumns.ALBUM_ID
+            )
+        } else {
+            commonProjection
+        }
         try {
             context.contentResolver.query(
                 collectionUri,
@@ -347,6 +358,11 @@ class AazMediaHelper(
                 val modIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                 val durIdx = c.getColumnIndex(MediaStore.MediaColumns.DURATION)
                 val bucketIdx = c.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+                val artistIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ARTIST)
+                val albumIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ALBUM)
+                val yearIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.YEAR)
+                val trackIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.TRACK)
+                val albumIdIdx = c.getColumnIndex(MediaStore.Audio.AudioColumns.ALBUM_ID)
 
                 var count = 0
                 while (c.moveToNext() && count < MAX_SCAN_ITEMS) {
@@ -363,6 +379,22 @@ class AazMediaHelper(
                     val obj = buildEntryJson(name, "$bucket/$name", kind, size, mtimeMs, itemUri, bucket)
                     if (durMs > 0L) {
                         obj.put("duration", durMs / 1000.0)
+                    }
+                    if (kind == "audio") {
+                        val artist = if (artistIdx >= 0 && !c.isNull(artistIdx)) c.getString(artistIdx) else null
+                        val album = if (albumIdx >= 0 && !c.isNull(albumIdx)) c.getString(albumIdx) else null
+                        val year = if (yearIdx >= 0 && !c.isNull(yearIdx)) c.getInt(yearIdx) else 0
+                        val track = if (trackIdx >= 0 && !c.isNull(trackIdx)) c.getInt(trackIdx) else 0
+                        val albumId = if (albumIdIdx >= 0 && !c.isNull(albumIdIdx)) c.getLong(albumIdIdx) else 0L
+                        if (!artist.isNullOrBlank()) obj.put("artist", artist.take(180))
+                        if (!album.isNullOrBlank()) obj.put("album", album.take(180))
+                        if (year in 1000..9999) obj.put("year", year)
+                        val trackNumber = if (track >= 1000) track % 1000 else track
+                        if (trackNumber in 1..999) obj.put("trackNumber", trackNumber)
+                        if (albumId > 0L) {
+                            val albumArtUri = Uri.parse("content://media/external/audio/albumart/$albumId")
+                            obj.put("artworkPath", albumArtUri.toString())
+                        }
                     }
                     buckets.getOrPut(bucket) { ArrayList() }.add(obj)
                     count++
