@@ -1220,9 +1220,10 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
 
       frag.appendChild(row);
-      if (item.kind === 'audio' && item.fullPath && api.desktopBridge?.getEmbeddedArtwork && !api.desktopBridge.isAndroid) {
-        const artworkKey = String(item.fullPath) + "::" + String(item.mtimeMs || 0) + "::" + String(item.size || 0);
-        artworkCache.get(artworkKey, item.fullPath).then((dataUrl) => {
+      const artworkSource = item.artworkPath || item.fullPath;
+      if (item.kind === 'audio' && artworkSource && api.desktopBridge?.getEmbeddedArtwork) {
+        const artworkKey = String(artworkSource) + "::" + String(item.mtimeMs || 0) + "::" + String(item.size || 0);
+        artworkCache.get(artworkKey, artworkSource).then((dataUrl) => {
           if (!dataUrl || !artworkImg.isConnected) return;
           artworkImg.src = dataUrl;
           artworkImg.hidden = false;

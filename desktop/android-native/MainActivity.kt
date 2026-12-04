@@ -761,6 +761,24 @@ class MainActivity : TauriActivity() {
         }
 
         @JavascriptInterface
+        fun getEmbeddedArtwork(callbackId: String, uriStr: String) {
+            if (!isValidCallbackId(callbackId) || !isSafeContentUri(uriStr)) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
+            val uri = Uri.parse(uriStr)
+            if (uri.authority != "media" || uri.path?.startsWith("/external/audio/albumart/") != true) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
+            ioExecutor.execute {
+                val dataUrl = mediaHelper.readMediaStoreArtwork(uri)
+                val literal = if (dataUrl != null) JSONObject.quote(dataUrl) else "null"
+                resolveJsCallback(callbackId, literal)
+            }
+        }
+
+        @JavascriptInterface
         fun readTextFile(callbackId: String, uriStr: String) {
             if (!isValidCallbackId(callbackId)) return
             if (!isSafeContentUri(uriStr)) {

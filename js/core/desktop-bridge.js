@@ -357,8 +357,11 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       return invoke('aaz_select_files');
     },
     getEmbeddedArtwork: (filePath) => {
-      if (isAndroid || typeof filePath !== 'string' || !filePath) return Promise.resolve(null);
-      return invoke('aaz_get_embedded_artwork', { filePath: filePath.slice(0, 8192) });
+      if (typeof filePath !== 'string' || !filePath || filePath.length > 8192) return Promise.resolve(null);
+      if (isAndroid && getAndroidNative()) {
+        return callAndroidAsync((native, cbId) => native.getEmbeddedArtwork(cbId, filePath));
+      }
+      return invoke('aaz_get_embedded_artwork', { filePath });
     },
     readFolder: (folderPath) => {
       if (isAndroid && getAndroidNative() && String(folderPath || '').startsWith('content://')) {

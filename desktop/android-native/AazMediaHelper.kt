@@ -53,6 +53,7 @@ class AazMediaHelper(
         private const val MAX_SCAN_DEPTH = 8
         private const val MAX_SCAN_ITEMS = 4000
         private const val MAX_TEXT_BYTES = 10 * 1024 * 1024
+        private const val MAX_EMBEDDED_ARTWORK_BYTES = 512 * 1024
         private const val MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024
         private const val MAX_SNAPSHOT_BASE64_CHARS = ((MAX_SNAPSHOT_BYTES + 2) / 3) * 4 + 64
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
@@ -401,6 +402,38 @@ class AazMediaHelper(
                 }
             }
         } catch (_: Exception) {
+        }
+    }
+
+    /** Read album-art content only from Android's MediaStore provider, with strict byte and signature bounds. */
+    fun readMediaStoreArtwork(uri: Uri): String? {
+        if (uri.scheme != "content" || uri.authority != "media" || uri.path?.startsWith("/external/audio/albumart/") != true) {
+            return null
+        }
+        return try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    if (total + read > MAX_EMBEDDED_ARTWORK_BYTES) return null
+                    out.write(buffer, 0, read)
+                    total += read
+                }
+                out.toByteArray()
+            } ?: return null
+            val mime = when {
+                bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(PNG_SIGNATURE) -> "image/png"
+                bytes.size >= 3 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte() -> "image/jpeg"
+                bytes.size >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                    String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
+                else -> return null
+            }
+            "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
         }
     }
 
