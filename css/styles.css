@@ -5326,6 +5326,7 @@
     html.is-android .menubar,
     html.is-android .sidebar-resizer,
     html.is-android #pinWindowBtn,
+    html.is-android #miniPlayerBtn,
     html.is-android #audioOutputBtn,
     html.is-android .output-picker-wrap,
     html.is-android #castWindowsBtn,
@@ -6775,26 +6776,6 @@ html.is-mini-player .mini-hud-btn{flex:0 0 auto;min-width:30px;min-height:30px}
 html.is-mini-player .mini-hud-seek{min-width:36px;height:4px;min-height:4px}
 @media(max-width:420px){html.is-mini-player .mini-hud-bottom{gap:4px;padding:5px}html.is-mini-player .mini-hud-controls-row{gap:4px}html.is-mini-player .mini-hud-btn{height:28px;min-width:28px;padding:0 5px}}
 
-
-/* Android mini-player: touch has no hover, so keep the playback HUD visible. */
-html.is-android.is-mini-player .mini-player-hud {
-  opacity: 1 !important;
-  visibility: visible;
-  z-index: 90;
-}
-html.is-android.is-mini-player .mini-player-hud > * {
-  pointer-events: auto;
-}
-html.is-android.is-mini-player .mini-player-hud .mini-hud-top,
-html.is-android.is-mini-player .mini-player-hud .mini-hud-bottom {
-  backdrop-filter: blur(14px);
-}
-html.is-android.is-mini-player .media-stage,
-html.is-android.is-mini-player .video-frame,
-html.is-android.is-mini-player .video-frame video {
-  min-width: 0;
-  min-height: 0;
-}
 
 /* Android fullscreen toolbar: one centered, safe-area-aware control rail. */
 html.is-android .video-frame.is-hud-visible .video-toolbar {
