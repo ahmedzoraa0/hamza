@@ -30,9 +30,14 @@ function writeFileEnsureDir(targetPath, content) {
   fs.writeFileSync(targetPath, content, 'utf8');
 }
 
+// Opt-in native playback engine (Media3/ExoPlayer + FFmpeg audio decoders). OFF unless the build sets AAZ_MEDIA3=1,
+// so default builds are byte-for-byte the previous WebView-only player. See docs/MEDIA-ENGINES.md.
+const media3Enabled = process.env.AAZ_MEDIA3 === '1';
+
 // 1. Copy native Kotlin sources into app/src/main/java/com/aaz/player/
 fs.mkdirSync(javaPkgDir, { recursive: true });
 for (const fileName of [
+  'AazNativeEngine.kt',
   'AazContentServer.kt',
   'AazMediaHelper.kt',
   'AazPlaybackService.kt',
@@ -45,7 +50,17 @@ for (const fileName of [
     fs.copyFileSync(src, path.join(javaPkgDir, fileName));
   }
 }
-console.log('[configure-android] Installed native Kotlin sources (AazContentServer, AazMediaHelper, AazPlaybackService, AazCastHelper, AazUpdater, MainActivity).');
+console.log('[configure-android] Installed native Kotlin sources (AazNativeEngine, AazContentServer, AazMediaHelper, AazPlaybackService, AazCastHelper, AazUpdater, MainActivity).');
+if (media3Enabled) {
+  const media3Src = path.join(nativeSrcDir, 'media3', 'AazNativePlayer.kt');
+  if (fs.existsSync(media3Src)) {
+    fs.copyFileSync(media3Src, path.join(javaPkgDir, 'AazNativePlayer.kt'));
+    console.log('[configure-android] AAZ_MEDIA3=1: installed AazNativePlayer.kt (Media3 native engine).');
+  } else {
+    console.error('[configure-android] AAZ_MEDIA3=1 but android-native/media3/AazNativePlayer.kt is missing.');
+    process.exit(1);
+  }
+}
 
 // 2. Write crisp Adaptive Icon VectorDrawables (66dp safe-zone centered inside 108dp canvas)
 const adaptiveBgXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -356,7 +371,38 @@ if (!existingProguard.includes('com.aaz.player.**')) {
   fs.writeFileSync(proguardPath, existingProguard + '\n' + extraKeepRules, 'utf8');
 }
 
+if (media3Enabled) {
+  const mediaKeep = `
+# Media3 — FFmpeg renderer is loaded reflectively by DefaultRenderersFactory
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keep class androidx.media3.exoplayer.** { *; }
+`;
+  const current = fs.existsSync(proguardPath) ? fs.readFileSync(proguardPath, 'utf8') : '';
+  if (!current.includes('androidx.media3.decoder.ffmpeg')) {
+    fs.writeFileSync(proguardPath, current + '\n' + mediaKeep, 'utf8');
+  }
+}
+
 const buildGradlePath = path.join(appDir, 'build.gradle.kts');
+if (media3Enabled && fs.existsSync(buildGradlePath)) {
+  let gradleMedia = fs.readFileSync(buildGradlePath, 'utf8');
+  if (!gradleMedia.includes('aaz-media3')) {
+    const v = process.env.AAZ_MEDIA3_VERSION || '1.8.0';
+    // The FFmpeg decoder extension is NOT published by Google. Default = Jellyfin's prebuilt artifact (verify the
+    // coordinate/version for your Media3 release, or set AAZ_MEDIA3_FFMPEG to your own build, or "none" to skip it).
+    const ffmpeg = process.env.AAZ_MEDIA3_FFMPEG || `org.jellyfin.media3:media3-ffmpeg-decoder:${v}+1`;
+    let deps = `    // aaz-media3 (opt-in native player)\n    implementation("androidx.media3:media3-exoplayer:${v}")\n    implementation("androidx.media3:media3-common:${v}")\n`;
+    if (ffmpeg !== 'none') deps += `    implementation("${ffmpeg}")\n`;
+    gradleMedia = gradleMedia.replace(/dependencies\s*\{/, (m) => `${m}\n${deps}`);
+    if (!/abiFilters/.test(gradleMedia)) {
+      // arm64-v8a only: keeps the FFmpeg native libraries from adding x86/armv7 copies to the APK
+      gradleMedia = gradleMedia.replace(/defaultConfig\s*\{/, (m) => `${m}\n        ndk { abiFilters += listOf("arm64-v8a") }`);
+    }
+    fs.writeFileSync(buildGradlePath, gradleMedia, 'utf8');
+    console.log(`[configure-android] AAZ_MEDIA3=1: added Media3 ${v} dependencies${ffmpeg === 'none' ? ' (no FFmpeg decoder)' : ` + ${ffmpeg}`} to app/build.gradle.kts.`);
+  }
+}
+
 if (fs.existsSync(buildGradlePath)) {
   let gradle = fs.readFileSync(buildGradlePath, 'utf8');
   if (!gradle.includes('isShrinkResources')) {

@@ -4,6 +4,19 @@ All notable changes to **AAZ Player** are documented in this file.
 
 ---
 
+## [1.14.0] - 2026-12-04
+
+### Added
+- **Playback engines.** Files the WebView cannot play (AVI, FLV, AC3/DTS, AMR, MPEG-TS/PS...) or plays silently (AC3/DTS audio inside MKV/MP4) can now be handed to a native **Media3/ExoPlayer** player on Android, with FFmpeg software audio decoders and hardware MediaCodec video. The HTML element stays the default, so the equalizer, volume boost and visualizers keep working for everything it can decode.
+- `js/core/format-support.js` (engine tables, selection, silent-audio detection, codec names), `js/core/media-engine.js` (per-track engine choice with a single fallback attempt), `js/core/native-media-shim.js` (the existing media element becomes a view of the native player, so no UI code changes) and a typed `bridge.native` API.
+- Native player (Kotlin, `AazNativePlayer`): direct `content://` playback, speed/volume/loop, A-B loop, embedded audio and subtitle track selection, audio focus and headphone-unplug handling, video on a surface behind the WebView (letterbox, zoom and pan follow the picture) and precise errors that name the codec or container.
+- **Opt-in build:** the native player is only compiled with `AAZ_MEDIA3=1` (manual *Android Media3 build* job in CI reports the APK size). Default builds are unchanged.
+- `docs/MEDIA-ENGINES.md`: design, enabling, size/licence notes (Media3 Apache-2.0, FFmpeg LGPL), Windows evaluation and the acceptance checklist.
+
+### Not included (documented)
+- WMA, WMV/ASF, APE, WavPack and TTA still do not play on Android: Media3 has no demuxer for them (the FFmpeg extension only adds decoders).
+- Windows keeps WebView2 playback; the chosen fallback design (bundled FFmpeg/libmpv sidecar for files WebView2 cannot decode) is described but not implemented.
+
 ## [1.13.1] - 2026-12-03
 
 ### Changed
