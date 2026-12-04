@@ -4714,6 +4714,42 @@
       pointer-events: none;
     }
 
+    .track-row.lib-track-row:not(.lib-browse-folder) {
+      grid-template-columns: 24px 42px minmax(0, 1fr) auto;
+    }
+
+    .lib-artwork-cell {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .lib-artwork-thumb {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .lib-artwork-thumb[hidden],
+    .lib-artwork-fallback[hidden] {
+      display: none !important;
+    }
+
+    .lib-artwork-fallback {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     /* Browse file rows have no icon cell: info, duration, queue-button */
     .track-row.lib-track-row:not(.lib-browse-folder) {
       grid-template-columns: minmax(0, 1fr) auto auto;
