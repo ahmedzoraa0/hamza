@@ -592,6 +592,18 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       );
     }
 
+    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    for (const expectedLabel of [
+      'Theme Styles (17)...',
+      'Choose Theme Style (17)...',
+      'أشكال الثيمات (17)...',
+      'اختيار شكل الثيم (17)...',
+    ]) {
+      assert.ok(playerApp.includes(expectedLabel), `Theme menu count label is missing or stale: ${expectedLabel}`);
+    }
+    assert.equal(/(?:Theme Styles|Choose Theme Style) \(21\)/.test(playerApp), false, 'English theme commands must not advertise the retired 21-theme catalog');
+    assert.equal(/(?:أشكال الثيمات|اختيار شكل الثيم) \(21\)/.test(playerApp), false, 'Arabic theme commands must not advertise the retired 21-theme catalog');
+
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(html.includes('href="./css/themes.css"'), 'index.html must link ./css/themes.css');
     assert.ok(html.includes('id="themeGalleryModal"'), 'index.html must include #themeGalleryModal');
