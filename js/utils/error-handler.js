@@ -143,7 +143,7 @@ export function formatUserError(category, error, lang = 'en', detail = '') {
 export function createErrorHandler({ showToast, getLang }) {
   return {
     log(context, error) {
-      const label = context ? `[AAZ:${context}]` : '[AAZ]';
+      const label = context ? `[Hamza:${context}]` : '[Hamza]';
       if (error !== undefined && error !== null) {
         console.warn(label, error);
       } else {
@@ -154,7 +154,7 @@ export function createErrorHandler({ showToast, getLang }) {
       const lang = typeof getLang === 'function' ? getLang() : 'en';
       const userMsg = formatUserError(category, error, lang, detail);
       if (error) {
-        console.warn(`[AAZ Error:${category}]`, error);
+        console.warn(`[Hamza Error:${category}]`, error);
       }
       if (typeof showToast === 'function') {
         showToast(userMsg, 'error');
@@ -165,7 +165,7 @@ export function createErrorHandler({ showToast, getLang }) {
       const lang = typeof getLang === 'function' ? getLang() : 'en';
       const base = mapMediaElementError(mediaError, lang);
       const msg = trackTitle ? `${base} — ${String(trackTitle).slice(0, 60)}` : base;
-      console.warn('[AAZ MediaError]', mediaError);
+      console.warn('[Hamza MediaError]', mediaError);
       if (typeof showToast === 'function') {
         showToast(msg, 'error');
       }

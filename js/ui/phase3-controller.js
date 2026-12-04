@@ -87,7 +87,7 @@ const P3_I18N = {
     libFolderRescanned: 'Rescanned "{name}" ({count} items).',
     libFolderRemoved: 'Removed "{name}" from Media Library.',
     libFolderMissing: 'Folder not found on disk: "{name}".',
-    libWebUnsupported: 'Persistent folder scanning works in the AAZ Desktop App. Use Open Folder in browser mode.',
+    libWebUnsupported: 'Persistent folder scanning works in the Hamza desktop app. Use Open Folder in browser mode.',
     libBrowseUp: 'Up one level',
     libBrowseLoading: 'Loading folder...',
     libBrowseEmpty: 'This folder is empty',

@@ -435,7 +435,7 @@ async function main() {
       console.warn = origWarn;
     }
     assert.equal(logged.length, 1);
-    assert.equal(logged[0][0], '[AAZ:audio.ctx.setSinkId]');
+    assert.equal(logged[0][0], '[Hamza:audio.ctx.setSinkId]');
   });
 
   // 11. Offline Bundled Fonts, CSP & File Associations (.ts excluded)
@@ -1801,6 +1801,10 @@ async function main() {
     const rustSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
     assert.ok(rustSource.includes('همزة Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
     assert.ok(!rustSource.includes('AAZ Cast'), 'native LAN receiver UI must not expose the legacy brand');
+    const phase3Source = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(!phase3Source.includes('AAZ Desktop App'), 'English library copy must not expose the legacy brand');
+    const errorSource = fs.readFileSync(path.join(ROOT, 'js/utils/error-handler.js'), 'utf8');
+    assert.ok(!errorSource.includes('[AAZ'), 'error log labels must not expose the legacy brand');
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(appSource.includes('همزة_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
     assert.ok(!appSource.includes('AAZ_${safeBase}_${timeStamp}.png'), 'snapshot filenames must not expose the legacy brand');
