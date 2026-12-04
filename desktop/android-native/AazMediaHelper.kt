@@ -267,7 +267,11 @@ class AazMediaHelper(
                     val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx) else 0L
                     val mtime = if (modIdx >= 0 && !c.isNull(modIdx)) c.getLong(modIdx) else 0L
 
-                    entries.put(buildEntryJson(name, relKey, kind, size, mtime, docUri, relPrefix))
+                    val entry = buildEntryJson(name, relKey, kind, size, mtime, docUri, relPrefix)
+                    if (kind == "audio") {
+                        enrichSafAudioMetadata(Uri.parse(docUri), name, entry)
+                    }
+                    entries.put(entry)
                     count[0]++
 
                     if (kind == "video") {
@@ -617,6 +621,48 @@ class AazMediaHelper(
                 put("saved", false)
                 put("error", e.message ?: "Failed to save snapshot")
             }
+        }
+    }
+
+    /**
+     * Read audio tags from a file inside an already-authorized SAF tree.
+     * MediaMetadataRetriever uses the granted content URI directly; it never
+     * resolves the document to an arbitrary filesystem path or modifies it.
+     */
+    private fun enrichSafAudioMetadata(uri: Uri, fileName: String, entry: JSONObject) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            entry.put("codec", extOf(fileName).uppercase(Locale.US))
+
+            fun textTag(key: Int, jsonKey: String) {
+                val value = retriever.extractMetadata(key)?.trim()
+                if (!value.isNullOrBlank()) entry.put(jsonKey, value.take(180))
+            }
+
+            textTag(MediaMetadataRetriever.METADATA_KEY_TITLE, "title")
+            textTag(MediaMetadataRetriever.METADATA_KEY_ARTIST, "artist")
+            textTag(MediaMetadataRetriever.METADATA_KEY_ALBUM, "album")
+
+            val year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+                ?.take(4)?.toIntOrNull() ?: 0
+            if (year in 1000..9999) entry.put("year", year)
+
+            val trackRaw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+            val track = trackRaw?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+            if (track in 1..999) entry.put("trackNumber", track)
+
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            if (durationMs in 1L..604_800_000L) entry.put("duration", durationMs / 1000.0)
+
+            val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                ?.toIntOrNull() ?: 0
+            if (bitrate in 1_000..100_000_000) entry.put("bitrate", bitrate)
+        } catch (_: Exception) {
+            // Metadata is optional: an unreadable tag must not hide the media file.
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 
