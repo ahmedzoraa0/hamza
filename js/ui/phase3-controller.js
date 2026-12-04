@@ -1158,11 +1158,14 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       const ext = item.name && item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : '';
       const subParts = [];
       subParts.push(item.kind === 'video' ? 'Video' : 'Audio');
-      if (ext) subParts.push(ext);
+      const mediaFormat = item.codec || ext;
+      if (mediaFormat) subParts.push(mediaFormat);
       if (item.artist) subParts.push(item.artist);
       if (item.album) subParts.push(item.album);
       if (item.year) subParts.push(String(item.year));
       if (item.genre) subParts.push(item.genre);
+      if (item.bitrate) subParts.push(String(item.bitrate) + ' kbps');
+      if (item.sampleRate) subParts.push((Number(item.sampleRate) / 1000).toFixed(1) + ' kHz');
       if (item.folderName) subParts.push(item.folderName);
 
       const subSpan = document.createElement('span');

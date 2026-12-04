@@ -936,6 +936,10 @@ fn read_audio_metadata(path: &Path) -> AudioMetadata {
     metadata.bitrate = properties.overall_bitrate();
     metadata.sample_rate = properties.sample_rate();
 
+    metadata.codec = path
+        .extension()
+        .map(|ext| ext.to_string_lossy().to_ascii_uppercase());
+
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
         metadata.title = bounded_tag_text(tag.title(), 260);
         metadata.artist = bounded_tag_text(tag.artist(), 180);

@@ -387,6 +387,7 @@ class AazMediaHelper(
                         val year = if (yearIdx >= 0 && !c.isNull(yearIdx)) c.getInt(yearIdx) else 0
                         val track = if (trackIdx >= 0 && !c.isNull(trackIdx)) c.getInt(trackIdx) else 0
                         val albumId = if (albumIdIdx >= 0 && !c.isNull(albumIdIdx)) c.getLong(albumIdIdx) else 0L
+                        obj.put("codec", extOf(name).uppercase(Locale.US))
                         if (!artist.isNullOrBlank()) obj.put("artist", artist.take(180))
                         if (!album.isNullOrBlank()) obj.put("album", album.take(180))
                         if (year in 1000..9999) obj.put("year", year)
