@@ -29,7 +29,7 @@ export function createLibraryManager({ getStore, persist }) {
       if (entry.kind !== 'audio' && entry.kind !== 'video') continue;
       items.push({
         name: String(entry.name),
-        title: stripExtension(entry.name),
+        title: cleanText(entry.title, 260) || stripExtension(entry.name),
         kind: entry.kind,
         fullPath: entry.fullPath || null,
         relPath: entry.relPath || entry.name,
@@ -40,9 +40,22 @@ export function createLibraryManager({ getStore, persist }) {
           Number.isFinite(Number(entry.duration)) && Number(entry.duration) > 0
             ? Number(entry.duration)
             : null,
+        artist: cleanText(entry.artist, 180),
+        album: cleanText(entry.album, 180),
+        genre: cleanText(entry.genre, 100),
+        year: Number.isInteger(Number(entry.year)) && Number(entry.year) >= 1000 && Number(entry.year) <= 9999 ? Number(entry.year) : null,
+        trackNumber: Number.isInteger(Number(entry.trackNumber)) && Number(entry.trackNumber) > 0 && Number(entry.trackNumber) <= 999 ? Number(entry.trackNumber) : null,
+        artworkPath: cleanText(entry.artworkPath, 1024),
+        codec: cleanText(entry.codec, 80),
+        bitrate: Number.isFinite(Number(entry.bitrate)) && Number(entry.bitrate) > 0 ? Math.min(1000000, Number(entry.bitrate)) : null,
+        sampleRate: Number.isFinite(Number(entry.sampleRate)) && Number(entry.sampleRate) > 0 ? Math.min(768000, Number(entry.sampleRate)) : null,
       });
     }
     return items;
+  }
+
+  function cleanText(value, maxLength) {
+    return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
   }
 
   function addOrUpdateFolder(folderPath, folderName, rawEntries) {
@@ -53,20 +66,20 @@ export function createLibraryManager({ getStore, persist }) {
     const normTarget = normalizeFsPath(cleanPath);
     const existing = lib.folders.find((f) => normalizeFsPath(f.path) === normTarget);
 
-    // Preserve known durations across rescans
-    const durationMap = new Map();
+    // Preserve probed metadata across rescans when the native scanner has not refreshed it yet.
+    const metadataMap = new Map();
     if (existing && Array.isArray(existing.items)) {
       for (const it of existing.items) {
-        if (it.fullPath && it.duration) {
-          durationMap.set(normalizeFsPath(it.fullPath), it.duration);
-        }
+        if (it.fullPath) metadataMap.set(normalizeFsPath(it.fullPath), it);
       }
     }
 
     const items = normalizeScannedItems(rawEntries, cleanPath).map((it) => {
-      if (!it.duration && it.fullPath) {
-        const cachedDur = durationMap.get(normalizeFsPath(it.fullPath));
-        if (cachedDur) it.duration = cachedDur;
+      const cached = it.fullPath ? metadataMap.get(normalizeFsPath(it.fullPath)) : null;
+      if (cached) {
+        for (const key of ['duration','artist','album','genre','year','trackNumber','artworkPath','codec','bitrate','sampleRate']) {
+          if ((it[key] === null || it[key] === '') && cached[key] !== null && cached[key] !== '') it[key] = cached[key];
+        }
       }
       return it;
     });
@@ -121,6 +134,33 @@ export function createLibraryManager({ getStore, persist }) {
     return changed;
   }
 
+  function updateItemMetadata(fullPath, patch = {}) {
+    if (typeof fullPath !== 'string' || !fullPath.trim() || !patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
+    const norm = normalizeFsPath(fullPath);
+    const textFields = { artist: 180, album: 180, genre: 100, artworkPath: 1024, codec: 80 };
+    const numericFields = { year: [1000, 9999], trackNumber: [1, 999], bitrate: [1, 1000000], sampleRate: [1, 768000] };
+    const lib = getLibrary();
+    let changed = false;
+    for (const folder of lib.folders) for (const item of folder.items) {
+      if (!item.fullPath || normalizeFsPath(item.fullPath) !== norm) continue;
+      for (const [key, max] of Object.entries(textFields)) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) {
+          const value = cleanText(patch[key], max);
+          if (item[key] !== value) { item[key] = value; changed = true; }
+        }
+      }
+      for (const [key, [min, max]] of Object.entries(numericFields)) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) {
+          const n = Number(patch[key]);
+          const value = Number.isInteger(n) && n >= min && n <= max ? n : null;
+          if (item[key] !== value) { item[key] = value; changed = true; }
+        }
+      }
+    }
+    if (changed) persist();
+    return changed;
+  }
+
   function getFolders() {
     return getLibrary().folders;
   }
@@ -137,7 +177,7 @@ export function createLibraryManager({ getStore, persist }) {
         if (type === 'audio' && item.kind !== 'audio') continue;
         if (type === 'video' && item.kind !== 'video') continue;
         if (q) {
-          const hay = `${item.title} ${item.name} ${folder.name}`.toLowerCase();
+          const hay = [item.title, item.name, folder.name, item.artist, item.album, item.genre, item.codec].join(' ').toLowerCase();
           if (!hay.includes(q)) continue;
         }
         results.push({
@@ -152,6 +192,16 @@ export function createLibraryManager({ getStore, persist }) {
       results.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0));
     } else if (sortBy === 'duration') {
       results.sort((a, b) => (b.duration || 0) - (a.duration || 0));
+    } else if (sortBy === 'artist' || sortBy === 'album') {
+      results.sort((a, b) => {
+        const av = String(a[sortBy] || '').trim();
+        const bv = String(b[sortBy] || '').trim();
+        if (!av) return bv ? 1 : 0;
+        if (!bv) return -1;
+        return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+      });
+    } else if (sortBy === 'year') {
+      results.sort((a, b) => (b.year || 0) - (a.year || 0));
     } else {
       results.sort((a, b) =>
         String(a.title || a.name).localeCompare(String(b.title || b.name), undefined, {
@@ -169,6 +219,7 @@ export function createLibraryManager({ getStore, persist }) {
     addOrUpdateFolder,
     removeFolder,
     updateItemDuration,
+    updateItemMetadata,
     queryItems,
   };
 }

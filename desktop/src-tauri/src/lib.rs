@@ -36,7 +36,8 @@ const REPO_CONFIG_JSON: &str = include_str!("repo_config.json");
 static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 const MAX_UPDATE_DOWNLOAD_BYTES: u64 = 150 * 1024 * 1024; // 150 MB hard cap
-const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024; // 16 MB max subtitle/playlist text file
+const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 16 MB max subtitle/playlist text file
 const MAX_DLNA_XML_BYTES: u64 = 256 * 1024; // 256 KB max UPnP XML description
 const MAX_CAST_CONCURRENT_CONNECTIONS: usize = 8;
 const MAX_SSDP_LOCATIONS: usize = 32;
@@ -177,6 +178,26 @@ struct MediaEntry {
     ext: String,
     size: u64,
     mtime_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    duration: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    album: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    track_number: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    codec: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bitrate: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sample_rate: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -360,6 +381,18 @@ fn validate_authorized_media_path(
     }
 
     Ok(canon)
+}
+
+fn detect_embedded_artwork_mime(data: &[u8]) -> Option<&'static str> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if data.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if data.len() >= 12 && &data[..4] == b"RIFF" && &data[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
 }
 
 fn generate_session_token() -> Result<String, String> {
@@ -866,6 +899,75 @@ fn decode_text_smart(bytes: &[u8]) -> String {
     cow.into_owned()
 }
 
+#[cfg(not(target_os = "android"))]
+fn bounded_tag_text(value: Option<std::borrow::Cow<'_, str>>, max_chars: usize) -> Option<String> {
+    value
+        .map(|text| text.trim().chars().take(max_chars).collect::<String>())
+        .filter(|text| !text.is_empty())
+}
+
+#[cfg(not(target_os = "android"))]
+fn parse_tag_year(value: Option<&str>) -> Option<u32> {
+    let text = value?.trim();
+    let year_text = text.get(..4)?;
+    if !year_text.chars().all(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let year = year_text.parse::<u32>().ok()?;
+    (1000..=9999).contains(&year).then_some(year)
+}
+
+#[cfg(not(target_os = "android"))]
+fn read_audio_metadata(path: &Path) -> AudioMetadata {
+    use lofty::file::{AudioFile, TaggedFileExt};
+    use lofty::tag::{Accessor, ItemKey};
+
+    let mut metadata = AudioMetadata::default();
+    let tagged = match lofty::read_from_path(path) {
+        Ok(file) => file,
+        Err(_) => return metadata,
+    };
+
+    let properties = tagged.properties();
+    let duration = properties.duration().as_secs_f64();
+    if duration.is_finite() && duration > 0.0 && duration < 7.0 * 24.0 * 60.0 * 60.0 {
+        metadata.duration = Some(duration);
+    }
+    metadata.bitrate = properties.overall_bitrate();
+    metadata.sample_rate = properties.sample_rate();
+
+    metadata.codec = path
+        .extension()
+        .map(|ext| ext.to_string_lossy().to_ascii_uppercase());
+
+    if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+        metadata.title = bounded_tag_text(tag.title(), 260);
+        metadata.artist = bounded_tag_text(tag.artist(), 180);
+        metadata.album = bounded_tag_text(tag.album(), 180);
+        metadata.genre = bounded_tag_text(tag.genre(), 100);
+        metadata.track_number = tag.track().filter(|n| (1..=999).contains(n));
+        metadata.year = parse_tag_year(
+            tag.get_string(ItemKey::RecordingDate)
+                .or_else(|| tag.get_string(ItemKey::Year)),
+        );
+    }
+    metadata
+}
+
+#[derive(Default)]
+struct AudioMetadata {
+    title: Option<String>,
+    duration: Option<f64>,
+    artist: Option<String>,
+    album: Option<String>,
+    genre: Option<String>,
+    year: Option<u32>,
+    track_number: Option<u32>,
+    codec: Option<String>,
+    bitrate: Option<u32>,
+    sample_rate: Option<u32>,
+}
+
 fn scan_local_directory(current_dir: &Path, rel_prefix: &str, out: &mut Vec<MediaEntry>) {
     scan_local_directory_inner(current_dir, rel_prefix, 0, out);
 }
@@ -917,6 +1019,18 @@ fn scan_local_directory_inner(
             let mtime_ms = file_mtime_ms(&full_path);
             let folder_path = rel_prefix.trim_end_matches('/').to_string();
             let key = format!("{rel_prefix}{name}");
+            let metadata = if kind == "audio" {
+                #[cfg(not(target_os = "android"))]
+                {
+                    read_audio_metadata(&full_path)
+                }
+                #[cfg(target_os = "android")]
+                {
+                    AudioMetadata::default()
+                }
+            } else {
+                AudioMetadata::default()
+            };
             out.push(MediaEntry {
                 key,
                 name,
@@ -927,6 +1041,16 @@ fn scan_local_directory_inner(
                 ext: ext.to_ascii_uppercase(),
                 size,
                 mtime_ms,
+                title: metadata.title,
+                duration: metadata.duration,
+                artist: metadata.artist,
+                album: metadata.album,
+                genre: metadata.genre,
+                year: metadata.year,
+                track_number: metadata.track_number,
+                codec: metadata.codec,
+                bitrate: metadata.bitrate,
+                sample_rate: metadata.sample_rate,
             });
         }
     }
@@ -1082,6 +1206,18 @@ fn inspect_path_list(paths: Vec<String>) -> InspectResult {
                 .and_then(|p| p.file_name())
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
+            let metadata = if kind == "audio" {
+                #[cfg(not(target_os = "android"))]
+                {
+                    read_audio_metadata(&path)
+                }
+                #[cfg(target_os = "android")]
+                {
+                    AudioMetadata::default()
+                }
+            } else {
+                AudioMetadata::default()
+            };
             entries.push(MediaEntry {
                 key: canonical_entry_key(&path),
                 name,
@@ -1092,6 +1228,16 @@ fn inspect_path_list(paths: Vec<String>) -> InspectResult {
                 ext: ext.to_ascii_uppercase(),
                 size,
                 mtime_ms,
+                title: metadata.title,
+                duration: metadata.duration,
+                artist: metadata.artist,
+                album: metadata.album,
+                genre: metadata.genre,
+                year: metadata.year,
+                track_number: metadata.track_number,
+                codec: metadata.codec,
+                bitrate: metadata.bitrate,
+                sample_rate: metadata.sample_rate,
             });
         }
     }
@@ -1701,7 +1847,7 @@ fn aaz_new_window(app: AppHandle) -> Result<bool, String> {
     let id = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
     let label = format!("win_{id}");
     let builder = WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html".into()))
-        .title("حمزة")
+        .title("همزة")
         .inner_size(1200.0, 780.0)
         .min_inner_size(460.0, 540.0)
         .resizable(true)
@@ -1727,7 +1873,7 @@ fn aaz_new_window() -> Result<bool, String> {
 #[cfg(not(target_os = "android"))]
 async fn aaz_select_folder(state: State<'_, AppState>) -> Result<Option<FolderResult>, String> {
     let result = tauri::async_runtime::spawn_blocking(|| {
-        let folder = rfd::FileDialog::new().set_title("حمزة").pick_folder()?;
+        let folder = rfd::FileDialog::new().set_title("همزة").pick_folder()?;
         let mut entries = Vec::new();
         scan_local_directory(&folder, "", &mut entries);
         let folder_path = folder.to_string_lossy().into_owned();
@@ -1771,7 +1917,7 @@ async fn aaz_select_files(state: State<'_, AppState>) -> Result<Option<InspectRe
         all_exts.extend_from_slice(PLAYLIST_EXTS);
 
         let files = rfd::FileDialog::new()
-            .set_title("حمزة")
+            .set_title("همزة")
             .add_filter("Media & Playlists", &all_exts)
             .pick_files()?;
 
@@ -1809,19 +1955,73 @@ async fn aaz_select_files() -> Result<Option<InspectResult>, String> {
 async fn aaz_read_folder(
     state: State<'_, AppState>,
     folder_path: String,
+    lang: Option<String>,
 ) -> Result<Option<FolderResult>, String> {
+    let requested = PathBuf::from(folder_path.trim());
+    if requested.as_os_str().is_empty() {
+        return Ok(None);
+    }
+
+    let requested_canon = fs::canonicalize(&requested).ok().filter(|p| p.is_dir());
+    let already_authorized = if let Some(ref canon) = requested_canon {
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        dirs.iter().any(|dir| canon.starts_with(dir))
+    } else {
+        false
+    };
+
+    // Saved playlist paths can come from an imported backup. Never scan an ungranted
+    // directory silently: ask the user to choose a folder through the native picker.
+    #[cfg(not(target_os = "android"))]
+    let folder = if already_authorized {
+        requested_canon
+    } else {
+        let initial_dir = requested_canon.clone().or_else(|| {
+            requested
+                .parent()
+                .filter(|p| p.is_dir())
+                .map(Path::to_path_buf)
+        });
+        let title = if lang.as_deref().unwrap_or("en").eq_ignore_ascii_case("ar") {
+            "اختر مجلد قائمة التشغيل المحفوظة"
+        } else {
+            "Choose the saved playlist folder"
+        };
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = rfd::FileDialog::new().set_title(title);
+            if let Some(dir) = initial_dir {
+                dialog = dialog.set_directory(dir);
+            }
+            dialog.pick_folder()
+        })
+        .await
+        .ok()
+        .flatten()
+        .and_then(|selected| fs::canonicalize(selected).ok())
+        .filter(|p| p.is_dir())
+    };
+
+    // Android folder access is handled by the SAF bridge; this command must not use rfd there.
+    #[cfg(target_os = "android")]
+    let _ = lang;
+    #[cfg(target_os = "android")]
+    let folder = if already_authorized {
+        requested_canon
+    } else {
+        None
+    };
+
+    let Some(canon) = folder else {
+        return Ok(None);
+    };
+
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let folder = PathBuf::from(&folder_path);
-        if !folder.exists() || !folder.is_dir() {
-            return None;
-        }
-        let canon = fs::canonicalize(&folder).ok()?;
         let mut entries = Vec::new();
         scan_local_directory(&canon, "", &mut entries);
         let folder_name = canon
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| folder_path.clone());
+            .unwrap_or_else(|| canon.to_string_lossy().into_owned());
         Some(FolderResult {
             folder_path: canon.to_string_lossy().into_owned(),
             folder_name,
@@ -1875,6 +2075,104 @@ async fn aaz_read_text_file(
     .ok()
     .flatten();
     Ok(text)
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+async fn aaz_get_embedded_artwork(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<Option<String>, String> {
+    let canon = match fs::canonicalize(Path::new(file_path.trim())) {
+        Ok(path) if path.is_file() => path,
+        _ => return Ok(None),
+    };
+    if !is_ext_in(&path_ext_lower(&canon), AUDIO_EXTS) {
+        return Ok(None);
+    }
+    let allowed = {
+        let files = state.authorized_files.lock().map_err(|e| e.to_string())?;
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        files.contains(&canon) || dirs.iter().any(|dir| canon.starts_with(dir))
+    };
+    if !allowed {
+        return Ok(None);
+    }
+
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        use lofty::file::TaggedFileExt;
+        let tagged = lofty::read_from_path(&canon).ok()?;
+        let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+        let picture = tag
+            .get_picture_type(lofty::picture::PictureType::CoverFront)
+            .or_else(|| tag.pictures().first())?;
+        let bytes = picture.data();
+        if bytes.is_empty() || bytes.len() > MAX_EMBEDDED_ARTWORK_BYTES {
+            return None;
+        }
+        let mime = detect_embedded_artwork_mime(bytes)?;
+        Some(format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ))
+    })
+    .await
+    .unwrap_or(None))
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn aaz_get_embedded_artwork(
+    _state: State<'_, AppState>,
+    _file_path: String,
+) -> Result<Option<String>, String> {
+    Ok(None)
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+async fn aaz_get_embedded_lyrics(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<Option<String>, String> {
+    let canon = match fs::canonicalize(Path::new(file_path.trim())) {
+        Ok(path) if path.is_file() => path,
+        _ => return Ok(None),
+    };
+    if !is_ext_in(&path_ext_lower(&canon), AUDIO_EXTS) {
+        return Ok(None);
+    }
+    let allowed = {
+        let files = state.authorized_files.lock().map_err(|e| e.to_string())?;
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        files.contains(&canon) || dirs.iter().any(|dir| canon.starts_with(dir))
+    };
+    if !allowed {
+        return Ok(None);
+    }
+
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        use lofty::file::TaggedFileExt;
+        use lofty::tag::ItemKey;
+        let tagged = lofty::read_from_path(&canon).ok()?;
+        let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+        let text = tag
+            .get_string(ItemKey::Lyrics)
+            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))?;
+        let bounded = text.chars().take(200_000).collect::<String>();
+        (!bounded.trim().is_empty()).then_some(bounded)
+    })
+    .await
+    .unwrap_or(None))
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn aaz_get_embedded_lyrics(
+    _state: State<'_, AppState>,
+    _file_path: String,
+) -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]
@@ -2042,8 +2340,56 @@ async fn aaz_find_nearby_subtitle(
 async fn aaz_inspect_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
+    base_file_path: Option<String>,
 ) -> Result<InspectResult, String> {
-    let result = tauri::async_runtime::spawn_blocking(move || inspect_path_list(paths))
+    const MAX_INSPECT_PATHS: usize = 1000;
+    const MAX_INSPECT_PATH_CHARS: usize = 8192;
+    if paths.len() > MAX_INSPECT_PATHS
+        || paths.iter().any(|path| path.len() > MAX_INSPECT_PATH_CHARS)
+    {
+        return Err("Playlist contains too many or oversized paths.".to_string());
+    }
+
+    let authorized_files = state
+        .authorized_files
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let authorized_dirs = state
+        .authorized_dirs
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+
+    // The base playlist must itself have been selected through the native file picker.
+    // Only sibling/child media or paths covered by an existing folder grant may be inspected.
+    let base_dir = base_file_path
+        .filter(|path| path.len() <= MAX_INSPECT_PATH_CHARS)
+        .and_then(|path| fs::canonicalize(path).ok())
+        .filter(|path| path.is_file() && authorized_files.contains(path))
+        .and_then(|path| path.parent().map(Path::to_path_buf));
+
+    let permitted_paths: Vec<String> = paths
+        .into_iter()
+        .filter_map(|raw| {
+            let path = PathBuf::from(raw.trim());
+            if path.as_os_str().is_empty() {
+                return None;
+            }
+            let canon = fs::canonicalize(path).ok()?;
+            if !canon.is_file() {
+                return None;
+            }
+            let already_granted = authorized_files.contains(&canon)
+                || authorized_dirs.iter().any(|dir| canon.starts_with(dir));
+            let beside_selected_playlist =
+                base_dir.as_ref().is_some_and(|dir| canon.starts_with(dir));
+            (already_granted || beside_selected_playlist)
+                .then(|| canon.to_string_lossy().into_owned())
+        })
+        .collect();
+
+    let result = tauri::async_runtime::spawn_blocking(move || inspect_path_list(permitted_paths))
         .await
         .unwrap_or(InspectResult {
             is_directory: false,
@@ -3558,7 +3904,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{safe_title} — AAZ Cast</title>
+<title>{safe_title} — همزة Cast</title>
 <style>
   *{{box-sizing:border-box;margin:0;padding:0}}
   html,body{{width:100%;height:100%;background:#040806;color:#edf5ef;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}}
@@ -3572,7 +3918,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 </head>
 <body>
   <div class="wrap">
-    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>AAZ Cast — {safe_title}</span></div></div>
+    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة Cast — {safe_title}</span></div></div>
     <video id="v" controls autoplay playsinline crossorigin="anonymous" src="/media?token={safe_token}">{track_tag}</video>
   </div>
   <script>
@@ -4527,6 +4873,8 @@ pub fn run() {
             aaz_select_files,
             aaz_read_folder,
             aaz_read_text_file,
+            aaz_get_embedded_artwork,
+            aaz_get_embedded_lyrics,
             aaz_find_nearby_subtitle,
             aaz_inspect_paths,
             aaz_set_always_on_top,
@@ -4561,6 +4909,51 @@ pub fn run() {
             stop_cast_server_for_app(app_handle);
         }
     });
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn embedded_artwork_mime_detection_accepts_only_supported_signatures() {
+    assert_eq!(
+        detect_embedded_artwork_mime(b"\x89PNG\r\n\x1a\nrest"),
+        Some("image/png")
+    );
+    assert_eq!(
+        detect_embedded_artwork_mime(&[0xff, 0xd8, 0xff, 0xe0]),
+        Some("image/jpeg")
+    );
+    assert_eq!(
+        detect_embedded_artwork_mime(b"RIFF0000WEBPdata"),
+        Some("image/webp")
+    );
+    assert_eq!(detect_embedded_artwork_mime(b"<svg></svg>"), None);
+    assert_eq!(detect_embedded_artwork_mime(b"not-an-image"), None);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn audio_metadata_year_parser_is_bounded_and_accepts_common_date_forms() {
+    assert_eq!(parse_tag_year(Some("2024")), Some(2024));
+    assert_eq!(parse_tag_year(Some("2024-06-18")), Some(2024));
+    assert_eq!(parse_tag_year(Some("0999")), None);
+    assert_eq!(parse_tag_year(Some("20xx")), None);
+    assert_eq!(parse_tag_year(None), None);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn audio_metadata_text_is_trimmed_and_bounded() {
+    use std::borrow::Cow;
+
+    assert_eq!(
+        bounded_tag_text(Some(Cow::Borrowed("  Artist  ")), 20),
+        Some("Artist".to_string())
+    );
+    assert_eq!(
+        bounded_tag_text(Some(Cow::Borrowed("abcdef")), 3),
+        Some("abc".to_string())
+    );
+    assert_eq!(bounded_tag_text(Some(Cow::Borrowed("   ")), 10), None);
 }
 
 #[cfg(test)]

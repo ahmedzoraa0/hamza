@@ -8,7 +8,6 @@ import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -52,7 +51,7 @@ class AazCastHelper(private val context: Context) {
     private var activeMediaPath: String = ""
 
     @Volatile
-    private var activeTitle: String = "حمزة"
+    private var activeTitle: String = "همزة"
 
     @Volatile
     private var activeSubtitleVtt: String? = null
@@ -63,7 +62,16 @@ class AazCastHelper(private val context: Context) {
     @Synchronized
     fun startServer(mediaPath: String, title: String, subtitleVtt: String?): JSONObject {
         val cleanPath = mediaPath.trim()
-        require(cleanPath.isNotEmpty()) { "No media path provided for LAN cast." }
+        require(cleanPath.isNotEmpty() && cleanPath.length <= 8192) { "Invalid media URI for LAN cast." }
+        val mediaUri = Uri.parse(cleanPath)
+        require(mediaUri.scheme == "content" && !mediaUri.authority.isNullOrBlank()) {
+            "LAN casting only accepts user-granted content URIs."
+        }
+        context.contentResolver.openAssetFileDescriptor(mediaUri, "r")?.use { }
+            ?: throw SecurityException("Media URI is not readable by the application.")
+        require(subtitleVtt == null || subtitleVtt.length <= 2 * 1024 * 1024) {
+            "Subtitle data exceeds the LAN cast limit."
+        }
 
         val host = findLocalLanIpv4()
             ?: throw IllegalStateException("Connect to a local Wi-Fi network to cast media.")
@@ -85,7 +93,7 @@ class AazCastHelper(private val context: Context) {
             sessionToken = generateHexToken(16)
         }
         activeMediaPath = cleanPath
-        activeTitle = title.ifBlank { "حمزة" }
+        activeTitle = title.take(512).ifBlank { "همزة" }
         activeSubtitleVtt = subtitleVtt?.takeIf { it.isNotBlank() }
 
         val encodedToken = URLEncoder.encode(sessionToken, "UTF-8")
@@ -212,7 +220,7 @@ class AazCastHelper(private val context: Context) {
         if (!isPrivateLanUrl(mediaUrl)) {
             throw SecurityException("Blocked non-LAN media URL.")
         }
-        val safeTitle = escapeXml(title.ifBlank { "حمزة Media" })
+        val safeTitle = escapeXml(title.ifBlank { "همزة Media" })
         val safeMediaUrl = escapeXml(mediaUrl)
         val safeMime = escapeXml(mimeType.ifBlank { "video/mp4" })
         val upnpClass = if (mimeType.startsWith("audio/", ignoreCase = true)) {
@@ -353,34 +361,26 @@ class AazCastHelper(private val context: Context) {
             return
         }
 
-        if (path.startsWith("content://")) {
-            val uri = Uri.parse(path)
-            val mime = context.contentResolver.getType(uri) ?: guessMimeFromName(activeTitle)
-            val afd = try {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")
-            } catch (_: Exception) {
-                null
-            }
-            if (afd == null) {
-                sendSimpleError(output, 404, "Media Unavailable")
-                return
-            }
-            afd.use { descriptor ->
-                val totalLength = descriptor.length
-                val fis = descriptor.createInputStream()
-                fis.use { stream ->
-                    streamRangeResponse(output, method, rangeHeader, mime, totalLength, stream)
-                }
-            }
-        } else {
-            val file = File(path)
-            if (!file.exists() || !file.isFile) {
-                sendSimpleError(output, 404, "File Not Found")
-                return
-            }
-            val mime = guessMimeFromName(file.name)
-            FileInputStream(file).use { fis ->
-                streamRangeResponse(output, method, rangeHeader, mime, file.length(), fis)
+        val uri = Uri.parse(path)
+        if (uri.scheme != "content" || uri.authority.isNullOrBlank()) {
+            sendSimpleError(output, 403, "Unapproved Media URI")
+            return
+        }
+        val mime = context.contentResolver.getType(uri) ?: guessMimeFromName(activeTitle)
+        val afd = try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")
+        } catch (_: Exception) {
+            null
+        }
+        if (afd == null) {
+            sendSimpleError(output, 404, "Media Unavailable")
+            return
+        }
+        afd.use { descriptor ->
+            val totalLength = descriptor.length
+            val fis = descriptor.createInputStream()
+            fis.use { stream ->
+                streamRangeResponse(output, method, rangeHeader, mime, totalLength, stream)
             }
         }
     }
@@ -518,7 +518,7 @@ class AazCastHelper(private val context: Context) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>$safeTitle — حمزة Wi-Fi Receiver</title>
+<title>$safeTitle — همزة Wi-Fi Receiver</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#060b08;color:#eef7f1;font-family:system-ui,-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
@@ -530,7 +530,7 @@ class AazCastHelper(private val context: Context) {
 </head>
 <body>
   <div class="bar">
-    <div class="brand">حمزة · Wi-Fi Cast</div>
+    <div class="brand">همزة · Wi-Fi Cast</div>
     <div class="title">$safeTitle</div>
   </div>
   <video controls autoplay playsinline src="/media?token=$encodedToken">$trackTag</video>
@@ -685,7 +685,6 @@ class AazCastHelper(private val context: Context) {
             a == 10 -> true
             a == 172 && b in 16..31 -> true
             a == 192 && b == 168 -> true
-            a == 169 && b == 254 -> true
             else -> false
         }
     }

@@ -26,6 +26,8 @@ import {
 } from '../modules/settings-manager.js';
 import { formatTime, formatBytes, formatRelativeDate } from '../utils/time-utils.js';
 import { ErrorCategory } from '../utils/error-handler.js';
+import { getVirtualRange } from '../modules/virtual-list.js';
+import { createArtworkCache } from '../modules/artwork-cache.js';
 
 const P3_I18N = {
   en: {
@@ -80,6 +82,9 @@ const P3_I18N = {
     libSortName: 'Name',
     libSortDate: 'Date',
     libSortDur: 'Duration',
+    libSortArtist: 'Artist',
+    libSortAlbum: 'Album',
+    libSortYear: 'Year',
     libNoMatch: 'No library files match your filter.',
     libEmptyTitle: 'Your Media Library is empty',
     libEmptyDesc: 'Add your favorite media folders to browse, search, filter, and play instantly.',
@@ -87,7 +92,7 @@ const P3_I18N = {
     libFolderRescanned: 'Rescanned "{name}" ({count} items).',
     libFolderRemoved: 'Removed "{name}" from Media Library.',
     libFolderMissing: 'Folder not found on disk: "{name}".',
-    libWebUnsupported: 'Persistent folder scanning works in the AAZ Desktop App. Use Open Folder in browser mode.',
+    libWebUnsupported: 'Persistent folder scanning works in the Hamza desktop app. Use Open Folder in browser mode.',
     libBrowseUp: 'Up one level',
     libBrowseLoading: 'Loading folder...',
     libBrowseEmpty: 'This folder is empty',
@@ -189,6 +194,9 @@ const P3_I18N = {
     libSortName: 'الاسم',
     libSortDate: 'التاريخ',
     libSortDur: 'المدة',
+    libSortArtist: 'الفنان',
+    libSortAlbum: 'الألبوم',
+    libSortYear: 'السنة',
     libNoMatch: 'لا توجد ملفات في المكتبة تطابق الفلتر.',
     libEmptyTitle: 'مكتبة الوسائط فارغة',
     libEmptyDesc: 'أضف مجلدات الوسائط المفضلة لديك للتصفح والبحث والتشغيل الفوري.',
@@ -196,7 +204,7 @@ const P3_I18N = {
     libFolderRescanned: 'تم تحديث "{name}" ({count} ملف).',
     libFolderRemoved: 'تمت إزالة "{name}" من المكتبة.',
     libFolderMissing: 'تعذر العثور على المجلد على القرص: "{name}".',
-    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق حمزة. استخدم فتح مجلد في المتصفح.',
+    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق همزة. استخدم فتح مجلد في المتصفح.',
     libBrowseUp: 'مستوى أعلى',
     libBrowseLoading: 'جارٍ فتح المجلد...',
     libBrowseEmpty: 'هذا المجلد فارغ',
@@ -314,10 +322,18 @@ export function createPhase3Controller(api) {
     persist: () => persistDomain('mediaLibrary'),
   });
 
+  const artworkCache = createArtworkCache(
+    (filePath) => api.desktopBridge?.getEmbeddedArtwork?.(filePath) ?? null,
+    { maxEntries: 72 }
+  );
+
   // Android file-manager style hierarchical browsing (desktop keeps flat UX)
   const libraryNav = createLibraryNavigator();
   const browseLevel = { loading: false, error: '', folders: [], files: [] };
   let browseLoadToken = 0;
+  let libraryScrollFrame = 0;
+  let lastLibraryWindowKey = '';
+  let libraryVirtualItemCount = 0;
 
   function isAndroidBrowse() {
     // Android always browses folder by folder: a folder list first, then the files of the folder you open.
@@ -360,7 +376,7 @@ export function createPhase3Controller(api) {
 
   function buildBrowseFileRow(item) {
     const row = document.createElement('div');
-    row.className = 'track-row lib-track-row';
+    row.className = 'track-row lib-track-row lib-browse-file';
     row.setAttribute('role', 'option');
     row.setAttribute('tabindex', '0');
     row.title = item.fullPath || item.name;
@@ -641,6 +657,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     { label: 'S', width: 360, height: 202 },
     { label: 'M', width: 480, height: 270 },
     { label: 'L', width: 640, height: 360 },
+    { label: 'XL', width: 800, height: 450 },
   ];
 
   // Grab DOM nodes safely
@@ -767,6 +784,9 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       name: p3t('libSortName'),
       date: p3t('libSortDate'),
       duration: p3t('libSortDur'),
+      artist: p3t('libSortArtist'),
+      album: p3t('libSortAlbum'),
+      year: p3t('libSortYear'),
     };
     dom.libSortBtn.textContent = labels[uiState.librarySort] || p3t('libSortName');
   }
@@ -920,6 +940,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
      ------------------------------------------------------------------------- */
   function renderLibrary() {
     if (!dom.libList) return;
+    const previousScrollTop = dom.libList.scrollTop;
     const folders = libraryManager.getFolders();
     if (api.desktopBridge?.isAndroid) uiState.libraryFolderFilter = '';
 
@@ -1030,6 +1051,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       sortBy: uiState.librarySort,
       folderPath: uiState.libraryFolderFilter,
     });
+    libraryVirtualItemCount = items.length;
 
     const frag = document.createDocumentFragment();
 
@@ -1089,10 +1111,26 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     const norm = api.normalizeFsPath || ((p) => String(p || '').toLowerCase());
     const activeNormPath = currentTrack?.fullPath ? norm(currentTrack.fullPath) : '';
 
-    items.forEach((item, idx) => {
+    const rowHeight = 60;
+    const maxScrollTop = Math.max(0, items.length * rowHeight - dom.libList.clientHeight);
+    const safeScrollTop = Math.min(previousScrollTop, maxScrollTop);
+    if (safeScrollTop !== previousScrollTop) dom.libList.scrollTop = safeScrollTop;
+    const virtualRange = items.length > 120
+      ? getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
+      : { start: 0, end: items.length, topPadding: 0, bottomPadding: 0 };
+    if (virtualRange.topPadding > 0) {
+      const spacer = document.createElement('div');
+      spacer.className = 'lib-virtual-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.height = `${virtualRange.topPadding}px`;
+      frag.appendChild(spacer);
+    }
+
+    items.slice(virtualRange.start, virtualRange.end).forEach((item, localIdx) => {
+      const idx = virtualRange.start + localIdx;
       const isActive = Boolean(activeNormPath && item.fullPath && norm(item.fullPath) === activeNormPath);
       const row = document.createElement('div');
-      row.className = `track-row lib-track-row${isActive ? ' is-active' : ''}`;
+      row.className = `track-row lib-track-row lib-track-row-flat${isActive ? ' is-active' : ''}`;
       row.setAttribute('role', 'option');
       row.setAttribute('tabindex', '0');
       row.setAttribute('aria-selected', String(isActive));
@@ -1121,7 +1159,14 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       const ext = item.name && item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : '';
       const subParts = [];
       subParts.push(item.kind === 'video' ? 'Video' : 'Audio');
-      if (ext) subParts.push(ext);
+      const mediaFormat = item.codec || ext;
+      if (mediaFormat) subParts.push(mediaFormat);
+      if (item.artist) subParts.push(item.artist);
+      if (item.album) subParts.push(item.album);
+      if (item.year) subParts.push(String(item.year));
+      if (item.genre) subParts.push(item.genre);
+      if (item.bitrate) subParts.push(String(item.bitrate) + ' kbps');
+      if (item.sampleRate) subParts.push((Number(item.sampleRate) / 1000).toFixed(1) + ' kHz');
       if (item.folderName) subParts.push(item.folderName);
 
       const subSpan = document.createElement('span');
@@ -1137,7 +1182,25 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
           ? formatBytes(item.size)
           : '';
 
-      row.append(idxCell, infoCell, rightCell);
+      const artworkCell = document.createElement('span');
+      artworkCell.className = 'lib-artwork-cell';
+      const artworkFallback = document.createElement('span');
+      artworkFallback.className = 'lib-artwork-fallback';
+      artworkFallback.setAttribute('aria-hidden', 'true');
+      artworkFallback.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      const artworkImg = document.createElement('img');
+      artworkImg.className = 'lib-artwork-thumb';
+      artworkImg.alt = '';
+      artworkImg.decoding = 'async';
+      artworkImg.loading = 'lazy';
+      artworkImg.hidden = true;
+      artworkImg.addEventListener('error', () => {
+        artworkImg.hidden = true;
+        artworkFallback.hidden = false;
+      });
+      artworkFallback.hidden = false;
+      artworkCell.append(artworkFallback, artworkImg);
+      row.append(idxCell, artworkCell, infoCell, rightCell);
 
       const playLibItem = async () => {
         if (item.fullPath && api.desktopBridge && api.desktopBridge.inspectPaths) {
@@ -1161,9 +1224,29 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
 
       frag.appendChild(row);
+      const artworkSource = item.artworkPath || item.fullPath;
+      if (item.kind === 'audio' && artworkSource && api.desktopBridge?.getEmbeddedArtwork) {
+        const artworkKey = String(artworkSource) + "::" + String(item.mtimeMs || 0) + "::" + String(item.size || 0);
+        artworkCache.get(artworkKey, artworkSource).then((dataUrl) => {
+          if (!dataUrl || !artworkImg.isConnected) return;
+          artworkImg.src = dataUrl;
+          artworkImg.hidden = false;
+          artworkFallback.hidden = true;
+        });
+      }
     });
 
+    if (virtualRange.bottomPadding > 0) {
+      const spacer = document.createElement('div');
+      spacer.className = 'lib-virtual-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.height = `${virtualRange.bottomPadding}px`;
+      frag.appendChild(spacer);
+    }
+
     dom.libList.replaceChildren(frag);
+    dom.libList.scrollTop = safeScrollTop;
+    lastLibraryWindowKey = `${virtualRange.start}:${virtualRange.end}`;
     updateCounts();
   }
 
@@ -1539,7 +1622,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     if (!dom.miniPlayerHud) return;
     const track = api.getCurrentTrack();
     if (dom.miniTrackTitle) {
-      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'حمزة';
+      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'همزة';
     }
     const isPaused = api.media.paused;
     const isAudioMode = !track || track.kind !== 'video';
@@ -1737,8 +1820,20 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         renderLibrary();
       });
     });
+    if (dom.libList) {
+      dom.libList.addEventListener('scroll', () => {
+        if (libraryScrollFrame) return;
+        libraryScrollFrame = requestAnimationFrame(() => {
+          libraryScrollFrame = 0;
+          if (api.desktopBridge?.isAndroid || libraryVirtualItemCount <= 120) return;
+          const range = getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
+          const key = `${range.start}:${range.end}`;
+          if (key !== lastLibraryWindowKey) renderLibrary();
+        });
+      }, { passive: true });
+    }
     if (dom.libSortBtn) {
-      const sortOrder = ['name', 'date', 'duration'];
+      const sortOrder = ['name', 'date', 'duration', 'artist', 'album', 'year'];
       dom.libSortBtn.addEventListener('click', () => {
         const nextIdx = (sortOrder.indexOf(uiState.librarySort) + 1) % sortOrder.length;
         uiState.librarySort = sortOrder[nextIdx];

@@ -74,8 +74,8 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
             ...(wl.mini || {}),
             x: geo.x,
             y: geo.y,
-            width: Math.max(300, geo.width),
-            height: Math.max(150, geo.height),
+            width: Math.min(960, Math.max(320, geo.width)),
+            height: Math.min(640, Math.max(160, geo.height)),
           };
         });
       } else {
@@ -203,8 +203,8 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
 
   async function resizeMiniPreset(width, height) {
     if (!isMiniActive) return false;
-    const targetW = Math.min(960, Math.max(300, Math.round(Number(width) || 480)));
-    const targetH = Math.min(640, Math.max(150, Math.round(Number(height) || 270)));
+    const targetW = Math.min(960, Math.max(320, Math.round(Number(width) || 480)));
+    const targetH = Math.min(640, Math.max(160, Math.round(Number(height) || 270)));
     const layout = loadLayout();
     const miniPrefs = {
       ...DEFAULT_WINDOW_LAYOUT.mini,
