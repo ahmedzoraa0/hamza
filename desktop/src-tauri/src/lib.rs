@@ -177,6 +177,26 @@ struct MediaEntry {
     ext: String,
     size: u64,
     mtime_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    duration: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    album: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    track_number: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    codec: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bitrate: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sample_rate: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -866,6 +886,88 @@ fn decode_text_smart(bytes: &[u8]) -> String {
     cow.into_owned()
 }
 
+#[cfg(not(target_os = "android"))]
+fn bounded_tag_text(value: Option<std::borrow::Cow<'_, str>>, max_chars: usize) -> Option<String> {
+    value
+        .map(|text| text.trim().chars().take(max_chars).collect::<String>())
+        .filter(|text| !text.is_empty())
+}
+
+#[cfg(not(target_os = "android"))]
+fn parse_tag_year(value: Option<&str>) -> Option<u32> {
+    let text = value?.trim();
+    let year_text = text.get(..4)?;
+    if !year_text.chars().all(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let year = year_text.parse::<u32>().ok()?;
+    (1000..=9999).contains(&year).then_some(year)
+}
+
+#[cfg(not(target_os = "android"))]
+fn read_audio_metadata(path: &Path) -> AudioMetadata {
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::{Accessor, ItemKey};
+
+    let mut metadata = AudioMetadata::default();
+    let tagged = match lofty::read_from_path(path) {
+        Ok(file) => file,
+        Err(_) => return metadata,
+    };
+
+    let properties = tagged.properties();
+    let duration = properties.duration().as_secs_f64();
+    if duration.is_finite() && duration > 0.0 && duration < 7.0 * 24.0 * 60.0 * 60.0 {
+        metadata.duration = Some(duration);
+    }
+    metadata.bitrate = properties.overall_bitrate();
+    metadata.sample_rate = properties.sample_rate();
+
+    if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+        metadata.title = bounded_tag_text(tag.title(), 260);
+        metadata.artist = bounded_tag_text(tag.artist(), 180);
+        metadata.album = bounded_tag_text(tag.album(), 180);
+        metadata.genre = bounded_tag_text(tag.genre(), 100);
+        metadata.track_number = tag.track().filter(|n| (1..=999).contains(n));
+        metadata.year = parse_tag_year(
+            tag.get_string(ItemKey::RecordingDate)
+                .or_else(|| tag.get_string(ItemKey::Year)),
+        );
+    }
+    metadata.codec = path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.to_ascii_uppercase());
+    metadata
+}
+
+#[cfg(not(target_os = "android"))]
+#[derive(Default)]
+struct AudioMetadata {
+    title: Option<String>,
+    duration: Option<f64>,
+    artist: Option<String>,
+    album: Option<String>,
+    genre: Option<String>,
+    year: Option<u32>,
+    track_number: Option<u32>,
+    codec: Option<String>,
+    bitrate: Option<u32>,
+    sample_rate: Option<u32>,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Default)]
+struct AudioMetadata {
+    title: Option<String>,
+    duration: Option<f64>,
+    artist: Option<String>,
+    album: Option<String>,
+    genre: Option<String>,
+    year: Option<u32>,
+    track_number: Option<u32>,
+    codec: Option<String>,
+    bitrate: Option<u32>,
+    sample_rate: Option<u32>,
+}
+
 fn scan_local_directory(current_dir: &Path, rel_prefix: &str, out: &mut Vec<MediaEntry>) {
     scan_local_directory_inner(current_dir, rel_prefix, 0, out);
 }
@@ -917,6 +1019,14 @@ fn scan_local_directory_inner(
             let mtime_ms = file_mtime_ms(&full_path);
             let folder_path = rel_prefix.trim_end_matches('/').to_string();
             let key = format!("{rel_prefix}{name}");
+            let metadata = if kind == "audio" {
+                #[cfg(not(target_os = "android"))]
+                { read_audio_metadata(&full_path) }
+                #[cfg(target_os = "android")]
+                { AudioMetadata::default() }
+            } else {
+                AudioMetadata::default()
+            };
             out.push(MediaEntry {
                 key,
                 name,
@@ -927,6 +1037,16 @@ fn scan_local_directory_inner(
                 ext: ext.to_ascii_uppercase(),
                 size,
                 mtime_ms,
+                title: metadata.title,
+                duration: metadata.duration,
+                artist: metadata.artist,
+                album: metadata.album,
+                genre: metadata.genre,
+                year: metadata.year,
+                track_number: metadata.track_number,
+                codec: metadata.codec,
+                bitrate: metadata.bitrate,
+                sample_rate: metadata.sample_rate,
             });
         }
     }
@@ -1082,6 +1202,14 @@ fn inspect_path_list(paths: Vec<String>) -> InspectResult {
                 .and_then(|p| p.file_name())
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
+            let metadata = if kind == "audio" {
+                #[cfg(not(target_os = "android"))]
+                { read_audio_metadata(&path) }
+                #[cfg(target_os = "android")]
+                { AudioMetadata::default() }
+            } else {
+                AudioMetadata::default()
+            };
             entries.push(MediaEntry {
                 key: canonical_entry_key(&path),
                 name,
@@ -1092,6 +1220,16 @@ fn inspect_path_list(paths: Vec<String>) -> InspectResult {
                 ext: ext.to_ascii_uppercase(),
                 size,
                 mtime_ms,
+                title: metadata.title,
+                duration: metadata.duration,
+                artist: metadata.artist,
+                album: metadata.album,
+                genre: metadata.genre,
+                year: metadata.year,
+                track_number: metadata.track_number,
+                codec: metadata.codec,
+                bitrate: metadata.bitrate,
+                sample_rate: metadata.sample_rate,
             });
         }
     }
@@ -4663,6 +4801,16 @@ pub fn run() {
             stop_cast_server_for_app(app_handle);
         }
     });
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn audio_metadata_year_parser_is_bounded_and_accepts_common_date_forms() {
+    assert_eq!(parse_tag_year(Some("2024")), Some(2024));
+    assert_eq!(parse_tag_year(Some("2024-06-18")), Some(2024));
+    assert_eq!(parse_tag_year(Some("0999")), None);
+    assert_eq!(parse_tag_year(Some("20xx")), None);
+    assert_eq!(parse_tag_year(None), None);
 }
 
 #[cfg(test)]
