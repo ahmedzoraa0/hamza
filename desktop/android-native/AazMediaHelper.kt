@@ -180,7 +180,11 @@ class AazMediaHelper(
                     val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId).toString()
                     val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx) else 0L
                     val mtime = if (modIdx >= 0 && !c.isNull(modIdx)) c.getLong(modIdx) else 0L
-                    entries.put(buildEntryJson(name, name, kind, size, mtime, docUri, ""))
+                    val entry = buildEntryJson(name, name, kind, size, mtime, docUri, "")
+                    if (kind == "audio") {
+                        enrichSafAudioMetadata(Uri.parse(docUri), name, entry)
+                    }
+                    entries.put(entry)
                 }
             }
         } catch (_: Exception) {
