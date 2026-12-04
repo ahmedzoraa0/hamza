@@ -1,5 +1,5 @@
 /* =============================================================================
-   HAMZA (همزة) — 21 DISTINCT VISUAL THEMES (DARK + LIGHT = 42 MODES)
+   HAMZA (همزة) — 15 DISTINCT VISUAL THEMES (DARK + LIGHT = 30 MODES)
    Orthogonal architecture:
      html[data-skin="<id>"]                     -> Dark Mode skin
      html[data-skin="<id>"][data-theme="light"] -> Light Mode skin
@@ -376,131 +376,7 @@ html[dir="rtl"][data-skin="lego"] {
 }
 
 /* =============================================================================
-   SKIN 3: roblox — Roblox Studio Blox (Studio Charcoal/White, Emerald + Cobalt)
-   ============================================================================= */
-:root[data-skin="roblox"] {
-  --bg-canvas: #16181c;
-  --bg-surface: #1e2026;
-  --bg-surface-elevated: #282b33;
-  --bg-surface-hover: #333842;
-  --bg-inset: #111317;
-  --dropdown-bg: #22252c;
-  --border-hairline: #363b47;
-  --border-strong: #4e5668;
-  --text-primary: #ffffff;
-  --text-secondary: #c5cbd8;
-  --text-muted: #8a92a3;
-  --accent: #00c975;
-  --accent-hover: #1be08d;
-  --accent-soft: rgba(0, 201, 117, 0.18);
-  --accent-border: #00c975;
-  --accent-ink: #031f13;
-  --gold: #3d8bff;
-  --gold-soft: rgba(61, 139, 255, 0.18);
-  --gold-border: rgba(61, 139, 255, 0.55);
-  --range-track: #2e333e;
-  --scroll-thumb: #454c5c;
-  --scroll-thumb-hover: #5e687d;
-  --radius-panel: 10px;
-  --radius-control: 8px;
-  --radius-sm: 6px;
-  --font-ui: 'Plus Jakarta Sans', 'Segoe UI', 'Cairo', sans-serif;
-  --rblx-blue: #3388ff;
-}
-
-:root[data-skin="roblox"][data-theme="light"] {
-  --bg-canvas: #ebedf0;
-  --bg-surface: #ffffff;
-  --bg-surface-elevated: #f2f4f7;
-  --bg-surface-hover: #e3e7ed;
-  --bg-inset: #e2e6ec;
-  --dropdown-bg: #ffffff;
-  --border-hairline: #cfd5df;
-  --border-strong: #9aa4b5;
-  --text-primary: #191b1f;
-  --text-secondary: #434956;
-  --text-muted: #606675;
-  --accent: #00a862;
-  --accent-text: #007444;
-  --accent-hover: #008f53;
-  --accent-soft: rgba(0, 168, 98, 0.14);
-  --accent-border: #00a862;
-  --accent-ink: #ffffff;
-  --gold: #0066ff;
-  --gold-soft: rgba(0, 102, 255, 0.13);
-  --gold-border: rgba(0, 102, 255, 0.45);
-  --range-track: #cfd6e0;
-  --scroll-thumb: #aeb7c7;
-  --scroll-thumb-hover: #838fa3;
-  --rblx-blue: #0066ff;
-}
-
-html[dir="rtl"][data-skin="roblox"] {
-  --font-ui: 'Cairo', 'Plus Jakarta Sans', sans-serif;
-}
-
-[data-skin="roblox"] .stage-column {
-  background-color: var(--bg-canvas);
-  background-image:
-    linear-gradient(rgba(128, 144, 175, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(128, 144, 175, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-[data-skin="roblox"] .topbar {
-  border-bottom: 2px solid var(--border-hairline);
-}
-
-[data-skin="roblox"] .btn,
-[data-skin="roblox"] .lang-toggle-btn,
-[data-skin="roblox"] .sidebar-tab-btn,
-[data-skin="roblox"] .mode-tab,
-[data-skin="roblox"] .saved-pl-card,
-[data-skin="roblox"] .resume-banner {
-  border-radius: 8px;
-  border-width: 1.5px;
-  font-weight: 700;
-}
-
-/* Signature Wide Rounded-Square Roblox Green Play Button */
-[data-skin="roblox"] .btn-play {
-  width: 54px;
-  height: 42px;
-  border-radius: 10px !important;
-  box-shadow: 0 4px 14px rgba(0, 201, 117, 0.35);
-}
-
-[data-skin="roblox"] .sidebar-tab-btn.is-active {
-  border-color: var(--rblx-blue);
-  background-color: var(--gold-soft);
-  color: var(--rblx-blue);
-}
-
-[data-skin="roblox"] .track-row.is-active {
-  border-inline-start: 4px solid var(--accent);
-}
-
-[data-skin="roblox"] .modal-card {
-  border-radius: 12px;
-  border: 2px solid var(--border-strong);
-}
-
-[data-skin="roblox"] .range-input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 4px;
-}
-
-[data-skin="roblox"] .range-input::-webkit-slider-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
-  margin-top: -4.5px;
-  background: var(--accent);
-  border: 2px solid var(--bg-surface);
-}
-
-/* =============================================================================
-   SKIN 4: mario — Super Arcade 16-Bit (Pipe Green, Coin Gold, Sky/Castle Gloss)
+   SKIN 3: mario — Super Arcade 16-Bit (Pipe Green, Coin Gold, Sky/Castle Gloss)
    ============================================================================= */
 :root[data-skin="mario"] {
   --bg-canvas: #13152e;
@@ -617,7 +493,7 @@ html[dir="rtl"][data-skin="mario"] {
 }
 
 /* =============================================================================
-   SKIN 5: retro95 — Authentic Classic OS 95 (Teal Desktop + Silver-Gray Chrome)
+   SKIN 4: retro95 — Authentic Classic OS 95 (Teal Desktop + Silver-Gray Chrome)
    ============================================================================= */
 :root[data-skin="retro95"] {
   --bg-canvas: #0b3438;
@@ -801,7 +677,7 @@ html[dir="rtl"][data-skin="retro95"] {
 }
 
 /* =============================================================================
-   SKIN 6: arcade — Game Boy LCD (Light) / Neon Arcade Cabinet (Dark)
+   SKIN 5: arcade — Game Boy LCD (Light) / Neon Arcade Cabinet (Dark)
    ============================================================================= */
 :root[data-skin="arcade"] {
   --bg-canvas: #0f0a1e;
@@ -932,7 +808,7 @@ html[dir="rtl"][data-skin="arcade"] {
 }
 
 /* =============================================================================
-   SKIN 7: terminal — Phosphor CRT (Glowing Monitor Dark / Green-Bar Paper Light)
+   SKIN 6: terminal — Phosphor CRT (Glowing Monitor Dark / Green-Bar Paper Light)
    ============================================================================= */
 :root[data-skin="terminal"] {
   --bg-canvas: #020804;
@@ -1058,7 +934,7 @@ html[dir="rtl"][data-skin="terminal"] {
 }
 
 /* =============================================================================
-   SKIN 8: cyber — Cyber Tactical HUD (Obsidian Navy + Laser Emerald + Cyan Trim)
+   SKIN 7: cyber — Cyber Tactical HUD (Obsidian Navy + Laser Emerald + Cyan Trim)
    ============================================================================= */
 :root[data-skin="cyber"] {
   --bg-canvas: #070b14;
@@ -1179,7 +1055,7 @@ html[dir="rtl"][data-skin="cyber"] {
 }
 
 /* =============================================================================
-   SKIN 9: brutalist — Neo-Brutalist Pop (Warm Cream + 3px Ink + 5px Shadow + Yellow)
+   SKIN 8: brutalist — Neo-Brutalist Pop (Warm Cream + 3px Ink + 5px Shadow + Yellow)
    ============================================================================= */
 :root[data-skin="brutalist"] {
   --bg-canvas: #121214;
@@ -1303,7 +1179,7 @@ html[dir="rtl"][data-skin="brutalist"] {
 }
 
 /* =============================================================================
-   SKIN 10: hifi — Hi-Fi Stereo Deck (Brushed Silver/Gunmetal + Walnut Trim + LCD)
+   SKIN 9: hifi — Hi-Fi Stereo Deck (Brushed Silver/Gunmetal + Walnut Trim + LCD)
    ============================================================================= */
 :root[data-skin="hifi"] {
   --bg-canvas: #15171a;
@@ -1448,7 +1324,7 @@ html[dir="rtl"][data-skin="hifi"] {
 }
 
 /* =============================================================================
-   SKIN 11: glass — Aurora Frosted Glass (Luminous Emerald-Teal-Indigo Mesh)
+   SKIN 10: glass — Aurora Frosted Glass (Luminous Emerald-Teal-Indigo Mesh)
    ============================================================================= */
 :root[data-skin="glass"] {
   --bg-canvas: #07121c;
@@ -1541,7 +1417,7 @@ html[dir="rtl"][data-skin="glass"] {
 }
 
 /* =============================================================================
-   SKIN 12: editorial — Royal Forest Editorial (Parchment & Gold + British Green)
+   SKIN 11: editorial — Royal Forest Editorial (Parchment & Gold + British Green)
    ============================================================================= */
 :root[data-skin="editorial"] {
   --bg-canvas: #0b1912;
@@ -1630,7 +1506,7 @@ html[dir="rtl"][data-skin="editorial"] {
 }
 
 /* =============================================================================
-   SKIN 13: clay — Soft Toy Clay 3D (Puffy Glossy Pillows + Coral/Amber Accents)
+   SKIN 12: clay — Soft Toy Clay 3D (Puffy Glossy Pillows + Coral/Amber Accents)
    ============================================================================= */
 :root[data-skin="clay"] {
   --bg-canvas: #192420;
@@ -1742,7 +1618,7 @@ html[dir="rtl"][data-skin="clay"] {
 }
 
 /* =============================================================================
-   SKIN 14: blueprint — Architectural CAD Blueprint (Blueprint Blue Grid + Emerald)
+   SKIN 13: blueprint — Architectural CAD Blueprint (Blueprint Blue Grid + Emerald)
    ============================================================================= */
 :root[data-skin="blueprint"] {
   --bg-canvas: #0a2342;
@@ -1851,7 +1727,7 @@ html[dir="rtl"][data-skin="blueprint"] {
 }
 
 /* =============================================================================
-   SKIN 15: pebble — Botanical Pebble (Warm Sandstone/Espresso + Full Capsules)
+   SKIN 14: pebble — Botanical Pebble (Warm Sandstone/Espresso + Full Capsules)
    ============================================================================= */
 :root[data-skin="pebble"] {
   --bg-canvas: #161813;
@@ -2292,31 +2168,6 @@ html[dir="rtl"][data-skin="pebble"] {
   color: #141c17;
 }
 
-/* Roblox Preview */
-.theme-mini-preview[data-preview-skin="roblox"] {
-  border-radius: 9px;
-  background: #1e2026;
-  border: 2px solid #363b47;
-  color: #ffffff;
-}
-.theme-mini-preview[data-preview-skin="roblox"] .theme-mini-play {
-  width: 22px;
-  border-radius: 5px;
-  background: #00c975;
-}
-.theme-mini-preview[data-preview-skin="roblox"] .theme-mini-side span:first-child {
-  background: #3388ff;
-}
-:root[data-theme="light"] .theme-mini-preview[data-preview-skin="roblox"] {
-  background: #ffffff;
-  border-color: #cfd5df;
-  color: #191b1f;
-}
-:root[data-theme="light"] .theme-mini-preview[data-preview-skin="roblox"] .theme-mini-play {
-  background: #00a862;
-  color: #ffffff;
-}
-
 /* Mario / Super Arcade 16-Bit Preview */
 .theme-mini-preview[data-preview-skin="mario"] {
   border-radius: 10px;
@@ -2605,159 +2456,3 @@ html[dir="rtl"][data-skin="pebble"] {
     background: var(--surface) !important;
   }
 }
-
-/* Winter Glass — شتاء زجاجي */
-
-:root[data-skin="winter"] {
-  --bg-canvas:#081522; --bg-surface:#102438; --bg-surface-elevated:#18354b; --bg-surface-hover:#24465d; --bg-inset:#07111c; --dropdown-bg:#102438;
-  --border-hairline:#29495e; --border-strong:#52758a; --text-primary:#e8f5ff; --text-secondary:#b9d3e6; --text-muted:#8aaec6;
-  --accent:#67c9ef; --accent-text:#8edcff; --accent-hover:#8edcff; --accent-soft:rgba(103,201,239,.18); --accent-border:#2d8fb8; --accent-ink:#d8f4ff;
-  --gold:#d9f2ff; --gold-soft:rgba(217,242,255,.18); --gold-border:#69bfe4; --range-track:#31576f; --scroll-thumb:#52758a; --scroll-thumb-hover:#8aaec6;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="winter"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="winter"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(103,201,239,.10); }
-[data-skin="winter"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 12% 18%,rgba(255,255,255,.06),transparent 28%),linear-gradient(135deg,rgba(103,201,239,.04),transparent 60%); }
-[data-skin="winter"] .btn-primary,[data-skin="winter"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="winter"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="winter"] { background:linear-gradient(145deg,#102438,#081522); border:1px solid #29495e; color:#e8f5ff; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="winter"] .theme-mini-play { background:#67c9ef; box-shadow:0 0 0 3px rgba(103,201,239,.18); }
-
-:root[data-skin="winter"][data-theme="light"] {
-  --bg-canvas:#eaf4fb; --bg-surface:#f7fbff; --bg-surface-elevated:#e2eff8; --bg-surface-hover:#d5e7f3; --bg-inset:#e3f0f8; --dropdown-bg:#ffffff;
-  --border-hairline:#b9d1e2; --border-strong:#6d91aa; --text-primary:#132b3d; --text-secondary:#36566c; --text-muted:#55748a;
-  --accent:#087cae; --accent-text:#075d87; --accent-hover:#075d87; --accent-soft:rgba(8,124,174,.13); --accent-border:#5ca6c8; --accent-ink:#ffffff;
-  --gold:#916d28; --gold-soft:rgba(233,185,92,.18); --gold-border:#e9b95c; --range-track:#bed8e8; --scroll-thumb:#6d91aa; --scroll-thumb-hover:#55748a;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="winter"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="winter"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(103,201,239,.10); }
-[data-skin="winter"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 12% 18%,rgba(255,255,255,.06),transparent 28%),linear-gradient(135deg,rgba(103,201,239,.04),transparent 60%); }
-[data-skin="winter"] .btn-primary,[data-skin="winter"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="winter"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="winter"] { background:linear-gradient(145deg,#f7fbff,#eaf4fb); border:1px solid #b9d1e2; color:#132b3d; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="winter"] .theme-mini-play { background:#087cae; box-shadow:0 0 0 3px rgba(8,124,174,.13); }
-/* Summer Coast — صيف الساحل */
-
-:root[data-skin="summer"] {
-  --bg-canvas:#102329; --bg-surface:#18343a; --bg-surface-elevated:#21454a; --bg-surface-hover:#2b5559; --bg-inset:#0b1c20; --dropdown-bg:#17343a;
-  --border-hairline:#38636a; --border-strong:#568b90; --text-primary:#f0fbf8; --text-secondary:#c2e0d9; --text-muted:#91bdb4;
-  --accent:#39c5bd; --accent-text:#68e0d5; --accent-hover:#68e0d5; --accent-soft:rgba(57,197,189,.18); --accent-border:#238e8b; --accent-ink:#062b2c;
-  --gold:#ffe0a1; --gold-soft:rgba(255,224,161,.18); --gold-border:#c38a3c; --range-track:#37696c; --scroll-thumb:#568b90; --scroll-thumb-hover:#91bdb4;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="summer"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="summer"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="summer"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 85% 15%,rgba(57,197,189,.08),transparent 28%); }
-[data-skin="summer"] .btn-primary,[data-skin="summer"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="summer"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="summer"] { background:linear-gradient(145deg,#18343a,#102329); border:1px solid #38636a; color:#f0fbf8; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="summer"] .theme-mini-play { background:#39c5bd; box-shadow:0 0 0 3px rgba(57,197,189,.18); }
-
-:root[data-skin="summer"][data-theme="light"] {
-  --bg-canvas:#eaf8f6; --bg-surface:#f8fdfb; --bg-surface-elevated:#e1f3ef; --bg-surface-hover:#d4ebe5; --bg-inset:#e5f4f0; --dropdown-bg:#ffffff;
-  --border-hairline:#b6d8d0; --border-strong:#6c9d95; --text-primary:#15332f; --text-secondary:#3c625c; --text-muted:#60847e;
-  --accent:#008f89; --accent-text:#006e68; --accent-hover:#006e68; --accent-soft:rgba(0,143,137,.13); --accent-border:#55b9af; --accent-ink:#ffffff;
-  --gold:#a96d21; --gold-soft:rgba(232,184,93,.2); --gold-border:#e8b85d; --range-track:#c4e3dc; --scroll-thumb:#6c9d95; --scroll-thumb-hover:#60847e;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="summer"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="summer"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="summer"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 85% 15%,rgba(57,197,189,.08),transparent 28%); }
-[data-skin="summer"] .btn-primary,[data-skin="summer"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="summer"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="summer"] { background:linear-gradient(145deg,#f8fdfb,#eaf8f6); border:1px solid #b6d8d0; color:#15332f; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="summer"] .theme-mini-play { background:#008f89; box-shadow:0 0 0 3px rgba(0,143,137,.13); }
-/* Spring Bloom — ربيع مزهر */
-
-:root[data-skin="spring"] {
-  --bg-canvas:#19251f; --bg-surface:#24352b; --bg-surface-elevated:#304638; --bg-surface-hover:#3c5645; --bg-inset:#111d17; --dropdown-bg:#26392d;
-  --border-hairline:#4a6650; --border-strong:#6d8a70; --text-primary:#f0f8ef; --text-secondary:#c9ddc8; --text-muted:#a0bea0;
-  --accent:#80c99b; --accent-text:#a0e1b3; --accent-hover:#a0e1b3; --accent-soft:rgba(128,201,155,.18); --accent-border:#4b986b; --accent-ink:#10291a;
-  --gold:#f4b6c7; --gold-soft:rgba(244,182,199,.18); --gold-border:#c77b91; --range-track:#4b6651; --scroll-thumb:#6d8a70; --scroll-thumb-hover:#a0bea0;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="spring"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="spring"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="spring"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 80% 15%,rgba(244,182,199,.08),transparent 28%); }
-[data-skin="spring"] .btn-primary,[data-skin="spring"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="spring"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="spring"] { background:linear-gradient(145deg,#24352b,#19251f); border:1px solid #4a6650; color:#f0f8ef; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="spring"] .theme-mini-play { background:#80c99b; box-shadow:0 0 0 3px rgba(128,201,155,.18); }
-
-:root[data-skin="spring"][data-theme="light"] {
-  --bg-canvas:#f0f8f0; --bg-surface:#fcfefb; --bg-surface-elevated:#e5f2e5; --bg-surface-hover:#d8ead8; --bg-inset:#e8f3e8; --dropdown-bg:#ffffff;
-  --border-hairline:#c6ddc7; --border-strong:#7da183; --text-primary:#1c3825; --text-secondary:#46634a; --text-muted:#68836b;
-  --accent:#268653; --accent-text:#17683d; --accent-hover:#17683d; --accent-soft:rgba(38,134,83,.13); --accent-border:#7dbd91; --accent-ink:#ffffff;
-  --gold:#bd6480; --gold-soft:rgba(233,165,184,.2); --gold-border:#e9a5b8; --range-track:#d4e8d5; --scroll-thumb:#7da183; --scroll-thumb-hover:#68836b;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="spring"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="spring"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="spring"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 80% 15%,rgba(244,182,199,.08),transparent 28%); }
-[data-skin="spring"] .btn-primary,[data-skin="spring"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="spring"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="spring"] { background:linear-gradient(145deg,#fcfefb,#f0f8f0); border:1px solid #c6ddc7; color:#1c3825; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="spring"] .theme-mini-play { background:#268653; box-shadow:0 0 0 3px rgba(38,134,83,.13); }
-/* Autumn Ember — خريف دافئ */
-
-:root[data-skin="autumn"] {
-  --bg-canvas:#241b18; --bg-surface:#352720; --bg-surface-elevated:#49342a; --bg-surface-hover:#5a4030; --bg-inset:#17110f; --dropdown-bg:#352720;
-  --border-hairline:#72513a; --border-strong:#967050; --text-primary:#fff4e8; --text-secondary:#e3c8ae; --text-muted:#c2a184;
-  --accent:#d78b45; --accent-text:#f0ad60; --accent-hover:#f0ad60; --accent-soft:rgba(215,139,69,.18); --accent-border:#a9602b; --accent-ink:#301a0d;
-  --gold:#e8b46b; --gold-soft:rgba(232,180,107,.18); --gold-border:#c58b42; --range-track:#634633; --scroll-thumb:#967050; --scroll-thumb-hover:#c2a184;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="autumn"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="autumn"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="autumn"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 15% 20%,rgba(215,139,69,.08),transparent 30%); }
-[data-skin="autumn"] .btn-primary,[data-skin="autumn"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="autumn"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="autumn"] { background:linear-gradient(145deg,#352720,#241b18); border:1px solid #72513a; color:#fff4e8; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="autumn"] .theme-mini-play { background:#d78b45; box-shadow:0 0 0 3px rgba(215,139,69,.18); }
-
-:root[data-skin="autumn"][data-theme="light"] {
-  --bg-canvas:#f7eee4; --bg-surface:#fffaf4; --bg-surface-elevated:#f1e3d4; --bg-surface-hover:#e8d6c3; --bg-inset:#f3e8dc; --dropdown-bg:#fffdf9;
-  --border-hairline:#dfc7ad; --border-strong:#b18a68; --text-primary:#38251b; --text-secondary:#634735; --text-muted:#80634e;
-  --accent:#b75d25; --accent-text:#8c431b; --accent-hover:#8c431b; --accent-soft:rgba(183,93,37,.13); --accent-border:#d18a54; --accent-ink:#ffffff;
-  --gold:#96621d; --gold-soft:rgba(215,164,76,.2); --gold-border:#d7a44c; --range-track:#e8d4c0; --scroll-thumb:#b18a68; --scroll-thumb-hover:#80634e;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="autumn"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="autumn"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(0,0,0,.10); }
-[data-skin="autumn"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 15% 20%,rgba(215,139,69,.08),transparent 30%); }
-[data-skin="autumn"] .btn-primary,[data-skin="autumn"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="autumn"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="autumn"] { background:linear-gradient(145deg,#fffaf4,#f7eee4); border:1px solid #dfc7ad; color:#38251b; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="autumn"] .theme-mini-play { background:#b75d25; box-shadow:0 0 0 3px rgba(183,93,37,.13); }
-/* Cosmos Night — فضاء كوني */
-
-:root[data-skin="cosmos"] {
-  --bg-canvas:#100f24; --bg-surface:#1b1937; --bg-surface-elevated:#28244a; --bg-surface-hover:#39315f; --bg-inset:#090817; --dropdown-bg:#1c1938;
-  --border-hairline:#49406d; --border-strong:#70649b; --text-primary:#f2efff; --text-secondary:#c9c1e8; --text-muted:#a49bc9;
-  --accent:#a78bfa; --accent-text:#c4b5fd; --accent-hover:#c4b5fd; --accent-soft:rgba(167,139,250,.2); --accent-border:#7660c7; --accent-ink:#17102e;
-  --gold:#67d5ff; --gold-soft:rgba(103,213,255,.18); --gold-border:#3295c1; --range-track:#37305c; --scroll-thumb:#70649b; --scroll-thumb-hover:#a49bc9;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="cosmos"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="cosmos"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(103,213,255,.10); }
-[data-skin="cosmos"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 18% 22%,rgba(167,139,250,.12),transparent 32%),radial-gradient(circle at 82% 68%,rgba(103,213,255,.08),transparent 28%); }
-[data-skin="cosmos"] .btn-primary,[data-skin="cosmos"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="cosmos"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="cosmos"] { background:linear-gradient(145deg,#1b1937,#100f24); border:1px solid #49406d; color:#f2efff; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="cosmos"] .theme-mini-play { background:#a78bfa; box-shadow:0 0 0 3px rgba(167,139,250,.2); }
-
-:root[data-skin="cosmos"][data-theme="light"] {
-  --bg-canvas:#f0effb; --bg-surface:#fbfaff; --bg-surface-elevated:#e8e6f7; --bg-surface-hover:#dcd9f1; --bg-inset:#eae8f8; --dropdown-bg:#ffffff;
-  --border-hairline:#c9c5e7; --border-strong:#918bbd; --text-primary:#282344; --text-secondary:#514b72; --text-muted:#716b92;
-  --accent:#7455d9; --accent-text:#5734b7; --accent-hover:#5734b7; --accent-soft:rgba(116,85,217,.13); --accent-border:#9b87e5; --accent-ink:#ffffff;
-  --gold:#087ca8; --gold-soft:rgba(8,124,168,.18); --gold-border:#54b8d7; --range-track:#d8d5ef; --scroll-thumb:#918bbd; --scroll-thumb-hover:#716b92;
-  --radius-panel:12px; --radius-control:8px; --radius-sm:6px; --font-ui:'Plus Jakarta Sans','Segoe UI','Cairo',sans-serif;
-}
-html[dir="rtl"][data-skin="cosmos"] { --font-ui:'Cairo','Plus Jakarta Sans',sans-serif; }
-[data-skin="cosmos"] .topbar { border-bottom:1px solid var(--border-hairline); box-shadow:0 2px 18px rgba(103,213,255,.10); }
-[data-skin="cosmos"] .stage-column { background-color:var(--bg-canvas); background-image:radial-gradient(circle at 18% 22%,rgba(167,139,250,.12),transparent 32%),radial-gradient(circle at 82% 68%,rgba(103,213,255,.08),transparent 28%); }
-[data-skin="cosmos"] .btn-primary,[data-skin="cosmos"] .btn-play { background:linear-gradient(145deg,var(--accent-hover),var(--accent))!important; color:var(--accent-ink)!important; border-color:var(--accent-border)!important; box-shadow:0 3px 12px var(--accent-soft); }
-[data-skin="cosmos"] .track-row.is-active { background:var(--accent-soft); border-color:var(--accent-border); }
-.theme-mini-preview[data-preview-skin="cosmos"] { background:linear-gradient(145deg,#fbfaff,#f0effb); border:1px solid #c9c5e7; color:#282344; border-radius:10px; }
-.theme-mini-preview[data-preview-skin="cosmos"] .theme-mini-play { background:#7455d9; box-shadow:0 0 0 3px rgba(116,85,217,.13); }
