@@ -685,7 +685,6 @@ class AazCastHelper(private val context: Context) {
             a == 10 -> true
             a == 172 && b in 16..31 -> true
             a == 192 && b == 168 -> true
-            a == 169 && b == 254 -> true
             else -> false
         }
     }
