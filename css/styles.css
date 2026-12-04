@@ -1299,8 +1299,9 @@
       gap: 4px;
       padding: 4px;
       border-radius: var(--radius-control);
-      background: rgba(6, 12, 8, 0.78);
-      border: 1px solid rgba(61, 196, 121, 0.24);
+      background: color-mix(in srgb, var(--bg-surface-elevated) 88%, transparent);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
       backdrop-filter: blur(10px);
       z-index: 12;
       opacity: 0;
@@ -1477,12 +1478,7 @@
       color: var(--text-secondary);
     }
 
-    /* CRITICAL: 2-Second Idle Hide in Fullscreen — Hides ALL Overlays AND Mouse Cursor! */
-    .video-frame.is-fs-idle,
-    .video-frame.is-fs-idle *,
-    .video-frame.is-fs-idle #mediaEngine {
-      cursor: none !important;
-    }
+    /* Fullscreen auto-hide hides controls only; the real system pointer stays visible. */
 
     .video-frame.is-fs-idle .video-toolbar,
     .video-frame.is-fs-idle .fs-bottom-hud {
@@ -6924,3 +6920,29 @@ html.is-android.is-android-landscape .video-frame.is-hud-visible .video-toolbar 
     justify-content: space-between;
   }
 }
+
+
+/* Fullscreen lyrics are moved into the active top-layer element. */
+:is(.video-frame,.audio-stage) > .lyrics-floating-toggle{position:absolute;z-index:80;inset-inline-end:18px;bottom:18px}
+:is(.video-frame,.audio-stage) > .lyrics-panel{position:absolute;z-index:81;inset-inline-end:18px;bottom:72px;width:min(420px,calc(100% - 28px))}
+.lyrics-panel{border-color:var(--border-strong)}
+.lyrics-panel-head{background:var(--bg-surface);border-bottom:1px solid var(--border-hairline)}
+.lyrics-tab.is-active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-border)}
+.lyrics-actions button,.lyrics-editor-actions button,.lyrics-tab{background:var(--bg-surface);border-color:var(--border-strong);color:var(--text-primary)}
+.lyrics-actions button:hover,.lyrics-editor-actions button:hover,.lyrics-tab:hover{background:var(--bg-surface-hover)}
+
+/* Clearer settings hierarchy with the active theme's own design tokens. */
+.settings-modal-card{border:1px solid var(--border-strong);border-radius:16px;background:var(--bg-surface);box-shadow:0 24px 70px rgba(0,0,0,.42);overflow:hidden}
+.settings-modal-card .modal-header{padding:15px 18px;background:var(--bg-surface-elevated);border-bottom:1px solid var(--border-hairline)}
+.settings-modal-card .modal-title{color:var(--text-primary);font-size:15px;font-weight:750}
+.settings-modal-card .settings-body{padding:16px;gap:14px}
+.settings-modal-card .settings-group{padding:14px;gap:8px;border:1px solid var(--border-hairline);border-radius:12px;background:color-mix(in srgb,var(--bg-surface-elevated) 88%,var(--bg-surface))}
+.settings-modal-card .settings-group-title{display:flex;align-items:center;gap:8px;padding:0 2px 10px;margin-bottom:2px;border-bottom:1px solid var(--border-hairline);color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.045em}
+.settings-modal-card .settings-row{min-height:46px;padding:8px 7px;border-bottom:1px solid color-mix(in srgb,var(--border-hairline) 72%,transparent);border-radius:7px}
+.settings-modal-card .settings-row:last-child{border-bottom-color:transparent}
+.settings-modal-card .settings-row:hover{background:var(--bg-surface-hover)}
+.settings-modal-card .settings-label{color:var(--text-primary);font-weight:650}
+.settings-modal-card .settings-sub{color:var(--text-muted);line-height:1.55}
+.settings-modal-card .settings-control select,.settings-modal-card .settings-control input:not([type="checkbox"]):not([type="range"]){min-height:34px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-inset);color:var(--text-primary)}
+.settings-modal-card input[type="checkbox"],.settings-modal-card input[type="range"]{accent-color:var(--accent)}
+@media(max-width:700px){.settings-modal-card .settings-body{padding:12px}.settings-modal-card .settings-group{padding:11px}.settings-modal-card .settings-row{align-items:flex-start;flex-wrap:wrap}.settings-modal-card .settings-control{max-width:100%}}
