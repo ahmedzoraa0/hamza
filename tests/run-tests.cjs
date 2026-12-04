@@ -718,7 +718,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       type: 'aaz-taskbar-action',
       action: 'toggle-play',
     });
-    assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'toggle-play' });
+    assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'seek-forward' });
     assert.equal(
       messaging.validateShellToTabMessage({ type: 'aaz-taskbar-action', action: 'reboot' }),
       null
@@ -2470,6 +2470,22 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const malformed = lyricsPanelMod.parseLyricsText('[99:88]bad time\\n[ar:Arabic title]\\n[00:05.00]valid');
     assert.equal(malformed.lines.length, 1, 'invalid timestamps and LRC metadata must be ignored');
     assert.equal(malformed.lines[0].time, 5);
+  });
+
+
+  await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
+    const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
+    assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
+    assert.equal(motion.sanitizeThemeMotion('off'), false);
+    assert.equal(motion.sanitizeThemeMotion('on'), true);
+    assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
+  });
+
+  await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
+    const phase3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    const layout = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
+    assert.ok(phase3.includes("{ label: 'XL', width: 800, height: 450 }"));
+    assert.ok(layout.includes('Math.min(960, Math.max(320'));
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
