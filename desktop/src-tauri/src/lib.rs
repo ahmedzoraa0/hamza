@@ -2129,7 +2129,6 @@ async fn aaz_get_embedded_artwork(
     Ok(None)
 }
 
-
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
 async fn aaz_get_embedded_lyrics(
