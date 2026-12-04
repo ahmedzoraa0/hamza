@@ -1131,7 +1131,7 @@ export function initWorkspaceShell() {
     }
     if (shellDesktop.onTaskbarAction) {
       shellDesktop.onTaskbarAction((action) => {
-        if (action !== 'prev' && action !== 'toggle-play' && action !== 'next') return;
+        if (!['prev', 'toggle-play', 'next', 'seek-backward', 'seek-forward'].includes(action)) return;
         const active = tabs.find((tb) => tb.id === activeTabId);
         if (active && active.iframe && active.iframe.contentWindow) {
           sendSafeMessage(active.iframe.contentWindow, {
