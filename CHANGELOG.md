@@ -6,6 +6,23 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 
 ## [1.15.0] - 2026-12-04
 
+### Added
+- Added a dedicated lyrics and translation panel with static text, synchronized `.LRC` playback, local per-track saving, manual `.LRC`/`.TXT` loading, and embedded lyrics reading from authorized desktop audio files.
+- Added an explicit browser-search action using the current track title/artist; no lyrics are fetched automatically from third-party sites.
+- Expanded the visual catalog with four seasonal themes and the Ancient Egyptian Civilization style, each with dedicated dark and light palettes.
+- Expanded the media-library metadata model with artist, album, genre, year, track number, artwork reference, codec, bitrate, and sample rate fields.
+- Added desktop-side audio tag probing through Lofty for title, artist, album, genre, recording year, track number, duration, bitrate, and sample rate during selected-folder scans.
+- Added lazy embedded album-art extraction and display in the desktop media library, with strict image-signature validation and a bounded in-memory cache.
+- Added artist/album/year sorting and metadata-aware search/display in the library, with known metadata preserved across folder rescans.
+- Added Android MediaStore audio artist, album, year, track-number, and album-art URI metadata, plus a permission-backed, bounded album-art reader for MediaStore album-art URIs.
+- Added fixed-row virtual rendering for large desktop media-library lists to reduce DOM work while scrolling.
+
+### Changed
+- Curated Theme Studio from 21 to 17 distinct styles: removed Game Boy LCD, Botanical Pebble, CAD Blueprint, and Neo-Brutalist Pop; retained Soft Toy Clay; renamed the glass theme to Aura Glass; and refined Hi-Fi Stereo.
+- Rebuilt theme motion as a layered, pointer-reactive system with theme-specific ambient movement, interactive hover feedback, a theme-aware desktop cursor, and transport-bar styling; Winter now has a moving snow-globe light field and snowfall.
+- Reworked the Android Theme Studio grid and labels, and centered the fullscreen toolbar within display safe areas in portrait and landscape.
+- Added automatic CI coverage for stacked `release/**` candidate branches and pull requests, so release-phase branches receive the same frontend, Rust, and Android checks.
+
 ### Fixed
 - Corrected the Arabic product name to **همزة** (Heh, U+0647) throughout user-visible Windows, Android, installer, metadata, and application UI surfaces. The misspelling shipped in v1.14.1 is retained only in historical release notes.
 - Windows installer upgrades remove the incorrectly named shortcuts from v1.14.1 and create the correctly named همزة shortcuts without changing the stable product name, executable, install directory, or package identifier.

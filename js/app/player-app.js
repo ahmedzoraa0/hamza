@@ -46,6 +46,8 @@ import {
   VIZ_MODES,
 } from '../modules/visualizer.js';
 import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
+import { createLyricsPanel } from '../modules/lyrics-panel.js';
+import { getVirtualRange } from '../modules/virtual-list.js';
 import { createPhase3Controller } from '../ui/phase3-controller.js';
 import {
   DEFAULT_SKIN,
@@ -54,6 +56,7 @@ import {
   sanitizeSkin,
   getSkinMeta,
 } from '../modules/themes-catalog.js';
+import { createThemeMotionController, MOTION_STORAGE_KEY, sanitizeThemeMotion } from '../modules/theme-motion.js';
 import {
   createMobileGestureController,
   decideGestureAxis,
@@ -180,6 +183,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         themeGalleryDarkBtn: document.getElementById('themeGalleryDarkBtn'),
         themeGalleryLightBtn: document.getElementById('themeGalleryLightBtn'),
         themeGalleryGrid: document.getElementById('themeGalleryGrid'),
+        themeMotionToggleBtn: document.getElementById('themeMotionToggleBtn'),
         setActiveSkinName: document.getElementById('setActiveSkinName'),
         pinWindowBtn: document.getElementById('pinWindowBtn'),
         openFolderBtn: document.getElementById('openFolderBtn'),
@@ -585,14 +589,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           cmdPip: 'Picture-in-Picture',
           cmdFullscreen: 'Fullscreen',
           cmdToggleTheme: 'Switch Light / Dark Mode',
-          cmdThemes: 'Theme Styles (16)...',
-          themesBtnTitle: 'Theme Studio (16 Styles)',
-          themesModalTitle: 'Theme Studio (16 Styles)',
-          themesModalSub: 'Choose from 16 distinct visual styles — including Minecraft, LEGO, Roblox, Arcade, Retro 95 & more — every style keeps همزة\'s signature green identity with Dark and Light modes.',
+          cmdThemes: 'Theme Styles (17)...',
+          themesBtnTitle: 'Theme Studio (17 Styles)',
+          themesModalTitle: 'Theme Studio (17 Styles)',
+          themesModalSub: 'Explore 17 curated worlds: the four seasons, classic games, creative materials, seasonal atmospheres and Ancient Egyptian Civilization — each with Dark and Light modes.',
           modeDark: 'Dark',
           modeLight: 'Light',
           setSkinLabel: 'Interface Style & Theme',
-          setSkinBtn: 'Choose Theme Style (16)...',
+          setSkinBtn: 'Choose Theme Style (17)...',
           skinAppliedNotice: 'Theme style: {name}',
           cmdToggleLang: 'Switch Language (عربي / EN)',
           cmdToggleSidebar: 'Show / Hide Playlist Sidebar',
@@ -1154,14 +1158,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           castSentNotice: 'جاري بث "{title}" على {device}.',
           castFailedNotice: 'تعذر البث إلى {device}: {err}',
           castBrowserUnsupported: 'بث المتصفح غير مدعوم هنا، استخدم اكتشاف الشاشات أو بث الواي فاي أو بث ويندوز اللاسلكي.',
-          cmdThemes: 'أشكال الثيمات (16)...',
-          themesBtnTitle: 'معرض الثيمات (16 شكلاً)',
-          themesModalTitle: 'معرض الثيمات (16 شكلاً)',
-          themesModalSub: 'اختر من بين 16 شكلاً وتصميماً مميزاً تشمل ماينكرافت وليجو وروبلوكس وأركيد وويندوز 95 والمزيد — مع الحفاظ على الهوية الخضراء والوضعين الداكن والفاتح.',
+          cmdThemes: 'أشكال الثيمات (17)...',
+          themesBtnTitle: 'معرض الثيمات (17 شكلاً)',
+          themesModalTitle: 'معرض الثيمات (17 شكلاً)',
+          themesModalSub: 'استكشف 17 عالماً بصرياً منتقى: الفصول الأربعة والألعاب الكلاسيكية والخامات الإبداعية والواجهات القديمة والحضارة المصرية القديمة، مع الوضعين الداكن والفاتح.',
           modeDark: 'داكن',
           modeLight: 'فاتح',
           setSkinLabel: 'شكل وتصميم الواجهة',
-          setSkinBtn: 'اختيار شكل الثيم (16)...',
+          setSkinBtn: 'اختيار شكل الثيم (17)...',
           skinAppliedNotice: 'تم تفعيل الثيم: {name}'
         }
       };
@@ -1186,6 +1190,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
+      let themeMotionController = null;
+      function syncThemeMotionButton(){if(!el.themeMotionToggleBtn)return;const on=state.themeMotionEnabled!==false;el.themeMotionToggleBtn.textContent=state.lang==='ar'?(on?'الحركة: مفعلة':'الحركة: متوقفة'):(on?'Motion: On':'Motion: Off');el.themeMotionToggleBtn.setAttribute('aria-pressed',String(on))}
+      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement);themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
       function syncActiveSkinReadout() {
         const meta = getSkinMeta(state.skin);
         const label = state.lang === 'ar' ? meta.nameAr : meta.nameEn;
@@ -1322,6 +1329,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       function applySkin(skinId, persist = true, broadcast = true) {
         state.skin = sanitizeSkin(skinId);
+        if(themeMotionController)themeMotionController.setTheme(state.skin);
         if (state.skin !== DEFAULT_SKIN) {
           document.documentElement.setAttribute('data-skin', state.skin);
         } else {
@@ -1389,6 +1397,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
 
         el.langToggleBtn.textContent = isAr ? 'EN' : 'عربي';
+        syncThemeMotionButton();
         el.searchInput.placeholder = t('searchPlaceholder');
         el.savePlNameInput.placeholder = t('playlistNamePlaceholder');
         el.subFontSearchInput.placeholder = t('subFontSearchPlaceholder');
@@ -3261,6 +3270,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function getCurrentTrack() {
         return state.currentKey ? state.allTracks.find((tItem) => tItem.key === state.currentKey) || null : null;
       }
+
+      const lyricsPanel = createLyricsPanel({
+        mediaEl: el.media,
+        getTrack: getCurrentTrack,
+        bridge: desktopBridge,
+        getLang: () => state.lang || 'en',
+        notify: (message) => showInfo(message),
+      });
+      void lyricsPanel;
 
       function getCurrentQueuePosition() {
         const queue = getModeQueue();
@@ -6061,14 +6079,27 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
-      function renderPlaylist() {
+      const PLAYLIST_VIRTUAL_THRESHOLD = 200;
+      const PLAYLIST_ROW_HEIGHT = 58; // 56px row + 2px inter-row gap
+      let lastRenderedVisibleQueue = null;
+      let playlistVirtualFrame = 0;
+      let playlistVirtualRenderedScrollTop = 0;
+
+      function renderPlaylist(visibleOverride = null) {
+        const previousScrollTop = el.playlistList.scrollTop;
         el.playlistList.innerHTML = '';
         if (state.allTracks.length === 0) {
+          lastRenderedVisibleQueue = null;
+          el.playlistList.classList.remove('is-virtualized');
+          playlistVirtualRenderedScrollTop = 0;
           el.playlistList.appendChild(el.emptyState);
           return;
         }
-        const visible = getVisibleQueue();
+        const visible = Array.isArray(visibleOverride) ? visibleOverride : getVisibleQueue();
+        lastRenderedVisibleQueue = visible;
         if (visible.length === 0) {
+          el.playlistList.classList.remove('is-virtualized');
+          playlistVirtualRenderedScrollTop = 0;
           const msg = document.createElement('div');
           msg.className = 'no-results';
           msg.textContent = state.searchQuery.trim()
@@ -6080,8 +6111,23 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
 
+        const isVirtualized = visible.length > PLAYLIST_VIRTUAL_THRESHOLD;
+        el.playlistList.classList.toggle('is-virtualized', isVirtualized);
+        const maxScrollTop = Math.max(0, visible.length * PLAYLIST_ROW_HEIGHT - el.playlistList.clientHeight);
+        const safeScrollTop = isVirtualized ? Math.min(previousScrollTop, maxScrollTop) : previousScrollTop;
+        const virtualRange = isVirtualized
+          ? getVirtualRange(visible.length, safeScrollTop, el.playlistList.clientHeight || Math.max(PLAYLIST_ROW_HEIGHT * 12, window.innerHeight * 0.6), PLAYLIST_ROW_HEIGHT, 10)
+          : { start: 0, end: visible.length, topPadding: 0, bottomPadding: 0 };
         const frag = document.createDocumentFragment();
-        visible.forEach((track, idx) => {
+        if (virtualRange.topPadding > 0) {
+          const spacer = document.createElement('div');
+          spacer.className = 'playlist-virtual-spacer';
+          spacer.setAttribute('aria-hidden', 'true');
+          spacer.style.height = `${virtualRange.topPadding}px`;
+          frag.appendChild(spacer);
+        }
+        visible.slice(virtualRange.start, virtualRange.end).forEach((track, localIdx) => {
+          const idx = virtualRange.start + localIdx;
           const isActive = track.key === state.currentKey;
           const isStarred = state.starredKeys.has(track.key);
           const isWatched = state.watchedKeys.has(track.key);
@@ -6094,6 +6140,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const row = document.createElement('div');
           row.className = `track-row${isActive ? ' is-active' : ''}${isWatched ? ' is-watched' : ''}`;
           row.dataset.key = track.key;
+          row.dataset.index = String(idx);
+          row.setAttribute('aria-posinset', String(idx + 1));
+          row.setAttribute('aria-setsize', String(visible.length));
           row.setAttribute('role', 'option');
           row.setAttribute('tabindex', '0');
           row.setAttribute('aria-selected', String(isActive));
@@ -6108,7 +6157,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           idxCell.className = 'track-index';
           idxCell.innerHTML = isActive
             ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
-            : String(idx + 1).padStart(2, '0');
+            : String(Number(row.dataset.index ?? idx) + 1).padStart(2, '0');
 
           const infoCell = document.createElement('span');
           infoCell.className = 'track-info';
@@ -6222,8 +6271,27 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           });
           frag.appendChild(row);
         });
+        if (virtualRange.bottomPadding > 0) {
+          const spacer = document.createElement('div');
+          spacer.className = 'playlist-virtual-spacer';
+          spacer.setAttribute('aria-hidden', 'true');
+          spacer.style.height = `${virtualRange.bottomPadding}px`;
+          frag.appendChild(spacer);
+        }
         el.playlistList.appendChild(frag);
+        if (el.playlistList.scrollTop !== safeScrollTop) el.playlistList.scrollTop = safeScrollTop;
+        playlistVirtualRenderedScrollTop = safeScrollTop;
       }
+
+      el.playlistList.addEventListener('scroll', () => {
+        if (!lastRenderedVisibleQueue || lastRenderedVisibleQueue.length <= PLAYLIST_VIRTUAL_THRESHOLD) return;
+        if (Math.abs(el.playlistList.scrollTop - playlistVirtualRenderedScrollTop) < 1) return;
+        if (playlistVirtualFrame) return;
+        playlistVirtualFrame = requestAnimationFrame(() => {
+          playlistVirtualFrame = 0;
+          if (lastRenderedVisibleQueue) renderPlaylist(lastRenderedVisibleQueue);
+        });
+      }, { passive: true });
 
       let pointerDragSuppressClickUntil = 0;
 
@@ -6363,10 +6431,19 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (idxCell) {
             idxCell.innerHTML = isActive
               ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
-              : String(idx + 1).padStart(2, '0');
+              : String(Number(row.dataset.index ?? idx) + 1).padStart(2, '0');
           }
           if (isActive && scrollIntoView) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
+        if (scrollIntoView && !el.playlistList.querySelector('.track-row.is-active') &&
+            lastRenderedVisibleQueue?.length > PLAYLIST_VIRTUAL_THRESHOLD) {
+          const activeIndex = lastRenderedVisibleQueue.findIndex((track) => track.key === state.currentKey);
+          if (activeIndex >= 0) {
+            el.playlistList.scrollTop = activeIndex * PLAYLIST_ROW_HEIGHT;
+            renderPlaylist(lastRenderedVisibleQueue);
+            el.playlistList.querySelector('.track-row.is-active')?.scrollIntoView({ block: 'nearest' });
+          }
+        }
       }
 
       function updateTrackRowDuration(trackKey, duration) {
@@ -7783,6 +7860,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       if (el.themeGalleryLightBtn) {
         el.themeGalleryLightBtn.addEventListener('click', () => applyTheme('light', true, true));
       }
+      if(el.themeMotionToggleBtn)el.themeMotionToggleBtn.addEventListener('click',()=>applyThemeMotion(!state.themeMotionEnabled,true,true));
       el.langToggleBtn.addEventListener('click', () => applyLanguage(state.lang === 'ar' ? 'en' : 'ar', true));
       el.vizModeBtns.forEach((btn) =>
         btn.addEventListener('click', () => {
@@ -8727,6 +8805,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             updatePlayButtonUI();
           } else if (action === 'prev') playPreviousTrack();
           else if (action === 'next') playNextTrack(true, false);
+          else if (action === 'seek-backward') skipBySeconds(-5);
+          else if (action === 'seek-forward') skipBySeconds(5);
         }
 
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
@@ -9161,6 +9241,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             } else if (msg.type === 'aaz-apply-prefs') {
               if (msg.theme) applyTheme(msg.theme, false, false);
               if (msg.skin) applySkin(msg.skin, false, false);
+              if(typeof msg.themeMotionEnabled==='boolean')applyThemeMotion(msg.themeMotionEnabled,false,false);
               if (msg.lang) applyLanguage(msg.lang, false, false);
               if (msg.subtitleStyle) updateSubtitleStyle(msg.subtitleStyle, false, false);
             } else if (msg.type === 'aaz-shell-mini-state') {
@@ -9188,12 +9269,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         // Apply saved Theme, Visual Skin, Language (RTL/LTR), Visualizer Style & Subtitle Styling
         let savedTheme = 'dark';
         let savedSkin = DEFAULT_SKIN;
+        let savedThemeMotion = true;
         let savedLang = 'en';
         let savedViz = 'spectrum';
         let savedVizPrefs = null;
         try {
           savedTheme = localStorage.getItem('aaz_theme') || 'dark';
           savedSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+          savedThemeMotion = sanitizeThemeMotion(localStorage.getItem(MOTION_STORAGE_KEY) || 'on');
           savedLang = localStorage.getItem('aaz_lang') || 'en';
           savedViz = localStorage.getItem('aaz_viz_mode') || 'spectrum';
           const savedVizPrefsRaw = localStorage.getItem('aaz_viz_prefs');
@@ -9213,6 +9296,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         syncSubtitleControlsUI();
         applyTheme(savedTheme, false, false);
         applySkin(savedSkin, false, false);
+        applyThemeMotion(savedThemeMotion, false, false);
         state.vizPrefs = sanitizeVizPrefs(savedVizPrefs);
         setVizMode(savedViz, false);
         syncVizPickerUI();

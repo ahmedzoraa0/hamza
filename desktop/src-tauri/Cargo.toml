@@ -25,6 +25,7 @@ getrandom = "0.2"
 minisign-verify = "0.2"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+lofty = "0.25.5"
 tauri-plugin-single-instance = "2"
 rfd = "0.15"
 

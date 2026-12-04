@@ -1,6 +1,6 @@
 /**
- * Hamza Theme Studio Catalog — 16 Distinct Green-Identity Visual Themes (Dark + Light = 32 Modes).
- * Every theme keeps Hamza's signature green primary brand identity while dramatically transforming
+ * Hamza Theme Studio Catalog — 17 Distinct Visual Themes (Dark + Light = 34 Modes).
+ * Themes range from signature green identity to seasonal and atmospheric palettes while transforming
  * surface materials, supporting accent palettes, box geometry, borders, shadows, controls & typography.
  */
 
@@ -36,15 +36,6 @@ export const SKINS = Object.freeze([
     tagAr: 'مكعبات',
   }),
   Object.freeze({
-    id: 'roblox',
-    nameEn: 'Roblox Studio',
-    nameAr: 'روبلوكس ستوديو',
-    descEn: 'Clean Studio charcoal & crisp white blocks, bold emerald Play button & cobalt accents',
-    descAr: 'واجهة ستوديو عصرية بكتل واضحة وزر تشغيل أخضر بارز ولمسات زرقاء',
-    tagEn: 'Blox UI',
-    tagAr: 'ألعاب',
-  }),
-  Object.freeze({
     id: 'mario',
     nameEn: 'Super Arcade 16-Bit',
     nameAr: 'سوبر أركيد 16-Bit',
@@ -61,15 +52,6 @@ export const SKINS = Object.freeze([
     descAr: 'سطح مكتب تسعينياتي حقيقي بنوافذ رمادية ثلاثية الأبعاد وحواف حادة',
     tagEn: 'Classic OS',
     tagAr: 'ويندوز 95',
-  }),
-  Object.freeze({
-    id: 'arcade',
-    nameEn: 'Game Boy LCD',
-    nameAr: 'جيم بوي كلاسيك',
-    descEn: '4-shade olive dot-matrix LCD screen in Light Mode & neon arcade cabinet in Dark Mode',
-    descAr: 'شاشة جيم بوي خضراء زيتونية بنقط الشاشة في الفاتح وخزانة أركيد في الداكن',
-    tagEn: 'Handheld',
-    tagAr: 'أركيد',
   }),
   Object.freeze({
     id: 'terminal',
@@ -90,29 +72,20 @@ export const SKINS = Object.freeze([
     tagAr: 'مستقبلي',
   }),
   Object.freeze({
-    id: 'brutalist',
-    nameEn: 'Neo-Brutalist Pop',
-    nameAr: 'بروتاليزم جريء',
-    descEn: 'Bold warm poster cream, thick 3px ink frames, hard 5px shadows, green & acid-yellow pop',
-    descAr: 'حدود سوداء سميكة وظلال صلبة بارزة مع تباين قوي ولمسات خضراء وصفراء',
-    tagEn: 'Bold Pop',
-    tagAr: 'جريء',
-  }),
-  Object.freeze({
     id: 'hifi',
-    nameEn: 'Hi-Fi Stereo Deck',
+    nameEn: 'Hi-Fi Stereo',
     nameAr: 'جهاز استوديو Hi-Fi',
-    descEn: 'Brushed silver/gunmetal faceplate, walnut-brass trim, recessed green LCD & rotary dial',
-    descAr: 'واجهة معدنية مصقولة وإطار خشبي نحاسي وشاشة عرض خضراء غائرة',
+    descEn: 'Precision brushed-aluminium faceplate, warm walnut side panels, amber VU meters and tactile transport controls',
+    descAr: 'واجهة ألومنيوم مصقولة وجوانب من خشب الجوز ومؤشرات صوتية كهرمانية وأزرار تحكم دقيقة',
     tagEn: 'Hardware',
     tagAr: 'صوتيات',
   }),
   Object.freeze({
     id: 'glass',
-    nameEn: 'Aurora Frosted Glass',
-    nameAr: 'زجاجي ضبابي أورورا',
-    descEn: 'Translucent blurred acrylic panels floating over a luminous emerald-teal aurora backdrop',
-    descAr: 'ألواح زجاجية ضبابية شفافة تطفو فوق خلفية أورورا خضراء وزرقاء متوهجة',
+    nameEn: 'Aura Glass',
+    nameAr: 'أورا جلاس',
+    descEn: 'Layered translucent acrylic, responsive light refraction and a calm emerald glass atmosphere',
+    descAr: 'طبقات زجاجية شفافة وانكسارات ضوئية متفاعلة وأجواء زمردية هادئة',
     tagEn: 'Frosted',
     tagAr: 'زجاجي',
   }),
@@ -127,31 +100,21 @@ export const SKINS = Object.freeze([
   }),
   Object.freeze({
     id: 'clay',
-    nameEn: 'Soft Toy Clay 3D',
+    nameEn: 'Soft Toy Clay',
     nameAr: 'صلصال ناعم ثلاثي الأبعاد',
     descEn: 'Puffy 3D pillow buttons with glossy top highlights, plush curves & warm coral accents',
     descAr: 'أزرار منفوخة ناعمة ثلاثية الأبعاد بإضاءة لامعة وحواف دائرية مريحة',
     tagEn: 'Clay 3D',
     tagAr: 'مجسّم',
   }),
-  Object.freeze({
-    id: 'blueprint',
-    nameEn: 'CAD Blueprint',
-    nameAr: 'مخطط هندسي CAD',
-    descEn: 'Authentic architectural blueprint blue grid, dashed drafting rules & vibrant emerald controls',
-    descAr: 'ورق مخططات هندسية أزرق بشبكة إحداثيات دقيقة وأزرار خضراء واضحة',
-    tagEn: 'Drafting',
-    tagAr: 'هندسي',
-  }),
-  Object.freeze({
-    id: 'pebble',
-    nameEn: 'Botanical Pebble',
-    nameAr: 'طبيعي انسيابي',
-    descEn: 'Warm sandstone-linen surfaces, full-capsule pill controls, moss green & terracotta accents',
-    descAr: 'خلفية رملية دافئة وأزرار كبسولية دائرية بالكامل مع أخضر طبيعي ولمسات دافئة',
-    tagEn: 'Organic',
-    tagAr: 'انسيابي',
-  }),
+
+  Object.freeze({ id:'winter', nameEn:'Winter Glass', nameAr:'شتاء بلوري', descEn:'Glacial blue, frosted glass, crystalline edges and quiet snowfall', descAr:'أزرق جليدي وزجاج متجمد وحواف بلورية وتساقط ثلجي هادئ', tagEn:'Seasonal · Winter', tagAr:'موسمي · الشتاء' }),
+  Object.freeze({ id:'spring', nameEn:'Spring Bloom', nameAr:'ربيع مزهر', descEn:'Fresh botanical greens, blossom pinks, new leaves and gentle morning light', descAr:'أخضر نباتي نضر ووردي الأزهار وأوراق جديدة وضوء صباحي لطيف', tagEn:'Seasonal · Spring', tagAr:'موسمي · الربيع' }),
+  Object.freeze({ id:'summer', nameEn:'Summer Solstice', nameAr:'صيف مشمس', descEn:'Sun-warmed amber, ocean teal, radiant highlights and subtle heat haze', descAr:'كهرماني دافئ وتركواز بحري ولمعان شمسي وتموجات حرارية خفيفة', tagEn:'Seasonal · Summer', tagAr:'موسمي · الصيف' }),
+  Object.freeze({ id:'autumn', nameEn:'Autumn Ember', nameAr:'خريف نحاسي', descEn:'Copper, rust and maple tones with layered paper and warm wood textures', descAr:'نحاسي وقرميدي وألوان القيقب مع ملمس ورقي ودرجات خشبية دافئة', tagEn:'Seasonal · Autumn', tagAr:'موسمي · الخريف' }),
+  Object.freeze({ id:'roblox', nameEn:'Roblox Block Party', nameAr:'روبلوكس المكعبات', descEn:'Toy-block geometry, bold primary accents, beveled tiles and snap-together interactions', descAr:'هندسة مكعبات مرحة وألوان أساسية وبلاطات بارزة وتفاعلات تشبه تركيب القطع', tagEn:'Block World', tagAr:'عالم المكعبات' }),
+  Object.freeze({ id:'egyptian', nameEn:'Ancient Egyptian Civilization', nameAr:'الحضارة المصرية القديمة', descEn:'Papyrus, Nile blue, lapis lazuli, lotus, faience and carved architectural geometry', descAr:'بردي وأزرق النيل واللازورد واللوتس والخزف الأزرق وزخارف معمارية محفورة', tagEn:'Ancient World', tagAr:'حضارة عريقة' }),
+
 ]);
 
 export const SKIN_IDS = new Set(SKINS.map((s) => s.id));

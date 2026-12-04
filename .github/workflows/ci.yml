@@ -12,10 +12,12 @@ on:
       - 'bugfix/**'
       - 'fix/**'
       - 'chore/**'
+      - 'release/**'
   pull_request:
     branches:
       - main
       - master
+      - 'release/**'
 
 jobs:
   frontend-tests:

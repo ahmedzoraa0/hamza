@@ -761,6 +761,24 @@ class MainActivity : TauriActivity() {
         }
 
         @JavascriptInterface
+        fun getEmbeddedArtwork(callbackId: String, uriStr: String) {
+            if (!isValidCallbackId(callbackId) || !isSafeContentUri(uriStr)) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
+            val uri = Uri.parse(uriStr)
+            if (uri.authority != "media" || uri.path?.startsWith("/external/audio/albumart/") != true) {
+                resolveJsCallback(callbackId, "null")
+                return
+            }
+            ioExecutor.execute {
+                val dataUrl = mediaHelper.readMediaStoreArtwork(uri)
+                val literal = if (dataUrl != null) JSONObject.quote(dataUrl) else "null"
+                resolveJsCallback(callbackId, literal)
+            }
+        }
+
+        @JavascriptInterface
         fun readTextFile(callbackId: String, uriStr: String) {
             if (!isValidCallbackId(callbackId)) return
             if (!isSafeContentUri(uriStr)) {
@@ -968,7 +986,7 @@ class MainActivity : TauriActivity() {
             }
         }
 
-        // Phase 4: Dynamic System Bar Styling for All 16 Dark/Light Themes (R42)
+        // Phase 4: Dynamic System Bar Styling for All 21 Dark/Light Themes (R42)
         @JavascriptInterface
         fun setSystemBarStyle(bgHex: String, isLight: Boolean) {
             applySystemBarStyle(bgHex, isLight)
