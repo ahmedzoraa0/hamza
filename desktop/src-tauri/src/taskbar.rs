@@ -57,7 +57,7 @@ pub fn render_glyph_bgra(glyph: IconGlyph) -> Vec<u8> {
         }
     };
 
-    // High-contrast crisp off-white glyph with subtle AAZ mint tint for visibility on dark/light taskbar flyouts
+    // High-contrast crisp off-white glyph with subtle Hamza mint tint for visibility on dark/light taskbar flyouts
     let (fg_b, fg_g, fg_r, fg_a) = (0xF1u8, 0xF7u8, 0xEEu8, 0xFFu8);
 
     match glyph {

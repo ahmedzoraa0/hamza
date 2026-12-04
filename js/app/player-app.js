@@ -4897,7 +4897,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const dataUrl = canvas.toDataURL('image/png');
           const safeBase = (track.displayName || 'video').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60);
           const timeStamp = formatTime(el.media.currentTime || 0).replace(/:/g, '-');
-          const fileName = `AAZ_${safeBase}_${timeStamp}.png`;
+          const fileName = `همزة_${safeBase}_${timeStamp}.png`;
 
           // Brief shutter flash feedback
           el.videoSnapshotFlash.classList.remove('is-flashing');
