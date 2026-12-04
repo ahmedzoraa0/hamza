@@ -172,6 +172,7 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   mediaEl.addEventListener('emptied', onEmptied);
   toggle.hidden = false;
   applyLabels();
+  void loadTrack();
   const onTimeUpdate = () => { if (!panel.hidden) sync(mediaEl.currentTime || 0); };
   const onKeyDown = (event) => { if (event.key === 'Escape' && !panel.hidden) close(); };
   mediaEl.addEventListener('timeupdate', onTimeUpdate);
