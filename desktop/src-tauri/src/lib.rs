@@ -1829,9 +1829,12 @@ async fn aaz_read_folder(
     let folder = if already_authorized {
         requested_canon
     } else {
-        let initial_dir = requested_canon
-            .clone()
-            .or_else(|| requested.parent().filter(|p| p.is_dir()).map(Path::to_path_buf));
+        let initial_dir = requested_canon.clone().or_else(|| {
+            requested
+                .parent()
+                .filter(|p| p.is_dir())
+                .map(Path::to_path_buf)
+        });
         let title = if lang.as_deref().unwrap_or("en").eq_ignore_ascii_case("ar") {
             "اختر مجلد قائمة التشغيل المحفوظة"
         } else {
