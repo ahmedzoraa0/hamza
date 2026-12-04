@@ -716,7 +716,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     const taskbarAct = messaging.validateShellToTabMessage({
       type: 'aaz-taskbar-action',
-      action: 'toggle-play',
+      action: 'seek-forward',
     });
     assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'seek-forward' });
     assert.equal(
