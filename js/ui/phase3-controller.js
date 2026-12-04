@@ -327,6 +327,7 @@ export function createPhase3Controller(api) {
   let browseLoadToken = 0;
   let libraryScrollFrame = 0;
   let lastLibraryWindowKey = '';
+  let libraryVirtualItemCount = 0;
 
   function isAndroidBrowse() {
     // Android always browses folder by folder: a folder list first, then the files of the folder you open.
@@ -1043,6 +1044,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       sortBy: uiState.librarySort,
       folderPath: uiState.libraryFolderFilter,
     });
+    libraryVirtualItemCount = items.length;
 
     const frag = document.createDocumentFragment();
 
@@ -1785,14 +1787,8 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         if (libraryScrollFrame) return;
         libraryScrollFrame = requestAnimationFrame(() => {
           libraryScrollFrame = 0;
-          const items = libraryManager.queryItems({
-            search: uiState.librarySearch,
-            type: uiState.libraryType,
-            sortBy: uiState.librarySort,
-            folderPath: uiState.libraryFolderFilter,
-          });
-          if (items.length <= 120) return;
-          const range = getVirtualRange(items.length, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
+          if (api.desktopBridge?.isAndroid || libraryVirtualItemCount <= 120) return;
+          const range = getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
           const key = `${range.start}:${range.end}`;
           if (key !== lastLibraryWindowKey) renderLibrary();
         });
