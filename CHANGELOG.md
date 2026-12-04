@@ -9,6 +9,10 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 ### Fixed
 - Corrected the Arabic product name to **همزة** (Heh, U+0647) throughout user-visible Windows, Android, installer, metadata, and application UI surfaces. The misspelling shipped in v1.14.1 is retained only in historical release notes.
 - Windows installer upgrades remove the incorrectly named shortcuts from v1.14.1 and create the correctly named همزة shortcuts without changing the stable product name, executable, install directory, or package identifier.
+- Saved-playlist folder scans now require an existing folder grant or an explicit native folder-picker selection; imported backup paths are no longer read silently.
+- Android LAN casting now accepts only readable, user-granted `content://` media URIs; arbitrary filesystem paths and link-local metadata targets are blocked.
+- Android local content streaming uses a bounded worker pool and closes rejected clients; snapshot imports are capped at 32 MB, checked for a valid PNG signature, and failed pending MediaStore rows are cleaned up.
+
 
 ---
 
