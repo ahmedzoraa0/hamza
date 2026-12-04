@@ -1838,6 +1838,7 @@ async function main() {
     walkTextFiles(ROOT);
     const intentionalLegacyHits = [];
     const legacyReason = (rel, line) => {
+      if (rel.startsWith('desktop/app/')) return 'generated frontend mirror; canonical root source is scanned separately and CI syncs this directory from it';
       if (rel === 'CHANGELOG.md') return 'historical release notes; do not rewrite past release history';
       if (rel === 'tests/run-tests.cjs') return 'legacy backup fixtures, negative assertions, and compatibility tests';
       if (rel === 'desktop/src-tauri/windows/hooks.nsh' && line.includes('حمزة.lnk')) return 'remove shortcuts created by the misspelled v1.14.1 installer';
