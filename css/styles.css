@@ -4714,7 +4714,7 @@
       pointer-events: none;
     }
 
-    .track-row.lib-track-row:not(.lib-browse-folder) {
+    .track-row.lib-track-row-flat {
       grid-template-columns: 24px 42px minmax(0, 1fr) auto;
     }
 

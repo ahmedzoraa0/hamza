@@ -1129,7 +1129,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       const idx = virtualRange.start + localIdx;
       const isActive = Boolean(activeNormPath && item.fullPath && norm(item.fullPath) === activeNormPath);
       const row = document.createElement('div');
-      row.className = `track-row lib-track-row${isActive ? ' is-active' : ''}`;
+      row.className = `track-row lib-track-row lib-track-row-flat${isActive ? ' is-active' : ''}`;
       row.setAttribute('role', 'option');
       row.setAttribute('tabindex', '0');
       row.setAttribute('aria-selected', String(isActive));
