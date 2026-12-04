@@ -74,6 +74,7 @@ async function main() {
   const mediaRefMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/media-ref.js')).href);
   const desktopBridgeMod = await import(pathToFileURL(path.join(ROOT, 'js/core/desktop-bridge.js')).href);
   const mobileGesturesMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/mobile-gestures.js')).href);
+  const virtualListMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/virtual-list.js')).href);
 
   // 1. JS Syntax Validation
   await runTest('All ES module files in js/ pass Node syntax check', () => {
@@ -530,6 +531,20 @@ async function main() {
     assert.ok(controller.includes("libSortArtist: 'الفنان'"));
     assert.ok(controller.includes('if (item.artist) subParts.push(item.artist);'));
     assert.ok(controller.includes('if (item.album) subParts.push(item.album);'));
+  });
+
+  await runTest('Virtual list window: clamps ranges and preserves top/bottom spacer geometry', () => {
+    const small = virtualListMod.getVirtualRange(10, 0, 600, 60, 8);
+    assert.deepEqual(small, { start: 0, end: 10, topPadding: 0, bottomPadding: 0 });
+    const middle = virtualListMod.getVirtualRange(1000, 6000, 600, 60, 8);
+    assert.equal(middle.start, 92);
+    assert.equal(middle.end, 118);
+    assert.equal(middle.topPadding, 5520);
+    assert.equal(middle.bottomPadding, 52920);
+    const clamped = virtualListMod.getVirtualRange(5, 99999, 1, 60, 1000);
+    assert.equal(clamped.start, 0);
+    assert.equal(clamped.end, 5);
+    assert.equal(clamped.bottomPadding, 0);
   });
 
   // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync

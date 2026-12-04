@@ -26,6 +26,7 @@ import {
 } from '../modules/settings-manager.js';
 import { formatTime, formatBytes, formatRelativeDate } from '../utils/time-utils.js';
 import { ErrorCategory } from '../utils/error-handler.js';
+import { getVirtualRange } from '../modules/virtual-list.js';
 
 const P3_I18N = {
   en: {
@@ -324,6 +325,8 @@ export function createPhase3Controller(api) {
   const libraryNav = createLibraryNavigator();
   const browseLevel = { loading: false, error: '', folders: [], files: [] };
   let browseLoadToken = 0;
+  let libraryScrollFrame = 0;
+  let lastLibraryWindowKey = '';
 
   function isAndroidBrowse() {
     // Android always browses folder by folder: a folder list first, then the files of the folder you open.
@@ -929,6 +932,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
      ------------------------------------------------------------------------- */
   function renderLibrary() {
     if (!dom.libList) return;
+    const previousScrollTop = dom.libList.scrollTop;
     const folders = libraryManager.getFolders();
     if (api.desktopBridge?.isAndroid) uiState.libraryFolderFilter = '';
 
@@ -1098,7 +1102,23 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     const norm = api.normalizeFsPath || ((p) => String(p || '').toLowerCase());
     const activeNormPath = currentTrack?.fullPath ? norm(currentTrack.fullPath) : '';
 
-    items.forEach((item, idx) => {
+    const rowHeight = 60;
+    const maxScrollTop = Math.max(0, items.length * rowHeight - dom.libList.clientHeight);
+    const safeScrollTop = Math.min(previousScrollTop, maxScrollTop);
+    if (safeScrollTop !== previousScrollTop) dom.libList.scrollTop = safeScrollTop;
+    const virtualRange = items.length > 120
+      ? getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
+      : { start: 0, end: items.length, topPadding: 0, bottomPadding: 0 };
+    if (virtualRange.topPadding > 0) {
+      const spacer = document.createElement('div');
+      spacer.className = 'lib-virtual-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.height = `${virtualRange.topPadding}px`;
+      frag.appendChild(spacer);
+    }
+
+    items.slice(virtualRange.start, virtualRange.end).forEach((item, localIdx) => {
+      const idx = virtualRange.start + localIdx;
       const isActive = Boolean(activeNormPath && item.fullPath && norm(item.fullPath) === activeNormPath);
       const row = document.createElement('div');
       row.className = `track-row lib-track-row${isActive ? ' is-active' : ''}`;
@@ -1176,7 +1196,17 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       frag.appendChild(row);
     });
 
+    if (virtualRange.bottomPadding > 0) {
+      const spacer = document.createElement('div');
+      spacer.className = 'lib-virtual-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.height = `${virtualRange.bottomPadding}px`;
+      frag.appendChild(spacer);
+    }
+
     dom.libList.replaceChildren(frag);
+    dom.libList.scrollTop = safeScrollTop;
+    lastLibraryWindowKey = `${virtualRange.start}:${virtualRange.end}`;
     updateCounts();
   }
 
@@ -1750,6 +1780,24 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         renderLibrary();
       });
     });
+    if (dom.libList) {
+      dom.libList.addEventListener('scroll', () => {
+        if (libraryScrollFrame) return;
+        libraryScrollFrame = requestAnimationFrame(() => {
+          libraryScrollFrame = 0;
+          const items = libraryManager.queryItems({
+            search: uiState.librarySearch,
+            type: uiState.libraryType,
+            sortBy: uiState.librarySort,
+            folderPath: uiState.libraryFolderFilter,
+          });
+          if (items.length <= 120) return;
+          const range = getVirtualRange(items.length, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
+          const key = `${range.start}:${range.end}`;
+          if (key !== lastLibraryWindowKey) renderLibrary();
+        });
+      }, { passive: true });
+    }
     if (dom.libSortBtn) {
       const sortOrder = ['name', 'date', 'duration', 'artist', 'album', 'year'];
       dom.libSortBtn.addEventListener('click', () => {

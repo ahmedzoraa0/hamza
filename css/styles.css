@@ -4700,6 +4700,18 @@
     .track-row.lib-track-row {
       grid-template-columns: 24px minmax(0, 1fr) auto;
       padding: 6px 9px 7px 9px;
+      height: 58px;
+      min-height: 58px;
+      max-height: 58px;
+      margin-top: 2px;
+      overflow: hidden;
+    }
+
+    .lib-virtual-spacer {
+      display: block;
+      width: 100%;
+      min-height: 1px;
+      pointer-events: none;
     }
 
     /* Browse file rows have no icon cell: info, duration, queue-button */
