@@ -2175,7 +2175,6 @@ async fn aaz_get_embedded_lyrics(
     Ok(None)
 }
 
-
 #[tauri::command]
 async fn aaz_find_nearby_subtitle(
     state: State<'_, AppState>,
