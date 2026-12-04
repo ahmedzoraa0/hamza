@@ -2487,6 +2487,33 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
   });
 
+  await runTest('Android Mini Player: use in-app HUD without desktop window commands', async () => {
+    const layoutMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/window-layout.js')).href);
+    const mem = createMemoryStorage();
+    const manager = storageMod.createStorageManager(mem);
+    const calls = [];
+    const layout = layoutMod.createWindowLayoutManager({
+      storageManager: manager,
+      desktopBridge: {
+        isAndroid: true,
+        setMiniMode: async () => { calls.push('desktop-mini-command'); throw new Error('desktop command unavailable'); },
+        getWindowGeometry: async () => { calls.push('desktop-geometry'); throw new Error('desktop geometry unavailable'); },
+      },
+    });
+    const entered = await layout.setMiniMode(true, true);
+    assert.equal(entered.ok, true);
+    assert.equal(entered.enabled, true);
+    assert.equal(entered.alwaysOnTop, false);
+    assert.equal(layout.isMiniActive(), true);
+    assert.deepEqual(calls, [], 'Android must not invoke desktop-only window APIs');
+    assert.equal(await layout.resizeMiniPreset(640, 360), true);
+    const exited = await layout.setMiniMode(false);
+    assert.equal(exited.ok, true);
+    assert.equal(exited.enabled, false);
+    assert.equal(layout.isMiniActive(), false);
+    assert.deepEqual(calls, [], 'Android Mini Player remains an in-app mode');
+  });
+
   await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
     const phase3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
     const layout = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
