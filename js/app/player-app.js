@@ -3289,7 +3289,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       let lyricsOverlayHost = null;
       function syncLyricsFullscreenPlacement() {
         const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
-          (state.electronFsFallback && !el.videoFrame.hidden ? el.videoFrame : null);
+          (state.electronFsFallback ? el.mediaStage : null);
         if (fullscreenHost) {
           if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
           fullscreenHost.append(lyricsToggle, lyricsDialog);
