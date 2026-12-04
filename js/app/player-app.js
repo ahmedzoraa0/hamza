@@ -6109,7 +6109,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const maxScrollTop = Math.max(0, visible.length * PLAYLIST_ROW_HEIGHT - el.playlistList.clientHeight);
         const safeScrollTop = isVirtualized ? Math.min(previousScrollTop, maxScrollTop) : previousScrollTop;
         const virtualRange = isVirtualized
-          ? getVirtualRange(visible.length, safeScrollTop, el.playlistList.clientHeight, PLAYLIST_ROW_HEIGHT, 10)
+          ? getVirtualRange(visible.length, safeScrollTop, el.playlistList.clientHeight || Math.max(PLAYLIST_ROW_HEIGHT * 12, window.innerHeight * 0.6), PLAYLIST_ROW_HEIGHT, 10)
           : { start: 0, end: visible.length, topPadding: 0, bottomPadding: 0 };
         const frag = document.createDocumentFragment();
         if (virtualRange.topPadding > 0) {
