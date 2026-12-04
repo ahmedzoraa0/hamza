@@ -2558,8 +2558,6 @@ html[dir="rtl"][data-skin="pebble"] {
   box-shadow: 0 0 14px var(--accent-soft), inset 0 0 0 3px rgba(255,255,255,.12);
   pointer-events: none; opacity: 0; transition: width 150ms ease, height 150ms ease, border-radius 150ms ease, opacity 150ms ease;
 }
-.theme-custom-cursor, .theme-custom-cursor body, .theme-custom-cursor body * { cursor: none !important; }
-.theme-custom-cursor .theme-atmosphere__cursor { opacity: .9; }
 .theme-atmosphere__cursor.is-interactive { width: 39px; height: 39px; border-radius: 11px; }
 .theme-particle {
   position:absolute; top:-12vh; display:block; font-size:var(--particle-size); opacity:var(--particle-opacity);
@@ -2697,7 +2695,6 @@ html[dir="rtl"][data-skin="pebble"] {
 .theme-atmosphere__cursor{position:fixed;z-index:10050;left:0;top:0;width:20px;height:20px;border:1px solid color-mix(in srgb,var(--accent) 78%,white 22%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 13%,transparent),transparent 72%);box-shadow:0 0 5px color-mix(in srgb,var(--accent) 24%,transparent);pointer-events:none;opacity:.68;transform:translate3d(-50%,-50%,0);transition:width 140ms ease,height 140ms ease,opacity 140ms ease}
 .theme-atmosphere__cursor[hidden]{display:none!important}
 .theme-atmosphere__cursor.is-interactive{width:24px;height:24px;border-radius:50%;opacity:.82}
-.theme-custom-cursor,.theme-custom-cursor body,.theme-custom-cursor body *{cursor:auto!important}
 :root[data-motion="off"] .theme-atmosphere{display:none!important}
 
 /* Static transport styling is independent from the Motion switch. */
