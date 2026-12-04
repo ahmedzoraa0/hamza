@@ -6923,8 +6923,8 @@ html.is-android.is-android-landscape .video-frame.is-hud-visible .video-toolbar 
 
 
 /* Fullscreen lyrics are moved into the active top-layer element. */
-:is(.video-frame,.audio-stage) > .lyrics-floating-toggle{position:absolute;z-index:80;inset-inline-end:18px;bottom:18px}
-:is(.video-frame,.audio-stage) > .lyrics-panel{position:absolute;z-index:81;inset-inline-end:18px;bottom:72px;width:min(420px,calc(100% - 28px))}
+:is(.media-stage,.video-frame,.audio-stage) > .lyrics-floating-toggle{position:absolute;z-index:80;inset-inline-end:18px;bottom:18px}
+:is(.media-stage,.video-frame,.audio-stage) > .lyrics-panel{position:absolute;z-index:81;inset-inline-end:18px;bottom:72px;width:min(420px,calc(100% - 28px))}
 .lyrics-panel{border-color:var(--border-strong)}
 .lyrics-panel-head{background:var(--bg-surface);border-bottom:1px solid var(--border-hairline)}
 .lyrics-tab.is-active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-border)}
