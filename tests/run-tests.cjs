@@ -2484,7 +2484,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(motion.sanitizeThemeMotion('off'), false);
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
-    assert.deepEqual(new Set(motion.THEME_MOTION_IDS), new Set(themesCatalog.SKINS.map((skin) => skin.id)), 'every catalog theme must have a motion identity');
+    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
   });
 
   await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
