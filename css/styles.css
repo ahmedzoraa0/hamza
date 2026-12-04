@@ -6943,6 +6943,6 @@ html.is-android.is-android-landscape .video-frame.is-hud-visible .video-toolbar 
 .settings-modal-card .settings-row:hover{background:var(--bg-surface-hover)}
 .settings-modal-card .settings-label{color:var(--text-primary);font-weight:650}
 .settings-modal-card .settings-sub{color:var(--text-muted);line-height:1.55}
-.settings-modal-card .settings-control select,.settings-modal-card .settings-control input:not([type="checkbox"]):not([type="range"]){min-height:34px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-inset);color:var(--text-primary)}
+.settings-modal-card .settings-control select,.settings-modal-card .settings-control .p3-select,.settings-modal-card .settings-control input:not([type="checkbox"]):not([type="range"]){min-height:34px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-inset);color:var(--text-primary)}
 .settings-modal-card input[type="checkbox"],.settings-modal-card input[type="range"]{accent-color:var(--accent)}
 @media(max-width:700px){.settings-modal-card .settings-body{padding:12px}.settings-modal-card .settings-group{padding:11px}.settings-modal-card .settings-row{align-items:flex-start;flex-wrap:wrap}.settings-modal-card .settings-control{max-width:100%}}
