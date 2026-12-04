@@ -43,8 +43,8 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   let activeTab = 'lyrics', currentKey = '', data = { lyrics: '', translation: '' }, parsed = { timed: false, lines: [] }, activeIndex = -1;
   const lang = () => getLang() === 'ar' ? 'ar' : 'en';
   const labels = {
-    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', noTrack:'No track selected', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Search in browser', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
-    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', noTrack:'لا يوجد ملف قيد التشغيل', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'بحث في المتصفح', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
+    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', noTrack:'No track selected', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Search in browser', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', noTrack:'No track is selected.', audioOnly:'Lyrics are available for audio tracks. Switch to an audio track to use this panel.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
+    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', noTrack:'لا يوجد ملف قيد التشغيل', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'بحث في المتصفح', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', noTrack:'لا يوجد ملف محدد حاليًا.', audioOnly:'الكلمات متاحة للملفات الصوتية. انتقل إلى ملف صوتي لاستخدام هذه النافذة.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
   };
   const t = (key) => labels[lang()][key] || labels.en[key];
   const getKey = (track) => String(track?.key || track?.fullPath || track?.path || track?.filePath || track?.name || '');
