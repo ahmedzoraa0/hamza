@@ -117,17 +117,6 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
     const layout = loadLayout();
     const miniPrefs = { ...DEFAULT_WINDOW_LAYOUT.mini, ...(layout.mini || {}) };
 
-    // Android has no resizable Tauri desktop window. Keep Mini Player as an in-app compact HUD
-    // instead of invoking the desktop-only aaz_set_mini_mode command (which rejects on Android).
-    if (desktopBridge?.isAndroid) {
-      miniPrefs.alwaysOnTop = false;
-      persistLayout((wl) => {
-        wl.mini = { ...miniPrefs };
-      });
-      isMiniActive = next;
-      return { enabled: isMiniActive, alwaysOnTop: false, ok: true };
-    }
-
     if (typeof alwaysOnTopOverride === 'boolean') {
       miniPrefs.alwaysOnTop = alwaysOnTopOverride;
       persistLayout((wl) => {
@@ -216,18 +205,6 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
     if (!isMiniActive) return false;
     const targetW = Math.min(960, Math.max(320, Math.round(Number(width) || 480)));
     const targetH = Math.min(640, Math.max(160, Math.round(Number(height) || 270)));
-    if (desktopBridge?.isAndroid) {
-      persistLayout((wl) => {
-        wl.mini = {
-          ...DEFAULT_WINDOW_LAYOUT.mini,
-          ...(wl.mini || {}),
-          width: targetW,
-          height: targetH,
-          alwaysOnTop: false,
-        };
-      });
-      return true;
-    }
     const layout = loadLayout();
     const miniPrefs = {
       ...DEFAULT_WINDOW_LAYOUT.mini,
