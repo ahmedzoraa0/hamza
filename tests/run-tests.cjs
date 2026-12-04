@@ -1800,6 +1800,11 @@ async function main() {
     assert.ok(installerHooks.includes('Delete "$DESKTOP\\حمزة.lnk"'), 'upgrade must remove the legacy Desktop shortcut');
     const rustSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
     assert.ok(rustSource.includes('همزة Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
+    const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn aaz_read_folder('), rustSource.indexOf('async fn aaz_read_text_file('));
+    assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
+    assert.ok(rustFolderReader.includes('pick_folder()'), 'ungranted saved-folder paths must require a native folder picker');
+    const bridgeSource = fs.readFileSync(path.join(ROOT, 'js/core/desktop-bridge.js'), 'utf8');
+    assert.ok(bridgeSource.includes("lang: win.document?.documentElement?.lang || 'en'"), 'saved-folder permission picker must receive the current UI language');
     assert.ok(!rustSource.includes('AAZ Cast'), 'native LAN receiver UI must not expose the legacy brand');
     const phase3Source = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
     assert.ok(!phase3Source.includes('AAZ Desktop App'), 'English library copy must not expose the legacy brand');
