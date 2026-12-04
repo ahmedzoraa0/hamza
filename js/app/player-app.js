@@ -6082,12 +6082,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const previousScrollTop = el.playlistList.scrollTop;
         el.playlistList.innerHTML = '';
         if (state.allTracks.length === 0) {
+          lastRenderedVisibleQueue = null;
+          el.playlistList.classList.remove('is-virtualized');
+          playlistVirtualRenderedScrollTop = 0;
           el.playlistList.appendChild(el.emptyState);
           return;
         }
         const visible = Array.isArray(visibleOverride) ? visibleOverride : getVisibleQueue();
         lastRenderedVisibleQueue = visible;
         if (visible.length === 0) {
+          el.playlistList.classList.remove('is-virtualized');
+          playlistVirtualRenderedScrollTop = 0;
           const msg = document.createElement('div');
           msg.className = 'no-results';
           msg.textContent = state.searchQuery.trim()
@@ -6419,7 +6424,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (idxCell) {
             idxCell.innerHTML = isActive
               ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
-              : String(idx + 1).padStart(2, '0');
+              : String(Number(row.dataset.index ?? idx) + 1).padStart(2, '0');
           }
           if (isActive && scrollIntoView) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
