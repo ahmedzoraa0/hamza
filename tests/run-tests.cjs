@@ -1212,6 +1212,7 @@ async function main() {
     const mediaHelperKt = fs.readFileSync(path.join(nativeDir, 'AazMediaHelper.kt'), 'utf8');
     assert.ok(mediaHelperKt.includes('MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024'), 'Android snapshot decoding must have a strict memory cap');
     assert.ok(mediaHelperKt.includes('PNG_SIGNATURE'), 'Android snapshot saving must validate PNG content');
+    assert.ok(mediaHelperKt.includes('p{L}') && mediaHelperKt.includes('همزة-snapshot.png'), 'Android snapshot filenames must preserve the Arabic brand in Unicode-safe filenames');
     const castHelperKt = fs.readFileSync(path.join(nativeDir, 'AazCastHelper.kt'), 'utf8');
     assert.ok(!castHelperKt.includes('a == 169 && b == 254'), 'Android DLNA SSRF guard must block link-local metadata addresses');
     assert.ok(castHelperKt.includes('mediaUri.scheme == "content"') && castHelperKt.includes('openAssetFileDescriptor(mediaUri'), 'Android LAN casting must require an app-readable SAF/MediaStore URI');
