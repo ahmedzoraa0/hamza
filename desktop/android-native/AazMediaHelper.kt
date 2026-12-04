@@ -481,7 +481,7 @@ class AazMediaHelper(
     }
 
     /**
-     * Phase 1 (R25): Save video snapshot PNG into Pictures/AZ0 using MediaStore (API 29+) or Pictures dir.
+     * Phase 1 (R25): Save video snapshot PNG into Pictures/همزة using MediaStore (API 29+) or Pictures dir.
      */
     fun saveSnapshotPng(dataBase64: String, suggestedName: String): JSONObject {
         val cleanName = suggestedName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "aaz-snapshot.png" }

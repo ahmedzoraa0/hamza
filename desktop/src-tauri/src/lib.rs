@@ -3558,7 +3558,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{safe_title} — AAZ Cast</title>
+<title>{safe_title} — همزة Cast</title>
 <style>
   *{{box-sizing:border-box;margin:0;padding:0}}
   html,body{{width:100%;height:100%;background:#040806;color:#edf5ef;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}}
@@ -3572,7 +3572,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 </head>
 <body>
   <div class="wrap">
-    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>AAZ Cast — {safe_title}</span></div></div>
+    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة Cast — {safe_title}</span></div></div>
     <video id="v" controls autoplay playsinline crossorigin="anonymous" src="/media?token={safe_token}">{track_tag}</video>
   </div>
   <script>

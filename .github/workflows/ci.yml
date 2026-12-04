@@ -168,7 +168,7 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           echo "Using Android build-tools: $BUILD_TOOLS"
           ALIGNED_APK="$RUNNER_TEMP/aaz-aligned.apk"
-          SIGNED_APK="android-out/AAZ-Player-Android-Preview.apk"
+          SIGNED_APK="android-out/Hamza-Android-Preview.apk"
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KEYSTORE" \
@@ -184,7 +184,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aaz-player-android-preview-apk
-          path: desktop/android-out/AAZ-Player-Android-Preview.apk
+          path: desktop/android-out/Hamza-Android-Preview.apk
           if-no-files-found: error
 
   # Opt-in compile check for the Media3 native player (Kotlin + FFmpeg decoder). Manual only: Actions -> CI -> Run workflow.
