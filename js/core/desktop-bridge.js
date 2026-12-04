@@ -360,7 +360,7 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       if (isAndroid && getAndroidNative() && String(folderPath || '').startsWith('content://')) {
         return callAndroidAsync((native, cbId) => native.readFolder(cbId, String(folderPath)));
       }
-      return invoke('aaz_read_folder', { folderPath });
+      return invoke('aaz_read_folder', { folderPath, lang: win.document?.documentElement?.lang || 'en' });
     },
     readTextFile: (filePath) => {
       if (isAndroid && getAndroidNative() && String(filePath || '').startsWith('content://')) {

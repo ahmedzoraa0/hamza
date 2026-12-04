@@ -1809,19 +1809,59 @@ async fn aaz_select_files() -> Result<Option<InspectResult>, String> {
 async fn aaz_read_folder(
     state: State<'_, AppState>,
     folder_path: String,
+    lang: Option<String>,
 ) -> Result<Option<FolderResult>, String> {
+    let requested = PathBuf::from(folder_path.trim());
+    if requested.as_os_str().is_empty() {
+        return Ok(None);
+    }
+
+    let requested_canon = fs::canonicalize(&requested).ok().filter(|p| p.is_dir());
+    let already_authorized = if let Some(ref canon) = requested_canon {
+        let dirs = state.authorized_dirs.lock().map_err(|e| e.to_string())?;
+        dirs.iter().any(|dir| canon.starts_with(dir))
+    } else {
+        false
+    };
+
+    // Saved playlist paths can come from an imported backup. Never scan an ungranted
+    // directory silently: ask the user to choose a folder through the native picker.
+    let folder = if already_authorized {
+        requested_canon
+    } else {
+        let initial_dir = requested_canon
+            .clone()
+            .or_else(|| requested.parent().filter(|p| p.is_dir()).map(Path::to_path_buf));
+        let title = if lang.as_deref().unwrap_or("en").eq_ignore_ascii_case("ar") {
+            "اختر مجلد قائمة التشغيل المحفوظة"
+        } else {
+            "Choose the saved playlist folder"
+        };
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = rfd::FileDialog::new().set_title(title);
+            if let Some(dir) = initial_dir {
+                dialog = dialog.set_directory(dir);
+            }
+            dialog.pick_folder()
+        })
+        .await
+        .ok()
+        .flatten()
+        .and_then(|selected| fs::canonicalize(selected).ok())
+        .filter(|p| p.is_dir())
+    };
+
+    let Some(canon) = folder else {
+        return Ok(None);
+    };
+
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let folder = PathBuf::from(&folder_path);
-        if !folder.exists() || !folder.is_dir() {
-            return None;
-        }
-        let canon = fs::canonicalize(&folder).ok()?;
         let mut entries = Vec::new();
         scan_local_directory(&canon, "", &mut entries);
         let folder_name = canon
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| folder_path.clone());
+            .unwrap_or_else(|| canon.to_string_lossy().into_owned());
         Some(FolderResult {
             folder_path: canon.to_string_lossy().into_owned(),
             folder_name,
