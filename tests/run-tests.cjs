@@ -328,7 +328,7 @@ async function main() {
     // Metadata fields support album/artist browsing and survive rescans.
     assert.equal(lm.updateItemMetadata('D:/Media/a_song.mp3', { artist: 'Nujabes', album: 'Modal Soul', genre: 'Jazz', year: 2005, trackNumber: 3, codec: 'FLAC', bitrate: 900, sampleRate: 44100 }), true);
     assert.equal(lm.queryItems({ search: 'modal soul' }).length, 1);
-    assert.equal(lm.queryItems({ sortBy: 'artist' })[0].artist, 'Nujabes');
+    assert.equal(lm.queryItems({ sortBy: 'artist' })[0].artist, 'Nujabes', 'Known artist values sort before empty metadata');
     assert.equal(lm.queryItems({ sortBy: 'year' })[0].year, 2005);
     lm.addOrUpdateFolder('D:/Media', 'Media', [
       { name: 'b_clip.mp4', kind: 'video', fullPath: 'D:/Media/b_clip.mp4', mtimeMs: 1000, duration: 50 },

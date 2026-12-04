@@ -1,6 +1,6 @@
 /**
- * Hamza Theme Studio Catalog — 16 Distinct Green-Identity Visual Themes (Dark + Light = 32 Modes).
- * Every theme keeps Hamza's signature green primary brand identity while dramatically transforming
+ * Hamza Theme Studio Catalog — 21 Distinct Visual Themes (Dark + Light = 42 Modes).
+ * Themes range from signature green identity to seasonal and atmospheric palettes while transforming
  * surface materials, supporting accent palettes, box geometry, borders, shadows, controls & typography.
  */
 

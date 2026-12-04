@@ -1,5 +1,5 @@
 /* =============================================================================
-   HAMZA (همزة) — 16 BOLD GREEN-IDENTITY VISUAL THEMES (DARK + LIGHT = 32 MODES)
+   HAMZA (همزة) — 21 DISTINCT VISUAL THEMES (DARK + LIGHT = 42 MODES)
    Orthogonal architecture:
      html[data-skin="<id>"]                     -> Dark Mode skin
      html[data-skin="<id>"][data-theme="light"] -> Light Mode skin
