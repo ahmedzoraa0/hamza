@@ -2278,7 +2278,7 @@ async function main() {
   await runTest('Brand identity: Arabic name is exactly همزة and the incorrect spelling is absent from shipped surfaces', () => {
     const canonicalName = 'همزة';
     assert.deepEqual(Array.from(canonicalName).map((ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629]);
-    const incorrectName = '\\u062d\\u0645\\u0632\\u0629';
+    const incorrectName = '\u062d\u0645\u0632\u0629';
     const userVisibleFiles = [
       'README.md', 'index.html', 'js/app/player-app.js', 'js/ui/workspace-shell.js',
       'js/ui/phase3-controller.js', 'js/utils/error-handler.js', 'js/modules/storage-manager.js',
