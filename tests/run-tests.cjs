@@ -2450,6 +2450,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const plain = lyricsPanelMod.parseLyricsText('Line one\nLine two');
     assert.equal(plain.timed, false);
     assert.equal(plain.lines.length, 2);
+    const malformed = lyricsPanelMod.parseLyricsText('[99:88]bad time\\n[ar:Arabic title]\\n[00:05.00]valid');
+    assert.equal(malformed.lines.length, 1, 'invalid timestamps and LRC metadata must be ignored');
+    assert.equal(malformed.lines[0].time, 5);
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
