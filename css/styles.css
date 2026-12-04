@@ -4996,8 +4996,9 @@
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 6px;
-      background: rgba(214, 178, 103, 0.16);
-      color: #d6b267;
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid var(--gold-border);
     }
 
     .settings-hw-badge.is-ok {
