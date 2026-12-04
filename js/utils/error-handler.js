@@ -33,7 +33,7 @@ const MESSAGES = {
     mediaNetwork: 'A network or local stream error interrupted playback.',
     mediaDecode: 'Could not decode this media file. The codec or file structure may be damaged.',
     mediaSrcNotSupported: 'This file format or audio/video codec is not supported.',
-    backupInvalid: 'Invalid backup file. Please choose a valid حمزة JSON backup.',
+    backupInvalid: 'Invalid backup file. Please choose a valid همزة JSON backup.',
     unknown: 'An unexpected playback error occurred.',
   },
   ar: {
@@ -50,7 +50,7 @@ const MESSAGES = {
     mediaNetwork: 'حدث خطأ في البث أو الشبكة أثناء التشغيل.',
     mediaDecode: 'تعذر فك ترميز هذا الملف. قد يكون الترميز غير مدعوم أو الملف تالفاً.',
     mediaSrcNotSupported: 'صيغة هذا الملف أو ترميز الصوت/الفيديو غير مدعوم.',
-    backupInvalid: 'ملف النسخة الاحتياطية غير صالح. يرجى اختيار ملف JSON صحيح خاص بـ حمزة.',
+    backupInvalid: 'ملف النسخة الاحتياطية غير صالح. يرجى اختيار ملف JSON صحيح خاص بـ همزة.',
     unknown: 'حدث خطأ غير متوقع أثناء التشغيل.',
   },
 };
@@ -143,7 +143,7 @@ export function formatUserError(category, error, lang = 'en', detail = '') {
 export function createErrorHandler({ showToast, getLang }) {
   return {
     log(context, error) {
-      const label = context ? `[AAZ:${context}]` : '[AAZ]';
+      const label = context ? `[Hamza:${context}]` : '[Hamza]';
       if (error !== undefined && error !== null) {
         console.warn(label, error);
       } else {
@@ -154,7 +154,7 @@ export function createErrorHandler({ showToast, getLang }) {
       const lang = typeof getLang === 'function' ? getLang() : 'en';
       const userMsg = formatUserError(category, error, lang, detail);
       if (error) {
-        console.warn(`[AAZ Error:${category}]`, error);
+        console.warn(`[Hamza Error:${category}]`, error);
       }
       if (typeof showToast === 'function') {
         showToast(userMsg, 'error');
@@ -165,7 +165,7 @@ export function createErrorHandler({ showToast, getLang }) {
       const lang = typeof getLang === 'function' ? getLang() : 'en';
       const base = mapMediaElementError(mediaError, lang);
       const msg = trackTitle ? `${base} — ${String(trackTitle).slice(0, 60)}` : base;
-      console.warn('[AAZ MediaError]', mediaError);
+      console.warn('[Hamza MediaError]', mediaError);
       if (typeof showToast === 'function') {
         showToast(msg, 'error');
       }

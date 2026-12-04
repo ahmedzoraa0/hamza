@@ -16,8 +16,11 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,20 +39,35 @@ class AazContentServer(private val context: Context) {
     var port: Int = 0
         private set
 
+    @Synchronized
     fun start(): Int {
         if (running.get() && port > 0) return port
         val socket = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
+        val pool = ThreadPoolExecutor(
+            8,
+            8,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(32),
+            { task -> Thread(task, "aaz-content-server-worker").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy()
+        )
         serverSocket = socket
+        workerPool = pool
         port = socket.localPort
         running.set(true)
-        workerPool = Executors.newCachedThreadPool()
         acceptThread = Thread({
-            while (running.get()) {
+            // Check this socket too: a quick stop/start must not revive an old accept loop.
+            while (running.get() && !socket.isClosed) {
                 try {
                     val client = socket.accept()
-                    workerPool?.execute { handleClient(client) }
+                    try {
+                        pool.execute { handleClient(client) }
+                    } catch (_: RejectedExecutionException) {
+                        runCatching { client.close() }
+                    }
                 } catch (_: IOException) {
-                    if (!running.get()) break
+                    if (!running.get() || socket.isClosed) break
                 }
             }
         }, "aaz-content-server-accept").apply {
@@ -59,6 +77,7 @@ class AazContentServer(private val context: Context) {
         return port
     }
 
+    @Synchronized
     fun stop() {
         running.set(false)
         try {
@@ -66,6 +85,7 @@ class AazContentServer(private val context: Context) {
         } catch (_: Exception) {
         }
         serverSocket = null
+        port = 0
         workerPool?.shutdownNow()
         workerPool = null
     }

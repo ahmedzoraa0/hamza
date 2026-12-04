@@ -3,7 +3,7 @@
  * Configures the generated Tauri Android project (`desktop/src-tauri/gen/android`) after
  * `tauri android init` & `tauri icon` so that every CI build automatically receives:
  * 1. Crisp Android Adaptive Icon VectorDrawables (full-bleed dark foliage green background
- *    + properly centered 66dp safe-zone AZ0 ring-play emblem — zero cropping, zero white corners).
+ *    + properly centered 66dp safe-zone Hamza ring-play emblem — zero cropping, zero white corners).
  * 2. Native Kotlin bridge sources (`AazContentServer.kt`, `AazMediaHelper.kt`, `MainActivity.kt`).
  * 3. `network_security_config.xml` permitting cleartext strictly for loopback `127.0.0.1` / `localhost`.
  * 4. `AndroidManifest.xml` patches: ACTION_VIEW/SEND intent filters, PiP, configChanges, scoped Phase 1+2 perms.
@@ -211,9 +211,9 @@ writeFileEnsureDir(path.join(resDir, 'values', 'aaz_config.xml'), aazConfigXml);
 const stringsXmlPath = path.join(resDir, 'values', 'strings.xml');
 if (fs.existsSync(stringsXmlPath)) {
   let stringsXml = fs.readFileSync(stringsXmlPath, 'utf8');
-  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, '$1حمزة$2');
+  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, '$1همزة$2');
   fs.writeFileSync(stringsXmlPath, stringsXml, 'utf8');
-  console.log('[configure-android] Set app label to حمزة.');
+  console.log('[configure-android] Set app label to همزة.');
 }
 
 // 4. Patch res/values/themes.xml dark background so startup has zero white flash
@@ -358,7 +358,7 @@ if (fs.existsSync(manifestPath)) {
 // 6. Enable R8 shrinking & add ProGuard keep rules for compact APK (~5 MB)
 const proguardPath = path.join(appDir, 'proguard-rules.pro');
 const extraKeepRules = `
-# AZ0 — keep JS bridge and Tauri runtime reflection targets
+# Hamza — keep JS bridge and Tauri runtime reflection targets
 -keepattributes *Annotation*
 -keep class com.aaz.player.** { *; }
 -keepclassmembers class * {

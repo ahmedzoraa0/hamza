@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="desktop/assets/icon.png" alt="حمزة" width="96" height="96" />
-  <h1>حمزة</h1>
+  <img src="desktop/assets/icon.png" alt="همزة" width="96" height="96" />
+  <h1>همزة</h1>
   <p><strong>مشغّل الصوت والفيديو المحلي بتاعك — خفيف، سريع، وبيشتغل من غير نت</strong><br/>
   A lightweight local audio &amp; video player for Windows and Android</p>
   <p>
-    <img src="https://img.shields.io/badge/v1.14.1-3dc479?style=for-the-badge" alt="v1.14.0" />
+    <img src="https://img.shields.io/badge/v1.15.0-3dc479?style=for-the-badge" alt="v1.15.0" />
     <img src="https://img.shields.io/badge/Windows-0f2d1d?style=for-the-badge&logo=windows" alt="Windows" />
     <img src="https://img.shields.io/badge/Android-0f2d1d?style=for-the-badge&logo=android" alt="Android" />
     <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-1f6f46?style=for-the-badge&logo=rust" alt="Rust + Tauri v2" />
@@ -21,37 +21,37 @@
 
 ## 🇪🇬 العربية
 
-### إيه هو حمزة؟
+### إيه هو همزة؟
 مشغّل محلي لملفات الصوت والفيديو على ويندوز وأندرويد. يفتح الملفات والمجلدات وقوائم التشغيل من غير ما يحتاج نت ولا حسابات، وملفاتك بتفضل على جهازك — مفيش حاجة بتترفع لأي سيرفر.
 
 بتفتح ملفاتك على طول، والقائمة قدامك بكل تفاصيلها: الاسم، النوع، المدة، والحجم. الصوت شغال بمستوى حقيقي من 0 لـ 200%، والتقدّم بينحفظ حتى لو قفلت البرنامج ورجعت.
 
 <p align="center">
-  <img src="docs/screenshots/hamza-desktop.png" alt="حمزة على ويندوز — التشغيل وقائمة الانتظار" width="92%" />
+  <img src="docs/screenshots/hamza-desktop.png" alt="همزة على ويندوز — التشغيل وقائمة الانتظار" width="92%" />
 </p>
 
-الموجات المتحركة بتتابع الصوت لحظة بلحظة وبترسم على خلفية الشاشة كلها: طيف متماثل، موجة حريرية، هالة صوتية، أعمدة ستيريو (قناة يمين ويسار فعلًا)، أعمدة استوديو، خريطة حرارية، وتموّجات الإيقاع — وشعار حمزة في قلب الهالة. تختار الشكل واللون والحساسية من قائمة الشكل أعلى الشاشة وبتتحفظ، أو تقلّب بين الأشكال بزر `V`.
+الموجات المتحركة بتتابع الصوت لحظة بلحظة وبترسم على خلفية الشاشة كلها: طيف متماثل، موجة حريرية، هالة صوتية، أعمدة ستيريو (قناة يمين ويسار فعلًا)، أعمدة استوديو، خريطة حرارية، وتموّجات الإيقاع — وشعار همزة في قلب الهالة. تختار الشكل واللون والحساسية من قائمة الشكل أعلى الشاشة وبتتحفظ، أو تقلّب بين الأشكال بزر `V`.
 
 <p align="center">
-  <img src="docs/screenshots/hamza-visualizer.png" alt="المصور الموسيقي المتفاعل في حمزة" width="92%" />
+  <img src="docs/screenshots/hamza-visualizer.png" alt="المصور الموسيقي المتفاعل في همزة" width="92%" />
 </p>
 
 **تقسيم الشاشة:** شغّل ملفين جنب بعض (فوق بعض تلقائيًا على الموبايل والنوافذ الضيقة). كل جانب مشغّل كامل بتحكماته وقائمته، والجانب النشط هو اللي بياخد الاختصارات. فاصل بيتسحب، تبديل الجانبين، وخيار "الصوت من الجانب النشط بس". تبدأه من زر التقسيم في شريط التبويبات أو من قائمة الوسائط أو بـ `Ctrl+\`.
 
 <p align="center">
-  <img src="docs/screenshots/hamza-split.png" alt="تقسيم الشاشة في حمزة — فيديو وصوت جنب بعض" width="92%" />
+  <img src="docs/screenshots/hamza-split.png" alt="تقسيم الشاشة في همزة — فيديو وصوت جنب بعض" width="92%" />
 </p>
 
 شكل البرنامج على ذوقك: 16 ثيم كامل، كل واحد له وضع داكن وفاتح، من الكلاسيك الهادي لأشكال زي سايبر وماينكرافت وليجو — بتتبدل من قائمة العرض في ثانية، والأيقونات والألوان بتتظبط مع الثيم على طول.
 
 <p align="center">
-  <img src="docs/screenshots/hamza-themes.png" alt="ثيم سايبر في حمزة" width="92%" />
+  <img src="docs/screenshots/hamza-themes.png" alt="ثيم سايبر في همزة" width="92%" />
 </p>
 
 ونفس البرنامج على موبايلك: واجهة عربية كاملة بالاتجاه الصح، أزرار كبيرة مريحة للمس، وشريط تنقل سفلي بين المشغل والقائمة والمكتبة والمحفوظة — المشغل كامل بالعربي، في جيبك.
 
 <p align="center">
-  <img src="docs/screenshots/hamza-phone.png" alt="معاينة واجهة أندرويد في حمزة (محاكاة، مش لقطة من جهاز حقيقي)" width="30%" />
+  <img src="docs/screenshots/hamza-phone.png" alt="معاينة واجهة أندرويد في همزة (محاكاة، مش لقطة من جهاز حقيقي)" width="30%" />
 </p>
 
 ### اللي بيميزه
@@ -77,7 +77,7 @@
 
 ## 🇬🇧 English
 
-Hamza (حمزة) is a local audio &amp; video player for Windows and Android. It opens files, folders and playlists fully offline — no accounts, no uploads, your media stays on your device.
+Hamza (همزة) is a local audio &amp; video player for Windows and Android. It opens files, folders and playlists fully offline — no accounts, no uploads, your media stays on your device.
 
 - Browser-style multi-tab workspace with independent windows and exact session resume
 - Serious playlists: drag-and-drop, right-click actions, Up Next, `.XSPF` / `.M3U8` / `.PLS` export
@@ -121,5 +121,5 @@ To enable signed releases in your repository:
 ---
 
 <div align="center">
-  <sub>حمزة — MIT License</sub>
+  <sub>همزة — MIT License</sub>
 </div>

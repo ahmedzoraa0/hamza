@@ -60,6 +60,8 @@ async function main() {
   const messaging = await import(pathToFileURL(path.join(ROOT, 'js/core/messaging.js')).href);
   const fileUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/file-utils.js')).href);
   const timeUtils = await import(pathToFileURL(path.join(ROOT, 'js/utils/time-utils.js')).href);
+const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/lyrics-panel.js')).href);
+  const artworkCacheMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/artwork-cache.js')).href);
   const errorHandlerMod = await import(pathToFileURL(path.join(ROOT, 'js/utils/error-handler.js')).href);
   const playlistIo = await import(pathToFileURL(path.join(ROOT, 'js/modules/playlist-io.js')).href);
   const storageMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/storage-manager.js')).href);
@@ -74,6 +76,7 @@ async function main() {
   const mediaRefMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/media-ref.js')).href);
   const desktopBridgeMod = await import(pathToFileURL(path.join(ROOT, 'js/core/desktop-bridge.js')).href);
   const mobileGesturesMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/mobile-gestures.js')).href);
+  const virtualListMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/virtual-list.js')).href);
 
   // 1. JS Syntax Validation
   await runTest('All ES module files in js/ pass Node syntax check', () => {
@@ -325,6 +328,17 @@ async function main() {
     assert.equal(lm.queryItems({ sortBy: 'date' })[0].name, 'a_song.mp3');
     assert.equal(lm.queryItems({ sortBy: 'duration' })[0].name, 'a_song.mp3');
 
+    // Metadata fields support album/artist browsing and survive rescans.
+    assert.equal(lm.updateItemMetadata('D:/Media/a_song.mp3', { artist: 'Nujabes', album: 'Modal Soul', genre: 'Jazz', year: 2005, trackNumber: 3, codec: 'FLAC', bitrate: 900, sampleRate: 44100 }), true);
+    assert.equal(lm.queryItems({ search: 'modal soul' }).length, 1);
+    assert.equal(lm.queryItems({ sortBy: 'artist' })[0].artist, 'Nujabes', 'Known artist values sort before empty metadata');
+    assert.equal(lm.queryItems({ sortBy: 'year' })[0].year, 2005);
+    lm.addOrUpdateFolder('D:/Media', 'Media', [
+      { name: 'b_clip.mp4', kind: 'video', fullPath: 'D:/Media/b_clip.mp4', mtimeMs: 1000, duration: 50 },
+      { name: 'a_song.mp3', kind: 'audio', fullPath: 'D:/Media/a_song.mp3', mtimeMs: 5000, duration: 220 },
+    ]);
+    assert.equal(lm.queryItems({ search: 'nujabes' }).length, 1);
+
     lm.updateItemDuration('D:/Media/b_clip.mp4', 900);
     assert.equal(lm.queryItems({ sortBy: 'duration' })[0].name, 'b_clip.mp4');
 
@@ -435,7 +449,7 @@ async function main() {
       console.warn = origWarn;
     }
     assert.equal(logged.length, 1);
-    assert.equal(logged[0][0], '[AAZ:audio.ctx.setSinkId]');
+    assert.equal(logged[0][0], '[Hamza:audio.ctx.setSinkId]');
   });
 
   // 11. Offline Bundled Fonts, CSP & File Associations (.ts excluded)
@@ -510,9 +524,45 @@ async function main() {
     assert.deepEqual(reloaded.nativeTrackPaths, ['D:/Shows/ep1.mp4', 'D:/Shows/ep2.mp4']);
   });
 
-  // 14. 16-Theme Green-Identity Skin System (Dark + Light) & Release Version Sync
-  await runTest('Theme Studio & Release Sync: 16 skins (incl. Minecraft, LEGO, Roblox) with Dark/Light CSS pairs & synced versions', () => {
-    assert.ok(themesCatalog.SKINS.length >= 16, 'Theme Studio must define at least 16 distinct skins');
+  await runTest('Media Library metadata UI: artist/album/year sort choices and bilingual labels are wired', () => {
+    const controller = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    for (const sort of ['artist', 'album', 'year']) {
+      assert.ok(controller.includes(`libSort${sort[0].toUpperCase()} + sort.slice(1)` ) || controller.includes(`\u0027${sort}\u0027`), `Missing ${sort} library sort wiring`);
+    }
+    assert.ok(controller.includes("libSortArtist: 'Artist'"));
+    assert.ok(controller.includes("libSortArtist: 'الفنان'"));
+    assert.ok(controller.includes('if (item.artist) subParts.push(item.artist);'));
+    assert.ok(controller.includes('if (item.album) subParts.push(item.album);'));
+  });
+
+  await runTest('Playlist large-queue virtualization: fixed rows, overscan, scroll-window reuse and global row indices', () => {
+    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    const styles = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    assert.ok(playerApp.includes("import { getVirtualRange } from '../modules/virtual-list.js'"), 'player app must use the shared virtual range helper');
+    assert.ok(playerApp.includes('PLAYLIST_VIRTUAL_THRESHOLD = 200'), 'large playlists should switch to virtualization');
+    assert.ok(playerApp.includes('renderPlaylist(lastRenderedVisibleQueue)'), 'scroll rendering must reuse the already-derived queue');
+    assert.ok(playerApp.includes('aria-posinset') && playerApp.includes('aria-setsize'), 'virtual rows must expose their position to assistive technology');
+    assert.ok(styles.includes('.playlist-list.is-virtualized .track-row'), 'virtual queue rows must use fixed dimensions');
+    assert.ok(styles.includes('.playlist-virtual-spacer'), 'virtual queue must preserve off-screen scroll geometry');
+  });
+
+  await runTest('Virtual list window: clamps ranges and preserves top/bottom spacer geometry', () => {
+    const small = virtualListMod.getVirtualRange(10, 0, 600, 60, 8);
+    assert.deepEqual(small, { start: 0, end: 10, topPadding: 0, bottomPadding: 0 });
+    const middle = virtualListMod.getVirtualRange(1000, 6000, 600, 60, 8);
+    assert.equal(middle.start, 92);
+    assert.equal(middle.end, 118);
+    assert.equal(middle.topPadding, 5520);
+    assert.equal(middle.bottomPadding, 52920);
+    const clamped = virtualListMod.getVirtualRange(5, 99999, 1, 60, 1000);
+    assert.equal(clamped.start, 0);
+    assert.equal(clamped.end, 5);
+    assert.equal(clamped.bottomPadding, 0);
+  });
+
+  // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
+  await runTest('Theme Studio & Release Sync: 17 curated skins have Dark/Light CSS pairs', () => {
+    assert.equal(themesCatalog.SKINS.length, 17, 'Theme Studio must contain 17 curated visual skins');
     const seenIds = new Set();
     for (const skin of themesCatalog.SKINS) {
       assert.ok(skin.id && !seenIds.has(skin.id), `Duplicate or empty skin id: ${skin.id}`);
@@ -520,12 +570,16 @@ async function main() {
       assert.ok(skin.nameEn && skin.nameAr, `Skin ${skin.id} must have EN & AR names`);
       assert.ok(skin.descEn && skin.descAr, `Skin ${skin.id} must have EN & AR descriptions`);
     }
-    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'arcade']) {
+    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'terminal', 'cyber', 'hifi', 'glass', 'editorial', 'clay', 'winter', 'spring', 'summer', 'autumn', 'egyptian']) {
       assert.ok(seenIds.has(requiredId), `Missing expected iconic theme: ${requiredId}`);
     }
 
     const themesCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
     assert.equal(/https?:\/\//i.test(themesCss), false, 'themes.css must not reference external URLs');
+    for (const retiredId of ['cosmos', 'arcade', 'brutalist', 'blueprint', 'pebble']) {
+      assert.equal(themesCatalog.isValidSkin(retiredId), false, `Retired duplicate/palette-only skin "${retiredId}" must not remain selectable`);
+      // Legacy CSS tokens may remain for backward compatibility; removed IDs are not selectable.
+    }
     for (const skin of themesCatalog.SKINS) {
       if (skin.id === themesCatalog.DEFAULT_SKIN) continue;
       assert.ok(
@@ -538,9 +592,22 @@ async function main() {
       );
     }
 
+    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    for (const expectedLabel of [
+      'Theme Styles (17)...',
+      'Choose Theme Style (17)...',
+      'أشكال الثيمات (17)...',
+      'اختيار شكل الثيم (17)...',
+    ]) {
+      assert.ok(playerApp.includes(expectedLabel), `Theme menu count label is missing or stale: ${expectedLabel}`);
+    }
+    assert.equal(/(?:Theme Styles|Choose Theme Style) \(21\)/.test(playerApp), false, 'English theme commands must not advertise the retired 21-theme catalog');
+    assert.equal(/(?:أشكال الثيمات|اختيار شكل الثيم) \(21\)/.test(playerApp), false, 'Arabic theme commands must not advertise the retired 21-theme catalog');
+
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(html.includes('href="./css/themes.css"'), 'index.html must link ./css/themes.css');
     assert.ok(html.includes('id="themeGalleryModal"'), 'index.html must include #themeGalleryModal');
+    assert.ok(html.includes('id="themeMotionToggleBtn"'), 'Theme Studio must include motion toggle');
     assert.ok(html.includes('data-cmd="open-themes"'), 'View menu must include data-cmd="open-themes"');
     assert.equal(html.includes('id="openThemesBtn"'), false, 'Topbar must not include separate #openThemesBtn icon');
 
@@ -661,9 +728,14 @@ async function main() {
 
     const taskbarAct = messaging.validateShellToTabMessage({
       type: 'aaz-taskbar-action',
-      action: 'toggle-play',
+      action: 'seek-forward',
     });
-    assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'toggle-play' });
+    assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'seek-forward' });
+    const motionPref = messaging.validateShellToTabMessage({
+      type: 'aaz-apply-prefs',
+      themeMotionEnabled: false,
+    });
+    assert.deepEqual(motionPref, { type: 'aaz-apply-prefs', themeMotionEnabled: false });
     assert.equal(
       messaging.validateShellToTabMessage({ type: 'aaz-taskbar-action', action: 'reboot' }),
       null
@@ -674,7 +746,7 @@ async function main() {
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`حمزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -719,6 +791,7 @@ async function main() {
     assert.ok(fs.existsSync(taskbarPath), 'desktop/src-tauri/src/taskbar.rs must exist');
     const taskbarRs = fs.readFileSync(taskbarPath, 'utf8');
     assert.ok(taskbarRs.includes('ITaskbarList3'), 'taskbar.rs must implement Windows ITaskbarList3');
+    assert.ok(taskbarRs.includes('BTN_SEEK_BACK') && taskbarRs.includes('BTN_SEEK_FORWARD'), 'taskbar must include seek buttons');
     assert.ok(taskbarRs.includes('TaskbarButtonCreated'), 'taskbar.rs must recover after Explorer restart');
     assert.ok(taskbarRs.includes('aaz:taskbar-action'), 'taskbar.rs must emit aaz:taskbar-action');
     assert.ok(taskbarRs.includes('DestroyIcon'), 'taskbar.rs must dispose HICON handles');
@@ -741,6 +814,8 @@ async function main() {
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
     assert.ok(releaseYml.includes('allow_unsigned_preview'), 'release.yml must gate unsigned builds behind explicit allow_unsigned_preview');
+    assert.ok(releaseYml.includes('--title", "همزة $tag"'), 'stable release title must use the corrected Arabic brand');
+    assert.ok(releaseYml.includes('curated 17-theme studio'), 'fallback release notes must describe the final 17-theme catalog');
     assert.ok(releaseYml.includes('Release blocked (fail-closed)'), 'release.yml must fail closed when signing keys are missing');
     assert.ok(releaseYml.includes('aaz-player|version=$ver|file=$fileName|sha256=$fileHash'), 'release.yml must pass replay-resistant trusted comments to minisign');
 
@@ -1204,6 +1279,31 @@ async function main() {
     const serverKt = fs.readFileSync(path.join(nativeDir, 'AazContentServer.kt'), 'utf8');
     assert.ok(serverKt.includes('127.0.0.1'), 'AazContentServer must bind strictly to loopback 127.0.0.1');
     assert.ok(serverKt.includes('206 Partial Content'), 'AazContentServer must support HTTP Range 206 streaming');
+    assert.ok(serverKt.includes('ThreadPoolExecutor'), 'AazContentServer must use a bounded worker pool');
+    assert.ok(serverKt.includes('ArrayBlockingQueue(32)'), 'AazContentServer must bound queued client requests');
+    assert.ok(serverKt.includes('RejectedExecutionException'), 'AazContentServer must close clients rejected by the bounded pool');
+    assert.ok(!serverKt.includes('newCachedThreadPool'), 'AazContentServer must not create an unbounded worker pool');
+    assert.ok(serverKt.includes('socket.isClosed'), 'AazContentServer accept loop must not revive after a stop/start race');
+    const mediaHelperKt = fs.readFileSync(path.join(nativeDir, 'AazMediaHelper.kt'), 'utf8');
+    assert.ok(mediaHelperKt.includes('MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024'), 'Android snapshot decoding must have a strict memory cap');
+    assert.ok(mediaHelperKt.includes('PNG_SIGNATURE'), 'Android snapshot saving must validate PNG content');
+    assert.ok(mediaHelperKt.includes('p{L}') && mediaHelperKt.includes('همزة-snapshot.png'), 'Android snapshot filenames must preserve the Arabic brand in Unicode-safe filenames');
+    const castHelperKt = fs.readFileSync(path.join(nativeDir, 'AazCastHelper.kt'), 'utf8');
+    assert.ok(!castHelperKt.includes('a == 169 && b == 254'), 'Android DLNA SSRF guard must block link-local metadata addresses');
+    assert.ok(castHelperKt.includes('mediaUri.scheme == "content"') && castHelperKt.includes('openAssetFileDescriptor(mediaUri'), 'Android LAN casting must require an app-readable SAF/MediaStore URI');
+    assert.ok(!castHelperKt.includes('File(path)'), 'Android LAN casting must never stream arbitrary filesystem paths');
+    assert.ok(castHelperKt.includes('subtitleVtt.length <= 2 * 1024 * 1024'), 'Android LAN casting must cap subtitle payload size');
+    const mainActivityKt = fs.readFileSync(path.join(nativeDir, 'MainActivity.kt'), 'utf8');
+    assert.ok(mainActivityKt.includes('allowFileAccess = false') && mainActivityKt.includes('allowContentAccess = false'), 'Android WebView must not expose direct file/content URI access');
+    assert.ok(mainActivityKt.includes('MIXED_CONTENT_NEVER_ALLOW') && mainActivityKt.includes('safeBrowsingEnabled = true'), 'Android WebView must block mixed content and enable Safe Browsing');
+    assert.ok(mainActivityKt.includes('isValidCallbackId') && mainActivityKt.includes('callbackId.length in 1..80'), 'Android JavaScript bridge callback IDs must be validated');
+    assert.ok(mainActivityKt.includes('isSafeContentUri') && mainActivityKt.includes('uri.authority.isNullOrBlank()'), 'Android JavaScript bridge must validate content URI schemes and authorities');
+    assert.ok(mainActivityKt.includes('pathsJson.length > 256 * 1024') && mainActivityKt.includes('arr.length() > 500'), 'Android JavaScript bridge must bound imported URI lists');
+    assert.ok(mainActivityKt.includes('content.length > 8 * 1024 * 1024') && mainActivityKt.includes('argsJson.length > 64 * 1024'), 'Android JavaScript bridge must bound exported text and native JSON arguments');
+
+
+    assert.ok(mediaHelperKt.includes('openOutputStream(uri)') && mediaHelperKt.includes('pendingUri?.let'), 'failed MediaStore writes must not be reported as successful or leave pending rows');
+
 
     const configScript = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(configScript.includes('ic_launcher_foreground.xml'), 'configure-android.cjs must install vector adaptive icon foreground');
@@ -1335,8 +1435,8 @@ async function main() {
     assert.deepEqual(bridgeCalls, ['videoMode:true', 'toggleLock', 'rotateNow']);
   });
 
-  // 34. Phase 4: All 16 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
-  await runTest('Phase 4: 16-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
+  // 34. Phase 4: All 21 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
+  await runTest('Phase 4: 17-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
     const nativeDir = path.join(ROOT, 'desktop/android-native');
     const castKtPath = path.join(nativeDir, 'AazCastHelper.kt');
     const updaterKtPath = path.join(nativeDir, 'AazUpdater.kt');
@@ -1359,7 +1459,7 @@ async function main() {
     assert.ok(updaterKt.includes('canRequestPackageInstalls'), 'AazUpdater must handle API 26+ unknown-apps permission gate');
 
     const mainKt = fs.readFileSync(path.join(nativeDir, 'MainActivity.kt'), 'utf8');
-    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 16 themes');
+    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 17 themes');
     assert.ok(mainKt.includes('fun castDiscoverDevices('), 'MainActivity must expose castDiscoverDevices()');
     assert.ok(mainKt.includes('fun castStartServer('), 'MainActivity must expose castStartServer()');
     assert.ok(mainKt.includes('fun checkForUpdates('), 'MainActivity must expose checkForUpdates()');
@@ -1743,7 +1843,7 @@ async function main() {
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
     // New exports carry the Hamza tag while keeping the aaz-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.ok(newExport.includes('"app": "حمزة"'), 'new exports must be tagged حمزة');
+    assert.ok(newExport.includes('"app": "همزة"'), 'new exports must be tagged همزة');
     assert.ok(newExport.includes('"backupFormat": "aaz-backup-v1"'), 'backup format key must stay aaz-backup-v1');
 
     // (b) Renamed release assets still satisfy both updater selection predicates
@@ -1779,13 +1879,99 @@ async function main() {
       'desktop/android-native/AazCastHelper.kt', 'desktop/android-native/AazPlaybackService.kt',
       'desktop/android-native/MainActivity.kt', 'desktop/android-native/AazMediaHelper.kt',
       'desktop/android-native/AazUpdater.kt',
+      'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/src/lib.rs', 'desktop/scripts/configure-android.cjs',
+      'desktop/package.json', 'metadata.json',
     ];
     for (const rel of surfaces) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(!src.includes('AAZ Player'), `${rel} must not contain user-visible 'AAZ Player'`);
+      assert.ok(!src.includes('حمزة'), `${rel} must not contain the misspelled Arabic product name`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>حمزة</title>'), 'document title must be حمزة');
+    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
+    const installerHooks = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/windows/hooks.nsh'), 'utf8');
+    assert.ok(installerHooks.includes('DisplayName" "همزة"'), 'Windows uninstall display name must use همزة');
+    assert.ok(installerHooks.includes('Delete "$SMPROGRAMS\\حمزة.lnk"'), 'upgrade must remove the legacy Start menu shortcut');
+    assert.ok(installerHooks.includes('Delete "$DESKTOP\\حمزة.lnk"'), 'upgrade must remove the legacy Desktop shortcut');
+    const rustSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
+    assert.ok(rustSource.includes('همزة Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
+    const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn aaz_read_folder('), rustSource.indexOf('async fn aaz_read_text_file('));
+    assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
+    const inspectPathsRust = rustSource.slice(rustSource.indexOf('async fn aaz_inspect_paths('), rustSource.indexOf('fn aaz_set_always_on_top('));
+    assert.ok(inspectPathsRust.includes('base_file_path') && inspectPathsRust.includes('authorized_files'), 'playlist path inspection must be anchored to a native-selected playlist or prior file grant');
+    assert.ok(inspectPathsRust.includes('canon.starts_with(dir)') && inspectPathsRust.includes('canon.is_file()'), 'playlist path inspection must canonicalize files and block traversal outside granted folders');
+    assert.ok(rustFolderReader.includes('pick_folder()'), 'ungranted saved-folder paths must require a native folder picker');
+    assert.ok(rustFolderReader.includes('#[cfg(not(target_os = "android"))]'), 'native folder picker must remain desktop-only; Android uses SAF');
+    const bridgeSource = fs.readFileSync(path.join(ROOT, 'js/core/desktop-bridge.js'), 'utf8');
+    assert.ok(bridgeSource.includes("lang: win.document?.documentElement?.lang || 'en'"), 'saved-folder permission picker must receive the current UI language');
+    assert.ok(bridgeSource.includes('inspectPaths: (paths, baseFilePath = null)'), 'playlist inspection must pass the selected playlist path as its permission anchor');
+    assert.ok(!rustSource.includes('AAZ Cast'), 'native LAN receiver UI must not expose the legacy brand');
+    const phase3Source = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(!phase3Source.includes('AAZ Desktop App'), 'English library copy must not expose the legacy brand');
+    const errorSource = fs.readFileSync(path.join(ROOT, 'js/utils/error-handler.js'), 'utf8');
+    assert.ok(!errorSource.includes('[AAZ'), 'error log labels must not expose the legacy brand');
+    const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(appSource.includes('همزة_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
+    assert.ok(!appSource.includes('AAZ_${safeBase}_${timeStamp}.png'), 'snapshot filenames must not expose the legacy brand');
+    // Existing native Windows taskbar controls and Mini Player are audited, not duplicated.
+    const taskbarSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/taskbar.rs'), 'utf8');
+    assert.ok(taskbarSource.includes('ITaskbarList3') && taskbarSource.includes('ThumbBarAddButtons') && taskbarSource.includes('ThumbBarUpdateButtons'), 'Windows taskbar thumbnail toolbar must use the native ITaskbarList3 implementation');
+    assert.ok(taskbarSource.includes('THBN_CLICKED') && taskbarSource.includes('aaz:taskbar-action'), 'native taskbar clicks must route through the existing playback event');
+    const shellSource = fs.readFileSync(path.join(ROOT, 'js/ui/workspace-shell.js'), 'utf8');
+    assert.ok(shellSource.includes('onTaskbarAction') && shellSource.includes('activeTabId'), 'taskbar actions must be routed to the active tab');
+    assert.ok(shellSource.includes("window.addEventListener('resize'") && shellSource.includes('windowLayout.scheduleGeometrySave'), 'manual window resizing must persist Mini Player geometry');
+    const miniUiSource = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(miniUiSource.includes('MINI_SIZE_PRESETS') && miniUiSource.includes("label: 'S'") && miniUiSource.includes("label: 'M'") && miniUiSource.includes("label: 'L'"), 'Mini Player must retain S/M/L size presets');
+    const miniLayoutSource = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
+    assert.ok(miniLayoutSource.includes('resizeMiniPreset') && miniLayoutSource.includes('captureAndSaveCurrentGeometry'), 'Mini Player resizing and geometry persistence must remain connected');
+
+    const arabicName = 'همزة';
+    assert.deepEqual(Array.from(arabicName, (ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629], 'Arabic display name must be exactly همزة');
+    // Full text-file sweep: every remaining legacy token must have a documented compatibility/history reason.
+    const scanExtensions = new Set(['.js', '.cjs', '.mjs', '.ts', '.json', '.html', '.css', '.md', '.rs', '.kt', '.nsh', '.toml', '.yml', '.yaml', '.xml', '.txt', '.properties', '.gradle', '.bat', '.ps1', '.svg']);
+    const ignoredDirs = new Set(['.git', 'node_modules', 'dist', 'target', 'gen', '.gradle']);
+    const scanFiles = [];
+    const walkTextFiles = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (!ignoredDirs.has(entry.name)) walkTextFiles(path.join(dir, entry.name));
+        } else if (entry.isFile() && scanExtensions.has(path.extname(entry.name).toLowerCase())) {
+          scanFiles.push(path.join(dir, entry.name));
+        }
+      }
+    };
+    walkTextFiles(ROOT);
+    const intentionalLegacyHits = [];
+    const legacyReason = (rel, line) => {
+      if (rel.startsWith('desktop/app/')) return 'generated frontend mirror; canonical root source is scanned separately and CI syncs this directory from it';
+      if (rel === 'CHANGELOG.md') return 'historical release notes; do not rewrite past release history';
+      if (rel === 'tests/run-tests.cjs') return 'legacy backup fixtures, negative assertions, and compatibility tests';
+      if (rel === 'desktop/src-tauri/windows/hooks.nsh' && line.includes('حمزة.lnk')) return 'remove shortcuts created by the misspelled v1.14.1 installer';
+      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('AAZ-Player-Updater') || line.includes('AAZ-Player-Setup-') || line.includes('AAZ-Player_') || line.includes('X-AAZ-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
+      if (rel === 'js/app/player-app.js' && line.includes('AAZMediaPlayerDB')) return 'persistent IndexedDB database name; renaming requires a data migration';
+      if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
+      if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
+      if (rel === '.github/workflows/ci.yml' && line.includes('O=AAZ')) return 'publisher/organization metadata in the preview signing certificate';
+      if (rel === 'desktop/android-native/AazCastHelper.kt' && line.includes('AAZPlayer/1.7')) return 'UPnP client User-Agent sent to local cast receivers';
+      if (rel === 'desktop/android-native/AazPlaybackService.kt' && (line.includes('AAZPlayerServiceSession') || line.includes('AAZPlayer::PlaybackWakeLock'))) return 'internal Android MediaSession and wake-lock diagnostic identifiers';
+      if (rel === 'desktop/android-native/AazUpdater.kt' && line.includes('AAZ-Player-Android')) return 'legacy Android updater HTTP User-Agent';
+      if (rel === 'desktop/package.json' && line.includes('"author": "AAZ"')) return 'author metadata, not product branding';
+      if (rel === 'desktop/src-tauri/Cargo.toml' && line.includes('authors = ["AAZ"]')) return 'author metadata, not product branding';
+      if (['README.md', 'desktop/README.md'].includes(rel) && line.includes('AAZ_UPDATER_')) return 'documented GitHub signing-secret names; changing them would break release configuration';
+      return '';
+    };
+    for (const absPath of scanFiles) {
+      const rel = path.relative(ROOT, absPath).split(path.sep).join('/');
+      const lines = fs.readFileSync(absPath, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        if (!/(حمزة|AAZ Player|AAZ|AZ0)/.test(line)) return;
+        const reason = legacyReason(rel, line);
+        assert.ok(reason, `Undocumented legacy branding hit in ${rel}:${idx + 1}: ${line.trim()}`);
+        intentionalLegacyHits.push(`${rel}:${idx + 1} — ${reason}`);
+      });
+    }
+    console.log('[brand-sweep] Intentional legacy references:\n' + intentionalLegacyHits.join('\n'));
+
   });
 
   // 41. Hamza brand assets + floating auto-dismiss toast
@@ -1794,7 +1980,7 @@ async function main() {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">حمزة</span>'), 'header wordmark must read حمزة');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
     const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
@@ -1993,6 +2179,7 @@ async function main() {
     assert.ok(/html\.is-android-rules \.btn-icon\s*\{[^}]*min-height:\s*48px/.test(css), 'icon buttons must be 48px on Android');
     assert.ok(/html\.is-android \.topbar-right \.btn-icon,[\s\S]*?min-height:\s*44px/.test(css), 'topbar buttons must be at least 44px');
     assert.ok(/settings-control input\[type="checkbox"\]::before/.test(css), 'settings switches need an expanded hit area');
+    assert.ok(/html\.is-android #miniPlayerBtn/.test(css), 'Android must not expose the desktop Mini Player entry point');
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(app.includes('emptyDescMobile'), 'touch copy must replace drag & drop wording on Android');
     const kt = fs.readFileSync(path.join(ROOT, 'desktop/android-native/MainActivity.kt'), 'utf8');
@@ -2271,6 +2458,55 @@ async function main() {
     // index.html p3-i18n hooks must exist for the mobile scan button
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('data-p3-i18n="libScanDevice"'), 'mobile scan button must carry the p3 i18n hook');
+  });
+
+  await runTest('Artwork cache: de-duplicates requests, bounds entries, validates data URLs, and clears', async () => {
+    let calls = 0;
+    const cache = artworkCacheMod.createArtworkCache(async (source) => {
+      calls += 1;
+      return source === 'good' ? 'data:image/png;base64,AAAA' : 'javascript:alert(1)';
+    }, { maxEntries: 2 });
+    const pair = await Promise.all([cache.get('k1', 'good'), cache.get('k1', 'good')]);
+    assert.equal(pair[0], 'data:image/png;base64,AAAA');
+    assert.equal(pair[1], pair[0]);
+    assert.equal(calls, 1, 'concurrent lookups should share one native request');
+    assert.equal(await cache.get('k2', 'bad'), null, 'unsupported data URLs must be rejected');
+    await cache.get('k3', 'good');
+    assert.equal(cache.size(), 2, 'LRU cache must stay within its configured bound');
+    cache.clear();
+    assert.equal(cache.size(), 0);
+  });
+
+  await runTest('Lyrics: parses LRC timestamps, offsets, multi-time lines, and plain text', async () => {
+    const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\n[00:01.00][00:02.50]First line\n[00:04.2]Second line');
+    assert.equal(parsed.timed, true);
+    assert.equal(parsed.lines.length, 3);
+    assert.equal(parsed.lines[0].time, 0.5);
+    assert.equal(parsed.lines[1].time, 2);
+    assert.equal(parsed.lines[2].time, 3.7);
+    const plain = lyricsPanelMod.parseLyricsText('Line one\nLine two');
+    assert.equal(plain.timed, false);
+    assert.equal(plain.lines.length, 2);
+    const malformed = lyricsPanelMod.parseLyricsText('[99:88]bad time\\n[ar:Arabic title]\\n[00:05.00]valid');
+    assert.equal(malformed.lines.length, 1, 'invalid timestamps and LRC metadata must be ignored');
+    assert.equal(malformed.lines[0].time, 5);
+  });
+
+
+  await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
+    const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
+    assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
+    assert.equal(motion.sanitizeThemeMotion('off'), false);
+    assert.equal(motion.sanitizeThemeMotion('on'), true);
+    assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
+    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
+  });
+
+  await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
+    const phase3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    const layout = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
+    assert.ok(phase3.includes("{ label: 'XL', width: 800, height: 450 }"));
+    assert.ok(layout.includes('Math.min(960, Math.max(320'));
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

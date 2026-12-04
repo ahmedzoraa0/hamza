@@ -356,11 +356,22 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return invoke('aaz_select_files');
     },
+    getEmbeddedLyrics: (filePath) => {
+      if (typeof filePath !== 'string' || !filePath || filePath.length > 8192 || isAndroid) return Promise.resolve(null);
+      return invoke('aaz_get_embedded_lyrics', { filePath });
+    },
+    getEmbeddedArtwork: (filePath) => {
+      if (typeof filePath !== 'string' || !filePath || filePath.length > 8192) return Promise.resolve(null);
+      if (isAndroid && getAndroidNative()) {
+        return callAndroidAsync((native, cbId) => native.getEmbeddedArtwork(cbId, filePath));
+      }
+      return invoke('aaz_get_embedded_artwork', { filePath });
+    },
     readFolder: (folderPath) => {
       if (isAndroid && getAndroidNative() && String(folderPath || '').startsWith('content://')) {
         return callAndroidAsync((native, cbId) => native.readFolder(cbId, String(folderPath)));
       }
-      return invoke('aaz_read_folder', { folderPath });
+      return invoke('aaz_read_folder', { folderPath, lang: win.document?.documentElement?.lang || 'en' });
     },
     readTextFile: (filePath) => {
       if (isAndroid && getAndroidNative() && String(filePath || '').startsWith('content://')) {
@@ -376,12 +387,12 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return invoke('aaz_find_nearby_subtitle', { videoFullPath, preferredLang, uiLang });
     },
-    inspectPaths: (paths) => {
+    inspectPaths: (paths, baseFilePath = null) => {
       if (isAndroid && getAndroidNative()) {
         const list = Array.isArray(paths) ? paths : [];
         return callAndroidAsync((native, cbId) => native.inspectPaths(cbId, JSON.stringify(list)));
       }
-      return invoke('aaz_inspect_paths', { paths });
+      return invoke('aaz_inspect_paths', { paths, baseFilePath });
     },
     scanDeviceMedia: () => {
       if (isAndroid && getAndroidNative()) {
