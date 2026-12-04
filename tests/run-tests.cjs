@@ -1803,6 +1803,7 @@ async function main() {
     const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn aaz_read_folder('), rustSource.indexOf('async fn aaz_read_text_file('));
     assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
     assert.ok(rustFolderReader.includes('pick_folder()'), 'ungranted saved-folder paths must require a native folder picker');
+    assert.ok(rustFolderReader.includes('#[cfg(not(target_os = "android"))]'), 'native folder picker must remain desktop-only; Android uses SAF');
     const bridgeSource = fs.readFileSync(path.join(ROOT, 'js/core/desktop-bridge.js'), 'utf8');
     assert.ok(bridgeSource.includes("lang: win.document?.documentElement?.lang || 'en'"), 'saved-folder permission picker must receive the current UI language');
     assert.ok(!rustSource.includes('AAZ Cast'), 'native LAN receiver UI must not expose the legacy brand');
