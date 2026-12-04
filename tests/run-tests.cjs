@@ -2478,6 +2478,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   await runTest('Lyrics: parses LRC timestamps, offsets, multi-time lines, and plain text', async () => {
+    const lyricsSource = fs.readFileSync(path.join(ROOT, 'js/modules/lyrics-panel.js'), 'utf8');
+    assert.ok(lyricsSource.includes('toggle.hidden = false'), 'lyrics entry point must remain available without an active audio track');
+    assert.ok(!lyricsSource.includes('if (!audioTrack && !panel.hidden) close()'), 'opening lyrics must not instantly close for empty or video selections');
     const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\n[00:01.00][00:02.50]First line\n[00:04.2]Second line');
     assert.equal(parsed.timed, true);
     assert.equal(parsed.lines.length, 3);
@@ -2499,6 +2502,10 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(motion.sanitizeThemeMotion('off'), false);
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
+    const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
+    assert.ok(motionSource.includes("cursor.className='theme-atmosphere__cursor'"), 'pointer halo must be a separate overlay node');
+    assert.ok(!motionSource.includes('theme-custom-cursor'), 'theme effects must never hide the native OS cursor');
+    assert.ok(motionSource.includes('document.fullscreenElement||document.webkitFullscreenElement'), 'pointer overlay must follow the active fullscreen element');
     assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
   });
 
