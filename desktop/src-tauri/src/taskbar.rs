@@ -328,7 +328,7 @@ mod imp {
                 iBitmap: 0,
                 hIcon: ctx.icons.next.0,
                 szTip: encode_utf16_tooltip(forward_tip),
-                dwFlags: if ctx.state.has_media { THBF_ENABLED } else { THBF_DISABLED },
+                dwFlags: if ctx.state.has_media {\n                    THBF_ENABLED\n                } else {\n                    THBF_DISABLED\n                },
             },
             THUMBBUTTON {
                 dwMask: mask,
