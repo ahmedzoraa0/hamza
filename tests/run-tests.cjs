@@ -674,7 +674,7 @@ async function main() {
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`حمزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -1743,7 +1743,7 @@ async function main() {
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
     // New exports carry the Hamza tag while keeping the aaz-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.ok(newExport.includes('"app": "حمزة"'), 'new exports must be tagged حمزة');
+    assert.ok(newExport.includes('"app": "همزة"'), 'new exports must be tagged همزة');
     assert.ok(newExport.includes('"backupFormat": "aaz-backup-v1"'), 'backup format key must stay aaz-backup-v1');
 
     // (b) Renamed release assets still satisfy both updater selection predicates
@@ -1779,13 +1779,22 @@ async function main() {
       'desktop/android-native/AazCastHelper.kt', 'desktop/android-native/AazPlaybackService.kt',
       'desktop/android-native/MainActivity.kt', 'desktop/android-native/AazMediaHelper.kt',
       'desktop/android-native/AazUpdater.kt',
+      'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/src/lib.rs', 'desktop/scripts/configure-android.cjs',
+      'desktop/package.json', 'metadata.json',
     ];
     for (const rel of surfaces) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(!src.includes('AAZ Player'), `${rel} must not contain user-visible 'AAZ Player'`);
+      assert.ok(!src.includes('حمزة'), `${rel} must not contain the misspelled Arabic product name`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>حمزة</title>'), 'document title must be حمزة');
+    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
+    const installerHooks = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/windows/hooks.nsh'), 'utf8');
+    assert.ok(installerHooks.includes('DisplayName" "همزة"'), 'Windows uninstall display name must use همزة');
+    assert.ok(installerHooks.includes('Delete "$SMPROGRAMS\\حمزة.lnk"'), 'upgrade must remove the legacy Start menu shortcut');
+    assert.ok(installerHooks.includes('Delete "$DESKTOP\\حمزة.lnk"'), 'upgrade must remove the legacy Desktop shortcut');
+    const arabicName = 'همزة';
+    assert.deepEqual(Array.from(arabicName, (ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629], 'Arabic display name must be exactly همزة');
   });
 
   // 41. Hamza brand assets + floating auto-dismiss toast
@@ -1794,7 +1803,7 @@ async function main() {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">حمزة</span>'), 'header wordmark must read حمزة');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
     const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');

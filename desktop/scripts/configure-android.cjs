@@ -211,9 +211,9 @@ writeFileEnsureDir(path.join(resDir, 'values', 'aaz_config.xml'), aazConfigXml);
 const stringsXmlPath = path.join(resDir, 'values', 'strings.xml');
 if (fs.existsSync(stringsXmlPath)) {
   let stringsXml = fs.readFileSync(stringsXmlPath, 'utf8');
-  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, '$1حمزة$2');
+  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, '$1همزة$2');
   fs.writeFileSync(stringsXmlPath, stringsXml, 'utf8');
-  console.log('[configure-android] Set app label to حمزة.');
+  console.log('[configure-android] Set app label to همزة.');
 }
 
 // 4. Patch res/values/themes.xml dark background so startup has zero white flash

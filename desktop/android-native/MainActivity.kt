@@ -884,8 +884,8 @@ class MainActivity : TauriActivity() {
             }
             val svcIntent = Intent(this@MainActivity, AazPlaybackService::class.java).apply {
                 action = AazPlaybackService.ACTION_UPDATE
-                putExtra(AazPlaybackService.EXTRA_TITLE, title.ifBlank { "حمزة" })
-                putExtra(AazPlaybackService.EXTRA_ARTIST, artist.ifBlank { "حمزة" })
+                putExtra(AazPlaybackService.EXTRA_TITLE, title.ifBlank { "همزة" })
+                putExtra(AazPlaybackService.EXTRA_ARTIST, artist.ifBlank { "همزة" })
                 putExtra(AazPlaybackService.EXTRA_PLAYING, isPlaying)
                 putExtra(AazPlaybackService.EXTRA_POSITION, positionMs.coerceAtLeast(0L))
                 putExtra(AazPlaybackService.EXTRA_DURATION, durationMs.coerceAtLeast(0L))
