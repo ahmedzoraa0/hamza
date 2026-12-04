@@ -376,12 +376,12 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return invoke('aaz_find_nearby_subtitle', { videoFullPath, preferredLang, uiLang });
     },
-    inspectPaths: (paths) => {
+    inspectPaths: (paths, baseFilePath = null) => {
       if (isAndroid && getAndroidNative()) {
         const list = Array.isArray(paths) ? paths : [];
         return callAndroidAsync((native, cbId) => native.inspectPaths(cbId, JSON.stringify(list)));
       }
-      return invoke('aaz_inspect_paths', { paths });
+      return invoke('aaz_inspect_paths', { paths, baseFilePath });
     },
     scanDeviceMedia: () => {
       if (isAndroid && getAndroidNative()) {
