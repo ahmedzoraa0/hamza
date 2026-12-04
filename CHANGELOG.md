@@ -6,6 +6,15 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 
 ## [1.15.0] - 2026-12-04
 
+### Added
+- Added five seasonal and atmospheric themes: Winter Glass, Summer Coast, Spring Bloom, Autumn Ember, and Cosmos Night, each with dedicated dark and light palettes.
+- Expanded the media-library metadata model with artist, album, genre, year, track number, artwork reference, codec, bitrate, and sample rate fields.
+- Added artist/album/year sorting and metadata-aware search/display in the library, with known metadata preserved across folder rescans.
+- Added fixed-row virtual rendering for large desktop media-library lists to reduce DOM work while scrolling.
+
+### Changed
+- Added automatic CI coverage for stacked `release/**` candidate branches and pull requests, so release-phase branches receive the same frontend, Rust, and Android checks.
+
 ### Fixed
 - Corrected the Arabic product name to **همزة** (Heh, U+0647) throughout user-visible Windows, Android, installer, metadata, and application UI surfaces. The misspelling shipped in v1.14.1 is retained only in historical release notes.
 - Windows installer upgrades remove the incorrectly named shortcuts from v1.14.1 and create the correctly named همزة shortcuts without changing the stable product name, executable, install directory, or package identifier.
