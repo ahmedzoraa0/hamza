@@ -29,17 +29,37 @@ pub fn encode_utf16_tooltip(text: &str) -> [u16; 260] {
     buf
 }
 
-pub fn tooltips_for_state(state: &TaskbarMediaState) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+pub fn tooltips_for_state(
+    state: &TaskbarMediaState,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
     if state.is_arabic {
         let play_tip = if state.is_playing {
             "إيقاف مؤقت"
         } else {
             "تشغيل"
         };
-        ("المقطع السابق", "رجوع 5 ثوانٍ", play_tip, "تقديم 5 ثوانٍ", "المقطع التالي")
+        (
+            "المقطع السابق",
+            "رجوع 5 ثوانٍ",
+            play_tip,
+            "تقديم 5 ثوانٍ",
+            "المقطع التالي",
+        )
     } else {
         let play_tip = if state.is_playing { "Pause" } else { "Play" };
-        ("Previous Track", "Seek Back 5s", play_tip, "Seek Forward 5s", "Next Track")
+        (
+            "Previous Track",
+            "Seek Back 5s",
+            play_tip,
+            "Seek Forward 5s",
+            "Next Track",
+        )
     }
 }
 
@@ -288,7 +308,11 @@ mod imp {
                 iBitmap: 0,
                 hIcon: ctx.icons.prev.0,
                 szTip: encode_utf16_tooltip(back_tip),
-                dwFlags: if ctx.state.has_media { THBF_ENABLED } else { THBF_DISABLED },
+                dwFlags: if ctx.state.has_media {
+                    THBF_ENABLED
+                } else {
+                    THBF_DISABLED
+                },
             },
             THUMBBUTTON {
                 dwMask: mask,
@@ -528,7 +552,13 @@ mod tests {
         };
         assert_eq!(
             tooltips_for_state(&paused_en),
-            ("Previous Track", "Seek Back 5s", "Play", "Seek Forward 5s", "Next Track")
+            (
+                "Previous Track",
+                "Seek Back 5s",
+                "Play",
+                "Seek Forward 5s",
+                "Next Track"
+            )
         );
 
         let playing_ar = TaskbarMediaState {
@@ -540,7 +570,13 @@ mod tests {
         };
         assert_eq!(
             tooltips_for_state(&playing_ar),
-            ("المقطع السابق", "رجوع 5 ثوانٍ", "إيقاف مؤقت", "تقديم 5 ثوانٍ", "المقطع التالي")
+            (
+                "المقطع السابق",
+                "رجوع 5 ثوانٍ",
+                "إيقاف مؤقت",
+                "تقديم 5 ثوانٍ",
+                "المقطع التالي"
+            )
         );
     }
 
