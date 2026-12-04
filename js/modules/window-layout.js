@@ -216,6 +216,18 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
     if (!isMiniActive) return false;
     const targetW = Math.min(960, Math.max(320, Math.round(Number(width) || 480)));
     const targetH = Math.min(640, Math.max(160, Math.round(Number(height) || 270)));
+    if (desktopBridge?.isAndroid) {
+      persistLayout((wl) => {
+        wl.mini = {
+          ...DEFAULT_WINDOW_LAYOUT.mini,
+          ...(wl.mini || {}),
+          width: targetW,
+          height: targetH,
+          alwaysOnTop: false,
+        };
+      });
+      return true;
+    }
     const layout = loadLayout();
     const miniPrefs = {
       ...DEFAULT_WINDOW_LAYOUT.mini,
