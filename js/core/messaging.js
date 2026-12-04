@@ -150,6 +150,7 @@ export function validateTabToShellMessage(data, expectedTabId) {
       if (ALLOWED_THEMES.has(data.theme)) out.theme = data.theme;
       if (ALLOWED_LANGS.has(data.lang)) out.lang = data.lang;
       if (typeof data.skin === 'string' && SKIN_IDS.has(data.skin)) out.skin = data.skin;
+      if (typeof data.themeMotionEnabled === 'boolean') out.themeMotionEnabled = data.themeMotionEnabled;
       const subStyle = sanitizeSubtitleStyle(data.subtitleStyle);
       if (subStyle) out.subtitleStyle = subStyle;
       return out;
