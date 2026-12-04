@@ -100,7 +100,7 @@ export const SKINS = Object.freeze([
   }),
   Object.freeze({
     id: 'clay',
-    nameEn: 'Soft Toy Clay 3D',
+    nameEn: 'Soft Toy Clay',
     nameAr: 'صلصال ناعم ثلاثي الأبعاد',
     descEn: 'Puffy 3D pillow buttons with glossy top highlights, plush curves & warm coral accents',
     descAr: 'أزرار منفوخة ناعمة ثلاثية الأبعاد بإضاءة لامعة وحواف دائرية مريحة',
