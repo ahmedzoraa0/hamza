@@ -887,9 +887,17 @@ fn decode_text_smart(bytes: &[u8]) -> String {
 }
 
 #[cfg(not(target_os = "android"))]
-fn bounded_tag_text(value: Option<std::borrow::Cow<'_, str>>, max_chars: usize) -> Option<String> {
+fn bounded_tag_text(
+    value: Option<std::borrow::Cow<'_, str>>,
+    max_chars: usize,
+) -> Option<String> {
     value
-        .map(|text| text.trim().chars().take(max_chars).collect::<String>())
+        .map(|text| {
+            text.trim()
+                .chars()
+                .take(max_chars)
+                .collect::<String>()
+        })
         .filter(|text| !text.is_empty())
 }
 
@@ -934,26 +942,9 @@ fn read_audio_metadata(path: &Path) -> AudioMetadata {
                 .or_else(|| tag.get_string(ItemKey::Year)),
         );
     }
-    metadata.codec = path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.to_ascii_uppercase());
     metadata
 }
 
-#[cfg(not(target_os = "android"))]
-#[derive(Default)]
-struct AudioMetadata {
-    title: Option<String>,
-    duration: Option<f64>,
-    artist: Option<String>,
-    album: Option<String>,
-    genre: Option<String>,
-    year: Option<u32>,
-    track_number: Option<u32>,
-    codec: Option<String>,
-    bitrate: Option<u32>,
-    sample_rate: Option<u32>,
-}
-
-#[cfg(target_os = "android")]
 #[derive(Default)]
 struct AudioMetadata {
     title: Option<String>,
@@ -4811,6 +4802,22 @@ fn audio_metadata_year_parser_is_bounded_and_accepts_common_date_forms() {
     assert_eq!(parse_tag_year(Some("0999")), None);
     assert_eq!(parse_tag_year(Some("20xx")), None);
     assert_eq!(parse_tag_year(None), None);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+#[test]
+fn audio_metadata_text_is_trimmed_and_bounded() {
+    use std::borrow::Cow;
+
+    assert_eq!(
+        bounded_tag_text(Some(Cow::Borrowed("  Artist  ")), 20),
+        Some("Artist".to_string())
+    );
+    assert_eq!(
+        bounded_tag_text(Some(Cow::Borrowed("abcdef")), 3),
+        Some("abc".to_string())
+    );
+    assert_eq!(bounded_tag_text(Some(Cow::Borrowed("   ")), 10), None);
 }
 
 #[cfg(test)]
