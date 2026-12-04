@@ -9,6 +9,7 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 ### Added
 - Added five seasonal and atmospheric themes: Winter Glass, Summer Coast, Spring Bloom, Autumn Ember, and Cosmos Night, each with dedicated dark and light palettes.
 - Expanded the media-library metadata model with artist, album, genre, year, track number, artwork reference, codec, bitrate, and sample rate fields.
+- Added desktop-side audio tag probing through Lofty for title, artist, album, genre, recording year, track number, duration, bitrate, and sample rate during selected-folder scans.
 - Added artist/album/year sorting and metadata-aware search/display in the library, with known metadata preserved across folder rescans.
 - Added fixed-row virtual rendering for large desktop media-library lists to reduce DOM work while scrolling.
 
