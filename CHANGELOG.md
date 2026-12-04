@@ -1,8 +1,15 @@
 # Changelog / سجل التغييرات
 
-All notable changes to **Hamza (حمزة)** are documented in this file.
+All notable changes to **Hamza (همزة)** are documented in this file.
 
 ---
+
+## [1.15.0] - 2026-12-04
+
+### Fixed
+- **Arabic product name correction:** the canonical user-visible Arabic name is **همزة** (Heh, U+0647). This corrects the spelling shipped in v1.14.1. Updated Windows titles, shortcuts, Apps & features display name, Android launcher/notifications, file associations, backup labels, snapshot folder, cast receiver, documentation, and release metadata.
+- Preserved the ASCII product identity, executable names, install directory, package ID, storage keys, and updater signature protocol to keep in-place upgrades and existing user data compatible.
+- Windows upgrade hooks remove legacy incorrectly named shortcuts before creating the corrected shortcuts, preventing duplicates.
 
 ## [1.14.1] - 2026-12-04
 
@@ -11,7 +18,7 @@ All notable changes to **Hamza (حمزة)** are documented in this file.
 - **Volume slider in fullscreen** (Windows and tablets): video fullscreen has mute, a slider and a percentage readout in the bottom bar, and audio fullscreen has the same control at the bottom. Phones keep using the hardware volume keys.
 
 ### Changed
-- **Arabic name first: حمزة.** The Android launcher label, the Windows window title, the Start menu entry and shortcuts (the installer renames them), the Apps & features entry, file type names, the tab title, snapshot folder and release title use حمزة. The old spelling is gone from the app and docs. Installer, file names and package ids stay ASCII ("Hamza") so updates keep installing over the same copy.
+- **Arabic name first: همزة.** The Android launcher label, the Windows window title, the Start menu entry and shortcuts (the installer renames them), the Apps & features entry, file type names, the tab title, snapshot folder and release title use همزة. The old spelling is gone from the app and docs. Installer, file names and package ids stay ASCII ("Hamza") so updates keep installing over the same copy.
 - Phone fullscreen: the top tool bar is one row and the bottom bar fits (Exit Full no longer cut off). Phone mini player: even 44px buttons, a progress line, and the small mini window fits narrow widths.
 
 ## [1.14.0] - 2026-12-04
