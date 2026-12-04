@@ -4751,7 +4751,7 @@
     }
 
     /* Browse file rows have no icon cell: info, duration, queue-button */
-    .track-row.lib-track-row:not(.lib-browse-folder) {
+    .track-row.lib-track-row.lib-browse-file {
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
 

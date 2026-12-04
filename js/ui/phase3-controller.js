@@ -376,7 +376,7 @@ export function createPhase3Controller(api) {
 
   function buildBrowseFileRow(item) {
     const row = document.createElement('div');
-    row.className = 'track-row lib-track-row';
+    row.className = 'track-row lib-track-row lib-browse-file';
     row.setAttribute('role', 'option');
     row.setAttribute('tabindex', '0');
     row.title = item.fullPath || item.name;
