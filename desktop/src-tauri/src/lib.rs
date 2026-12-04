@@ -887,17 +887,9 @@ fn decode_text_smart(bytes: &[u8]) -> String {
 }
 
 #[cfg(not(target_os = "android"))]
-fn bounded_tag_text(
-    value: Option<std::borrow::Cow<'_, str>>,
-    max_chars: usize,
-) -> Option<String> {
+fn bounded_tag_text(value: Option<std::borrow::Cow<'_, str>>, max_chars: usize) -> Option<String> {
     value
-        .map(|text| {
-            text.trim()
-                .chars()
-                .take(max_chars)
-                .collect::<String>()
-        })
+        .map(|text| text.trim().chars().take(max_chars).collect::<String>())
         .filter(|text| !text.is_empty())
 }
 
