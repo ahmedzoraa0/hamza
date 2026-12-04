@@ -2138,9 +2138,8 @@ async fn aaz_inspect_paths(
             }
             let already_granted = authorized_files.contains(&canon)
                 || authorized_dirs.iter().any(|dir| canon.starts_with(dir));
-            let beside_selected_playlist = base_dir
-                .as_ref()
-                .is_some_and(|dir| canon.starts_with(dir));
+            let beside_selected_playlist =
+                base_dir.as_ref().is_some_and(|dir| canon.starts_with(dir));
             (already_granted || beside_selected_playlist)
                 .then(|| canon.to_string_lossy().into_owned())
         })
