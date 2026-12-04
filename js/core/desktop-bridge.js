@@ -31,11 +31,116 @@ export function buildPlatformCapabilities(isAndroid) {
     windowsCast: !isAndroid,
     lanCast: true,
     nativeMedia3: isAndroid,
+    // Real runtime availability of the Kotlin AazNativePlayer (Media3) is filled in by attachDesktopBridge()
+    nativePlayer: false,
     foregroundPlayback: isAndroid,
     sensorRotation: isAndroid,
     directApkUpdater: isAndroid,
     dynamicSystemBars: isAndroid,
     allThemes16: true,
+  };
+}
+
+/**
+ * Small typed wrapper around the Kotlin `AAZAndroid.nativeCall(method, argsJson)` entry point and the
+ * `native-player` event channel. Every call is synchronous JSON in / JSON out and never throws:
+ * failures resolve to `{ ok: false, error }` so the caller can fall back to the HTML element.
+ */
+export function createNativePlayerApi(getNative, eventListeners) {
+  const call = (method, args = {}) => {
+    const native = getNative();
+    if (!native || typeof native.nativeCall !== 'function') return { ok: false, error: 'unavailable' };
+    try {
+      const raw = native.nativeCall(String(method), JSON.stringify(args));
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? parsed : { ok: false, error: 'bad-response' };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  };
+  const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+  return {
+    available: () => {
+      const native = getNative();
+      try {
+        return Boolean(native && typeof native.nativePlayerAvailable === 'function' && native.nativePlayerAvailable());
+      } catch {
+        return false; // a throwing bridge simply means "not available"
+      }
+    },
+    load: async (spec) => {
+      const s = spec || {};
+      const res = call('load', {
+        uri: String(s.uri || ''),
+        name: String(s.name || ''),
+        mime: String(s.mime || ''),
+        startMs: Math.max(0, Math.round(num(s.startMs))),
+        autoPlay: s.autoPlay === true,
+      });
+      return Boolean(res.ok);
+    },
+    play: () => call('play'),
+    pause: () => call('pause'),
+    seek: (seconds) => call('seek', { ms: Math.max(0, Math.round(num(seconds) * 1000)) }),
+    setRate: (rate) => call('setRate', { rate: Math.min(4, Math.max(0.25, num(rate, 1))) }),
+    setVolume: (volume) => call('setVolume', { volume: Math.min(1, Math.max(0, num(volume, 1))) }),
+    setMuted: (muted) => call('setMuted', { muted: Boolean(muted) }),
+    setLoop: (loop) => call('setLoop', { loop: Boolean(loop) }),
+    /** Final picture rectangle + visible clip (both CSS px); the native surface is placed behind it. */
+    setRect: (rect, devicePixelRatio = 1, clip = null) => {
+      const r = rect || {};
+      const c = clip || r;
+      return call('setRect', {
+        x: num(r.x),
+        y: num(r.y),
+        w: Math.max(0, num(r.w ?? r.width)),
+        h: Math.max(0, num(r.h ?? r.height)),
+        cx: num(c.x),
+        cy: num(c.y),
+        cw: Math.max(0, num(c.w ?? c.width)),
+        ch: Math.max(0, num(c.h ?? c.height)),
+        dpr: num(devicePixelRatio, 1) || 1,
+      });
+    },
+    setVideoVisible: (visible) => call('setVideoVisible', { visible: Boolean(visible) }),
+    setVideoScaleMode: (mode) => call('setVideoScaleMode', { mode: String(mode || 'fit') }),
+    listTracks: () => call('listTracks'),
+    setAudioTrack: (index) => call('setAudioTrack', { index: Math.round(num(index, -1)) }),
+    setSubtitleTrack: (index) => call('setSubtitleTrack', { index: Math.round(num(index, -1)) }),
+    loadSubtitle: (spec) => {
+      const s = spec || {};
+      return call('loadSubtitle', {
+        uri: String(s.uri || ''),
+        mime: String(s.mime || ''),
+        lang: String(s.lang || ''),
+        label: String(s.label || ''),
+      });
+    },
+    setAbLoop: (startSeconds, endSeconds) =>
+      call('setAbLoop', {
+        startMs: Math.round(num(startSeconds) * 1000),
+        endMs: endSeconds === null || endSeconds === undefined ? -1 : Math.round(num(endSeconds) * 1000),
+      }),
+    release: () => call('release'),
+    /** Subscribes to native player events. Returns a synchronous unsubscribe function. */
+    onEvent: (cb) => {
+      if (typeof cb !== 'function' || !eventListeners) return () => {};
+      if (!eventListeners.has('native-player')) eventListeners.set('native-player', new Set());
+      const wrapped = (payload) => {
+        let evt = payload;
+        if (typeof payload === 'string') {
+          try {
+            evt = JSON.parse(payload);
+          } catch {
+            return; // malformed payload from native: ignore
+          }
+        }
+        if (evt && typeof evt === 'object') cb(evt);
+      };
+      const set = eventListeners.get('native-player');
+      set.add(wrapped);
+      return () => set.delete(wrapped);
+    },
   };
 }
 
@@ -504,7 +609,10 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
         volume: Math.min(1, Math.max(0, Number(volume) || 0)),
         systemStream: Boolean(systemStream),
       }),
+    // Typed native-player API (Android Media3 via window.AAZAndroid). null on desktop / web.
+    native: isAndroid ? createNativePlayerApi(getAndroidNative, androidEventListeners) : null,
   };
+  if (bridge.native) bridge.capabilities.nativePlayer = bridge.native.available();
 
   // Refine capabilities asynchronously from Rust aaz_get_platform_info without blocking boot
   invoke('aaz_get_platform_info')

@@ -4,7 +4,7 @@
   <p><strong>مشغّل الصوت والفيديو المحلي بتاعك — خفيف، سريع، وبيشتغل من غير نت</strong><br/>
   A lightweight local audio &amp; video player for Windows and Android</p>
   <p>
-    <img src="https://img.shields.io/badge/v1.13.1-3dc479?style=for-the-badge" alt="v1.13.1" />
+    <img src="https://img.shields.io/badge/v1.14.0-3dc479?style=for-the-badge" alt="v1.14.0" />
     <img src="https://img.shields.io/badge/Windows-0f2d1d?style=for-the-badge&logo=windows" alt="Windows" />
     <img src="https://img.shields.io/badge/Android-0f2d1d?style=for-the-badge&logo=android" alt="Android" />
     <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-1f6f46?style=for-the-badge&logo=rust" alt="Rust + Tauri v2" />
@@ -81,6 +81,7 @@ Hamza (همزة) is a local audio &amp; video player for Windows and Android. It
 
 - Browser-style multi-tab workspace with independent windows and exact session resume
 - Serious playlists: drag-and-drop, right-click actions, Up Next, `.XSPF` / `.M3U8` / `.PLS` export
+- **Playback engines** (Android): files the WebView can't play (AVI, FLV, AC3/DTS, AMR, MPEG-TS) can use a native Media3/ExoPlayer engine with FFmpeg audio decoders (opt-in build, see `docs/MEDIA-ENGINES.md`). Third-party components: Media3 (Apache-2.0) and FFmpeg decoders (LGPL-2.1+).
 - **Split view**: two players side by side (stacked on phones), each with its own controls, a draggable divider, swap, and an optional "active side plays sound" mode — open it from the tab strip, Media menu or `Ctrl+\`
 - **8 visualizer styles** drawn across the whole stage (Symmetric Spectrum, Silk Wave, Audio Halo, Stereo Bars, Studio LED, Heat Map, Beat Ripples, Off) with theme or preset colours, sensitivity and a saved picker; `V` cycles styles
 - 16 full themes in dark and light, switchable in one click from the View menu

@@ -2001,6 +2001,246 @@ async function main() {
     }
   });
 
+  // 49. Media engines: format tables, shim, orchestrator, bridge API, rect geometry
+  await runTest('Format support: engine tables are consistent, selection is conservative, errors name the codec', async () => {
+    const fmt = await import(pathToFileURL(path.join(ROOT, 'js/core/format-support.js')).href);
+    for (const ext of ['mp3', 'm4a', 'flac', 'wav', 'ogg', 'opus', 'mp4', 'webm']) {
+      assert.equal(fmt.getEngineSupport(`a.${ext}`).web, 'yes', `${ext} should be web-safe`);
+    }
+    for (const ext of ['ac3', 'dts', 'wma', 'wmv', 'avi', 'flv', 'amr', 'ape', 'mpg', 'ts']) {
+      assert.equal(fmt.getEngineSupport(`a.${ext}`).web, 'no', `${ext} is not playable by the media element`);
+    }
+    // Media3 has no ASF / APE / WavPack demuxer: these must be reported as unsupported everywhere, not silently attempted
+    for (const ext of ['wma', 'wmv', 'ape', 'wv']) {
+      assert.equal(fmt.getEngineSupport(`a.${ext}`).media3, 'no');
+      assert.equal(fmt.isUnsupportedEverywhere(`a.${ext}`), true);
+    }
+    assert.equal(fmt.isUnsupportedEverywhere('a.ac3'), false);
+    const ctx = (over = {}) => ({ nativeAvailable: true, pref: 'auto', key: 'k1', failedNativeKeys: new Set(), ...over });
+    assert.equal(fmt.chooseEngine({ fileName: 'a.mp3', hasNativeUri: true }, ctx()), 'element', 'common formats stay on the element (keeps EQ/visualizer)');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.mkv', hasNativeUri: true }, ctx()), 'element');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.ac3', hasNativeUri: true }, ctx()), 'native');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.avi', hasNativeUri: true }, ctx()), 'native');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.ac3', hasNativeUri: true }, ctx({ nativeAvailable: false })), 'element', 'no native engine -> element');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.ac3', hasNativeUri: false }, ctx()), 'element', 'no content:// URI -> element');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.wma', hasNativeUri: true }, ctx()), 'element', 'hopeless for Media3 -> do not switch');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.mp3', hasNativeUri: true }, ctx({ pref: 'native' })), 'native');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.ac3', hasNativeUri: true }, ctx({ pref: 'element' })), 'element');
+    assert.equal(fmt.chooseEngine({ fileName: 'a.ac3', hasNativeUri: true }, ctx({ failedNativeKeys: new Set(['k1']) })), 'element', 'never loops back to a failed native track');
+    assert.equal(fmt.sanitizeEnginePref('weird'), 'auto');
+    // silent-audio detector
+    const base = { decodedBytes: 0, paused: false, muted: false, volume: 1, playedSeconds: 2 };
+    assert.equal(fmt.detectSilentAudio(base), true);
+    assert.equal(fmt.detectSilentAudio({ ...base, decodedBytes: 4096 }), false);
+    assert.equal(fmt.detectSilentAudio({ ...base, muted: true }), false);
+    assert.equal(fmt.detectSilentAudio({ ...base, playedSeconds: 0.5 }), false, 'wait for the decoder');
+    assert.equal(fmt.detectSilentAudio({ ...base, decodedBytes: undefined }), false, 'non-Chromium: cannot tell');
+    // messages
+    assert.equal(fmt.codecLabel('video/hevc'), 'H.265 (HEVC)');
+    assert.equal(fmt.codecLabel('audio/vnd.dts'), 'DTS');
+    assert.ok(fmt.describeNativeError({ kind: 'no-decoder', codec: 'video/hevc' }, 'a.mkv', 'en').includes('H.265 (HEVC)'));
+    assert.ok(fmt.describeNativeError({ kind: 'no-decoder', codec: 'audio/ac3' }, 'a.mkv', 'ar').includes('AC-3'));
+    assert.ok(fmt.describeNativeError({ kind: 'unsupported-container', container: 'wmv' }, 'a.wmv', 'en').includes('wmv'));
+  });
+
+  await runTest('Native media shim: element becomes a view of the native player and is restored on uninstall', async () => {
+    const shimMod = await import(pathToFileURL(path.join(ROOT, 'js/core/native-media-shim.js')).href);
+    class FakeMedia extends EventTarget {
+      constructor() { super(); this._src = 'orig'; this.removed = false; }
+      get src() { return this._src; }
+      set src(v) { this._src = v; }
+      pause() {}
+      removeAttribute() {}
+      load() {}
+    }
+    const el = new FakeMedia();
+    const calls = [];
+    let handler = null;
+    const native = {
+      load: (spec) => calls.push(['load', spec]),
+      play: () => calls.push(['play']),
+      pause: () => calls.push(['pause']),
+      seek: (s) => calls.push(['seek', s]),
+      setRate: (r) => calls.push(['rate', r]),
+      setVolume: (v) => calls.push(['volume', v]),
+      setMuted: (m) => calls.push(['muted', m]),
+      setLoop: (l) => calls.push(['loop', l]),
+      release: () => calls.push(['release']),
+      onEvent: (cb) => { handler = cb; return () => { handler = null; }; },
+    };
+    const events = [];
+    ['loadedmetadata', 'durationchange', 'timeupdate', 'seeking', 'seeked', 'play', 'pause', 'ended', 'error', 'ratechange', 'volumechange'].forEach((t) => el.addEventListener(t, () => events.push(t)));
+    const shim = shimMod.installNativeMediaShim(el, native, { onNativeError: (d) => calls.push(['nativeError', d.kind]) });
+    shim.setSource('content://x/1');
+    assert.equal(el.paused, true);
+    assert.equal(el.src, 'content://x/1');
+    assert.ok(Number.isNaN(el.duration));
+    handler({ type: 'ready', duration: 120.5, videoWidth: 1920, videoHeight: 1080 });
+    assert.equal(el.duration, 120.5);
+    assert.equal(el.videoWidth, 1920);
+    assert.equal(el.readyState, 4);
+    assert.ok(events.includes('loadedmetadata') && events.includes('durationchange'));
+    await el.play();
+    assert.equal(el.paused, false);
+    assert.deepEqual(calls.filter((c) => c[0] === 'play').length, 1);
+    handler({ type: 'position', position: 12.25, duration: 120.5 });
+    assert.equal(el.currentTime, 12.25);
+    el.currentTime = 40;
+    assert.equal(el.seeking, true);
+    assert.deepEqual(calls.find((c) => c[0] === 'seek'), ['seek', 40]);
+    handler({ type: 'seeked', position: 40 });
+    assert.equal(el.seeking, false);
+    assert.equal(el.currentTime, 40);
+    el.playbackRate = 1.5;
+    el.volume = 5; // clamps to 1
+    el.muted = true;
+    assert.deepEqual(calls.filter((c) => ['rate', 'volume', 'muted'].includes(c[0])), [['rate', 1.5], ['volume', 1], ['muted', true]]);
+    assert.equal(el.webkitAudioDecodedByteCount, undefined, 'watchdog must never fire while native plays');
+    // pause from outside (headset / notification / audio focus)
+    handler({ type: 'state', playing: false, userPaused: true });
+    assert.equal(el.paused, true);
+    handler({ type: 'state', playing: true });
+    assert.equal(el.paused, false, 'external play is mirrored');
+    handler({ type: 'ended' });
+    assert.equal(el.ended, true);
+    assert.equal(el.currentTime, 120.5);
+    handler({ type: 'error', kind: 'no-decoder', codec: 'video/hevc', message: 'boom' });
+    assert.equal(el.error.code, 4);
+    assert.ok(calls.some((c) => c[0] === 'nativeError' && c[1] === 'no-decoder'));
+    // writing a normal src hands the element back and releases native
+    el.src = 'blob:retry';
+    assert.equal(Object.prototype.hasOwnProperty.call(el, 'currentTime'), false, 'shadow properties removed');
+    assert.equal(el.src, 'blob:retry');
+    assert.ok(calls.some((c) => c[0] === 'release'));
+    assert.equal(handler, null, 'event subscription removed');
+    assert.equal(shim.isInstalled(), false);
+  });
+
+  await runTest('Media engine: chooses engine, falls back once, reports native load failure, silent-audio switch', async () => {
+    const { createMediaEngine } = await import(pathToFileURL(path.join(ROOT, 'js/core/media-engine.js')).href);
+    class FakeMedia extends EventTarget {
+      constructor() { super(); this.paused = false; this.muted = false; this.volume = 1; this.currentTime = 7; this.webkitAudioDecodedByteCount = 0; }
+      pause() { this.paused = true; }
+      removeAttribute() {}
+      load() {}
+    }
+    const mk = (over = {}) => {
+      const el = new FakeMedia();
+      const log = [];
+      const notes = [];
+      let loadResult = over.loadResult ?? true;
+      const native = {
+        available: () => over.available ?? true,
+        load: async (spec) => { log.push(['load', spec]); return loadResult; },
+        play() {}, pause() {}, seek() {}, setRate() {}, setVolume() {}, setMuted() {}, setLoop() {},
+        release: () => log.push(['release']),
+        onEvent: () => () => {},
+      };
+      const engine = createMediaEngine({ mediaEl: el, nativeBridge: native, storage: null, notify: (m, e) => notes.push([m, e]), onEngineChange: (e) => log.push(['engine', e]) });
+      return { el, engine, log, notes };
+    };
+    const tr = (name, uri = 'content://m/1') => ({ key: name, fileName: name, uri });
+    let t = mk();
+    assert.equal(t.engine.chooseFor(tr('song.mp3')), 'element');
+    assert.equal(t.engine.chooseFor(tr('movie.avi')), 'native');
+    assert.equal(t.engine.chooseFor(tr('movie.avi', '')), 'element');
+    t = mk({ available: false });
+    assert.equal(t.engine.chooseFor(tr('movie.avi')), 'element');
+    assert.equal(await t.engine.useNative(tr('movie.avi')), false, 'cannot use native when it is not available');
+    // element failure -> native once
+    t = mk();
+    assert.equal(await t.engine.fallbackAfterElementFailure(tr('weird.mkv')), true);
+    assert.equal(t.engine.isNative(), true);
+    assert.equal(t.log.find((l) => l[0] === 'load')[1].startMs, 7000, 'resumes where the element stopped');
+    t.engine.useElement();
+    assert.equal(t.engine.isNative(), false);
+    assert.equal(await t.engine.fallbackAfterElementFailure(tr('weird.mkv')), false, 'only one fallback attempt per track');
+    // native load fails -> element restored and never retried natively
+    t = mk({ loadResult: false });
+    assert.equal(await t.engine.useNative(tr('movie.avi')), false);
+    assert.equal(t.engine.isNative(), false);
+    assert.equal(t.engine.chooseFor(tr('movie.avi')), 'element');
+    // silent audio on the element -> native
+    t = mk();
+    assert.equal(await t.engine.checkSilentAudio(tr('film.mkv'), 0.4), false);
+    assert.equal(await t.engine.checkSilentAudio(tr('film.mkv'), 2), true);
+    assert.equal(t.engine.isNative(), true);
+    // audio that decodes normally never switches
+    t = mk();
+    t.el.webkitAudioDecodedByteCount = 99999;
+    assert.equal(await t.engine.checkSilentAudio(tr('film.mkv'), 5), false);
+  });
+
+  await runTest('Bridge native API + picture rect: JSON contract, clamping, never throws; geometry matches object-fit', async () => {
+    const bridge = await import(pathToFileURL(path.join(ROOT, 'js/core/desktop-bridge.js')).href);
+    const rect = await import(pathToFileURL(path.join(ROOT, 'js/core/native-video-rect.js')).href);
+    const sent = [];
+    const fake = {
+      nativePlayerAvailable: () => true,
+      nativeCall: (method, json) => { sent.push([method, JSON.parse(json)]); return method === 'load' ? '{"ok":true}' : '{"ok":true,"audio":[],"text":[]}'; },
+    };
+    const listeners = new Map();
+    const api = bridge.createNativePlayerApi(() => fake, listeners);
+    assert.equal(api.available(), true);
+    assert.equal(await api.load({ uri: 'content://a/1', name: 'a.ac3', startMs: 1234.7, autoPlay: true }), true);
+    assert.deepEqual(sent[0], ['load', { uri: 'content://a/1', name: 'a.ac3', mime: '', startMs: 1235, autoPlay: true }]);
+    api.seek(12.3456);
+    api.setVolume(9);
+    api.setRate(0.01);
+    api.setRect({ x: 1, y: 2, w: 300, h: 200 }, 2.5, { x: 5, y: 6, w: 10, h: 11 });
+    assert.deepEqual(sent.slice(1).map((c) => c[0]), ['seek', 'setVolume', 'setRate', 'setRect']);
+    assert.equal(sent[1][1].ms, 12346);
+    assert.equal(sent[2][1].volume, 1);
+    assert.equal(sent[3][1].rate, 0.25);
+    assert.deepEqual(sent[4][1], { x: 1, y: 2, w: 300, h: 200, cx: 5, cy: 6, cw: 10, ch: 11, dpr: 2.5 });
+    // never throws on a broken or missing native object
+    const broken = bridge.createNativePlayerApi(() => ({ nativeCall: () => { throw new Error('boom'); } }), listeners);
+    assert.equal(broken.play().ok, false);
+    assert.equal(broken.available(), false);
+    assert.equal(bridge.createNativePlayerApi(() => null, listeners).play().ok, false);
+    // events: JSON strings and objects both accepted, unsubscribe works
+    const got = [];
+    const off = api.onEvent((e) => got.push(e));
+    for (const cb of listeners.get('native-player')) { cb('{"type":"ready"}'); cb({ type: 'ended' }); cb('not json'); }
+    assert.deepEqual(got.map((e) => e.type), ['ready', 'ended']);
+    off();
+    assert.equal(listeners.get('native-player').size, 0);
+    // geometry
+    const box = { x: 0, y: 100, w: 400, h: 300 };
+    const contain = rect.computePictureRect(box, 1920, 1080, 'contain');
+    assert.equal(Math.round(contain.w), 400);
+    assert.equal(Math.round(contain.h), 225);
+    assert.equal(Math.round(contain.y), 138, 'letterboxed vertically centred');
+    const cover = rect.computePictureRect(box, 1920, 1080, 'cover');
+    assert.equal(Math.round(cover.h), 300);
+    assert.ok(cover.w > 400);
+    assert.deepEqual(rect.computePictureRect(box, 1920, 1080, 'fill'), box);
+    assert.deepEqual(rect.computePictureRect(box, 0, 0, 'contain'), box, 'unknown size -> whole box');
+    const placed = rect.computeSurfacePlacement({ mediaBox: { x: -100, y: 100, w: 800, h: 600 }, frameBox: box, videoW: 4, videoH: 3, objectFit: 'contain' });
+    assert.deepEqual(placed.clip, { x: 0, y: 100, w: 400, h: 300 }, 'zoomed picture is clipped to its frame');
+  });
+
+  await runTest('Native engine wiring: opt-in Kotlin, no silent catches, fallbacks hooked into the player', () => {
+    const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(app.includes('mediaEngine.chooseFor(engineTrack)'), 'loadTrackByKey must ask the engine which player to use');
+    assert.ok(app.includes('mediaEngine.fallbackAfterElementFailure'), 'element errors must try the native player first');
+    assert.ok(app.includes('.checkSilentAudio('), 'silent-audio watchdog must be wired');
+    assert.ok(app.includes('forcePseudoFullscreen'), 'native video must not use the DOM Fullscreen API');
+    assert.equal(/catch\s*\{\s*\}/.test(app), false);
+    const script = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
+    assert.ok(script.includes("process.env.AAZ_MEDIA3 === '1'"), 'Media3 must stay opt-in');
+    assert.ok(script.includes('arm64-v8a'), 'FFmpeg native libs must be arm64-only');
+    for (const f of ['desktop/android-native/AazNativeEngine.kt', 'desktop/android-native/media3/AazNativePlayer.kt']) {
+      assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} missing`);
+    }
+    const kt = fs.readFileSync(path.join(ROOT, 'desktop/android-native/MainActivity.kt'), 'utf8');
+    assert.ok(kt.includes('AazNativeEngineLoader.create') && kt.includes('fun nativeCall') && kt.includes('fun nativePlayerAvailable'), 'MainActivity must expose the native entry points');
+    const player = fs.readFileSync(path.join(ROOT, 'desktop/android-native/media3/AazNativePlayer.kt'), 'utf8');
+    for (const needle of ['EXTENSION_RENDERER_MODE_ON', 'setHandleAudioBecomingNoisy(true)', 'setVideoSurfaceView', 'ERROR_CODE_DECODER_INIT_FAILED', 'ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED', 'onCues', 'TrackSelectionOverride']) {
+      assert.ok(player.includes(needle), `AazNativePlayer must contain ${needle}`);
+    }
+  });
+
   // 40. Arabic init regression: Phase 3 UI must apply translations during startup, not only on language toggle
   await runTest('Arabic init: phase3 applyTranslations runs at startup (Scan Device/Library/Player localized on fresh load)', () => {
     const p3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');

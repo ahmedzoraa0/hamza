@@ -6407,3 +6407,12 @@ html.is-android .workspace-shell {
   max-width: 100%;
   max-height: 100%;
 }
+
+/* Native (Media3) video is drawn by a surface BEHIND the WebView: keep the frame hole clean and hide the empty element */
+html.native-video-active #mediaEngine {
+  visibility: hidden;
+}
+
+html.native-video-active #videoFrame {
+  background: transparent !important;
+}

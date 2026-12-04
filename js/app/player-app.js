@@ -29,6 +29,9 @@ import {
   shiftWebVtt,
 } from '../utils/time-utils.js';
 import { appendQueryParam } from '../utils/file-utils.js';
+import { createMediaEngine } from '../core/media-engine.js';
+import { computeSurfacePlacement } from '../core/native-video-rect.js';
+import { mediaRefFromTrack } from '../modules/media-ref.js';
 import {
   clampVideoZoom,
   snapVideoZoom,
@@ -504,6 +507,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         splitAutoMuted: false,
         splitPrevMuted: false,
         splitFileRequest: false,
+        nativeCueText: '',
+        nativeTracks: null,
         splitAutoPlayNext: false,
         videoAspect: 'default',       // 'default' | '16:9' | '4:3' | '21:9' | '16:10' | '1:1' | 'fill'
         videoZoom: 1,                 // desktop menu: 0.25 | 0.5 | 1 | 1.5 | 2 — touch pinch: 1..4
@@ -1518,6 +1523,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         },
 
         needsAudioGraph() {
+          if (mediaEngine.isNative()) return false; // the element is silent while native decodes
           return this.hasActiveDSP() || Boolean(el.audioStage && !el.audioStage.hidden);
         },
 
@@ -1925,6 +1931,113 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         showToast: (msg, kind) => showNotice(msg, kind === 'error'),
         getLang: () => state.lang,
       });
+
+      /* -----------------------------------------------------------------------
+         Playback engines: the HTML element (default) or the native Media3 player (Android, opt-in build).
+         The native player is used when the WebView cannot play a file (see js/core/format-support.js);
+         the element is shadowed by a shim so the rest of the UI keeps using `el.media` unchanged.
+         ----------------------------------------------------------------------- */
+      const mediaEngine = createMediaEngine({
+        mediaEl: el.media,
+        nativeBridge: desktopBridge && desktopBridge.native ? desktopBridge.native : null,
+        getLang: () => state.lang,
+        notify: (msg, isError) => showNotice(msg, Boolean(isError)),
+        log: (scope, err) => errorHandler.log(scope, err),
+        onTracks: (tracks) => handleNativeTracks(tracks),
+        onCue: (cue) => handleNativeCue(cue),
+        onEngineChange: (engine) => handleEngineChange(engine),
+      });
+
+      /** content:// URI the native player can open directly (Android only). Empty = element only. */
+      function nativeUriForTrack(track) {
+        if (!desktopBridge || !desktopBridge.isAndroid) return '';
+        const ref = mediaRefFromTrack(track);
+        const value = ref && ref.value ? String(ref.value) : '';
+        return /^content:\/\//i.test(value) ? value : '';
+      }
+
+      function engineTrackFor(track) {
+        return { key: track.key, fileName: track.name || '', uri: nativeUriForTrack(track), mime: track.mime || '' };
+      }
+
+      function handleEngineChange(engine) {
+        document.documentElement.classList.toggle('native-engine', engine === 'native');
+        if (engine !== 'native') {
+          state.nativeCueText = '';
+          state.nativeTracks = null;
+          setNativeVideoSurface(false);
+        } else {
+          setNativeVideoSurface(true);
+        }
+      }
+
+      function handleNativeTracks(tracks) {
+        state.nativeTracks = tracks || null;
+      }
+
+      function handleNativeCue(cue) {
+        state.nativeCueText = cue && typeof cue.text === 'string' ? cue.text : '';
+        renderActiveSubtitleCues();
+      }
+
+      // Native video surface sits BEHIND the WebView: the video frame (and its ancestors) turn transparent
+      // and the native layer is told where the frame is. Controls/subtitles stay normal HTML on top.
+      let nativeSurfaceObserver = null;
+      const nativeSurfaceRestore = [];
+      function reportNativeSurfaceRect() {
+        if (!mediaEngine.isNative() || !desktopBridge || !desktopBridge.native || !el.videoFrame) return;
+        const box = (node) => {
+          const r = node.getBoundingClientRect();
+          return { x: r.left, y: r.top, w: r.width, h: r.height };
+        };
+        // Zoom/pan are CSS transforms, so the media element's box already includes them.
+        const placement = computeSurfacePlacement({
+          mediaBox: box(el.media),
+          frameBox: box(el.videoFrame),
+          videoW: el.media.videoWidth,
+          videoH: el.media.videoHeight,
+          objectFit: getComputedStyle(el.media).objectFit,
+        });
+        desktopBridge.native.setRect(placement.rect, window.devicePixelRatio || 1, placement.clip);
+      }
+
+      function setNativeVideoSurface(active) {
+        const native = desktopBridge && desktopBridge.native;
+        if (!native) return;
+        if (!active) {
+          native.setVideoVisible(false);
+          if (nativeSurfaceObserver) {
+            nativeSurfaceObserver.disconnect();
+            nativeSurfaceObserver = null;
+          }
+          while (nativeSurfaceRestore.length) {
+            const { node, bg } = nativeSurfaceRestore.pop();
+            node.style.background = bg;
+          }
+          document.documentElement.classList.remove('native-video-active');
+          return;
+        }
+        const track = getCurrentTrack();
+        const isVideo = Boolean(track) && track.kind === 'video';
+        if (!isVideo) {
+          native.setVideoVisible(false);
+          return;
+        }
+        document.documentElement.classList.add('native-video-active');
+        for (let node = el.videoFrame; node; node = node.parentElement) {
+          nativeSurfaceRestore.push({ node, bg: node.style.background });
+          node.style.background = 'transparent';
+        }
+        native.setVideoVisible(true);
+        reportNativeSurfaceRect();
+        if (typeof ResizeObserver !== 'undefined') {
+          nativeSurfaceObserver = new ResizeObserver(() => reportNativeSurfaceRect());
+          nativeSurfaceObserver.observe(el.videoFrame);
+        }
+      }
+      window.addEventListener('resize', () => reportNativeSurfaceRect());
+      ['loadedmetadata', 'resize'].forEach((evt) => el.media.addEventListener(evt, () => reportNativeSurfaceRect()));
+      window.addEventListener('scroll', () => reportNativeSurfaceRect(), true);
 
       /* =======================================================================
          6. Utilities, Subtitle Converter & Playlist Export/Import (.XSPF/.M3U8/.PLS)
@@ -3968,6 +4081,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       function renderActiveSubtitleCues() {
         const tracks = el.media.textTracks;
+        if (mediaEngine.isNative() && state.subtitlesEnabled && state.nativeCueText && !state.activeSubtitleUrl) {
+          // Embedded subtitle track rendered by the native player: show its current cue text
+          el.subtitleCueStack.innerHTML = '';
+          const box = document.createElement('div');
+          box.className = 'subtitle-cue-box';
+          box.setAttribute('dir', 'auto');
+          box.textContent = state.nativeCueText;
+          el.subtitleCueStack.appendChild(box);
+          el.subtitleOverlay.hidden = false;
+          return;
+        }
         if (!state.subtitlesEnabled || !state.activeSubtitleUrl || !tracks || tracks.length === 0) {
           el.subtitleCueStack.innerHTML = '';
           el.subtitleOverlay.hidden = true;
@@ -3977,7 +4101,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (track.mode !== 'hidden') track.mode = 'hidden';
 
         let matchedCues = [];
-        if (Math.abs(state.subtitleOffsetSec) > 0.001 && track.cues && track.cues.length > 0) {
+        // The element's own cue clock does not run while native plays, so match cues against the shimmed currentTime
+        if ((Math.abs(state.subtitleOffsetSec) > 0.001 || mediaEngine.isNative()) && track.cues && track.cues.length > 0) {
           // Positive offset = delay subtitles (show later); Negative offset = advance subtitles (show earlier)
           const effectiveTime = el.media.currentTime - state.subtitleOffsetSec;
           for (let i = 0; i < track.cues.length; i++) {
@@ -4219,9 +4344,21 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
 
           stopSpeedBoost();
-          el.media.src = srcUrl;
-          applyEffectivePlaybackRate(state.playbackRate || 1);
-          el.media.load();
+          const engineTrack = engineTrackFor(track);
+          let startedNative = false;
+          if (mediaEngine.chooseFor(engineTrack) === 'native') {
+            startedNative = await mediaEngine.useNative(engineTrack, { startTime, autoPlay: false });
+            if (gen !== trackLoadGen) return;
+          }
+          if (startedNative) {
+            applyEffectivePlaybackRate(state.playbackRate || 1);
+            setNativeVideoSurface(true);
+          } else {
+            mediaEngine.useElement();
+            el.media.src = srcUrl;
+            applyEffectivePlaybackRate(state.playbackRate || 1);
+            el.media.load();
+          }
 
           updateStageVisibility();
           updateNowPlayingUI();
@@ -4670,6 +4807,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.videoPanX = pan.x;
         state.videoPanY = pan.y;
         stage.style.transform = videoTransformCss(zoom, pan.x, pan.y);
+        reportNativeSurfaceRect(); // keep the native surface glued to the zoomed picture
         if (el.videoZoomChip) {
           const zoomed = zoom > 1 || pan.x !== 0 || pan.y !== 0;
           el.videoZoomChip.hidden = !zoomed;
@@ -5090,8 +5228,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
           } else {
             let entered = false;
+            // The native video surface lives behind the WebView: the DOM Fullscreen API would lift the stage
+            // into a separate layer above it, so on Android+native we use the full-bleed pseudo fullscreen instead.
+            const forcePseudoFullscreen = Boolean(desktopBridge?.isAndroid) && mediaEngine.isNative();
             try {
-              if (el.mediaStage.requestFullscreen) {
+              if (forcePseudoFullscreen) {
+                entered = false;
+              } else if (el.mediaStage.requestFullscreen) {
                 await el.mediaStage.requestFullscreen();
                 entered = Boolean(document.fullscreenElement);
               } else if (el.mediaStage.webkitRequestFullscreen) {
@@ -5106,7 +5249,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               desktopBridge.setImmersiveFullscreen(true).catch((err) => errorHandler.log('android.immersiveEnter', err));
             }
             // Fallback to Desktop native window fullscreen + full-bleed stage if DOM fullscreen was restricted
-            if (!entered && desktopBridge && desktopBridge.setWindowFullscreen) {
+            if (forcePseudoFullscreen) {
+              state.electronFsFallback = true;
+              el.mediaStage.classList.add('is-pseudo-fullscreen');
+              onFullscreenChange();
+            } else if (!entered && desktopBridge && desktopBridge.setWindowFullscreen) {
               await desktopBridge.setWindowFullscreen(true);
               state.electronFsFallback = true;
               el.mediaStage.classList.add('is-pseudo-fullscreen');
@@ -7441,11 +7588,41 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updatePlayButtonUI();
         AudioStudio.stopVisualizer();
         const track = getCurrentTrack();
+        // Native errors are already reported with the exact codec/container by the engine.
+        if (mediaEngine.isNative()) return;
         const code = el.media.error ? el.media.error.code : 0;
+        if (track && (code === 2 || code === 3 || code === 4)) {
+          // The WebView cannot decode it: hand the file to the native player (once) before anything else.
+          if (await mediaEngine.fallbackAfterElementFailure(engineTrackFor(track), { autoPlay: true })) return;
+        }
         if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
           if (await retryTrackAsBlob(track)) return;
         }
         errorHandler.notifyMediaError(el.media.error, track ? track.name : '');
+      });
+
+      // Silent-audio watchdog: the WebView keeps "playing" video whose audio codec it cannot decode (AC3/DTS...).
+      const silentWatch = { key: '', since: 0, done: false };
+      el.media.addEventListener('pause', () => {
+        silentWatch.since = 0;
+      });
+      el.media.addEventListener('timeupdate', () => {
+        if (mediaEngine.isNative() || el.media.paused || !mediaEngine.isNativeAvailable()) return;
+        const track = getCurrentTrack();
+        if (!track) return;
+        if (silentWatch.key !== track.key) {
+          silentWatch.key = track.key;
+          silentWatch.since = 0;
+          silentWatch.done = false;
+        }
+        if (silentWatch.done) return;
+        if (!silentWatch.since) silentWatch.since = performance.now();
+        const played = (performance.now() - silentWatch.since) / 1000;
+        if (played < 1.4) return;
+        silentWatch.done = true;
+        mediaEngine
+          .checkSilentAudio(engineTrackFor(track), played)
+          .catch((err) => errorHandler.log('engine.silentAudio', err));
       });
 
       // Single-click = Play/Pause (debounced so Double-Click cleanly toggles Fullscreen without pause/play flicker!)

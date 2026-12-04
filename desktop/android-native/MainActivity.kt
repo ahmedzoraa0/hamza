@@ -33,6 +33,8 @@ class MainActivity : TauriActivity() {
     private lateinit var castHelper: AazCastHelper
     private lateinit var updater: AazUpdater
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var nativeEngine: AazNativeEngine? = null
     private val netExecutor = Executors.newCachedThreadPool()
 
     @Volatile
@@ -266,6 +268,8 @@ class MainActivity : TauriActivity() {
         webView.settings.setSupportMultipleWindows(false)
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.addJavascriptInterface(AazAndroidBridge(), "AAZAndroid")
+        // Optional Media3 engine (only present in builds that opt in with AAZ_MEDIA3=1); null = HTML element only
+        nativeEngine = AazNativeEngineLoader.create(this, webView) { name, payload -> emitJsEvent(name, payload) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -280,6 +284,10 @@ class MainActivity : TauriActivity() {
         } catch (_: Exception) {
         }
         AazPlaybackService.actionDispatch = null
+        try {
+            nativeEngine?.release()
+        } catch (_: Exception) {
+        }
         try {
             stopService(Intent(this, AazPlaybackService::class.java))
         } catch (_: Exception) {
@@ -568,6 +576,21 @@ class MainActivity : TauriActivity() {
     inner class AazAndroidBridge {
         @JavascriptInterface
         fun isAvailable(): Boolean = true
+
+        /** True when the Media3 engine was compiled in and started (see AazNativeEngine.kt). */
+        @JavascriptInterface
+        fun nativePlayerAvailable(): Boolean = nativeEngine != null
+
+        /** Typed native-player entry point: JSON in, JSON out (see js/core/desktop-bridge.js createNativePlayerApi). */
+        @JavascriptInterface
+        fun nativeCall(method: String, argsJson: String): String {
+            val engine = nativeEngine ?: return "{\"ok\":false,\"error\":\"unavailable\"}"
+            return try {
+                engine.call(method, argsJson)
+            } catch (t: Throwable) {
+                JSONObject().put("ok", false).put("error", t.message ?: "error").toString()
+            }
+        }
 
         @JavascriptInterface
         fun getLaunchFilesJson(): String {

@@ -1,6 +1,7 @@
 name: CI — Lint, Security & Automated Tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -186,3 +187,79 @@ jobs:
           path: desktop/android-out/AAZ-Player-Android-Preview.apk
           if-no-files-found: error
 
+  # Opt-in compile check for the Media3 native player (Kotlin + FFmpeg decoder). Manual only: Actions -> CI -> Run workflow.
+  # Never blocks pushes. Uploads an UNSIGNED preview APK and prints its size (compare with the default build).
+  android-media3-build:
+    name: Android Media3 build (manual, opt-in)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      AAZ_MEDIA3: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+
+      - name: Export NDK_HOME
+        run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Setup Rust stable toolchain with Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "desktop/src-tauri -> target"
+          key: android-media3
+
+      - name: Install desktop Tauri CLI dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Sync frontend assets & versionCode
+        run: node desktop/scripts/prepare-ci.cjs
+
+      - name: Initialize & configure Android project (Media3 enabled)
+        working-directory: desktop
+        run: |
+          if [ ! -d "src-tauri/gen/android" ]; then
+            npx tauri android init --ci
+          fi
+          npx tauri icon assets/icon.png
+          node scripts/configure-android.cjs
+          node scripts/prepare-ci.cjs
+
+      - name: Build Android APK with Media3 (aarch64)
+        working-directory: desktop
+        run: npx tauri android build --apk --target aarch64
+
+      - name: Report APK size
+        working-directory: desktop
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          test -n "$APK" || { echo "No APK produced" >&2; exit 1; }
+          echo "Media3 APK: $APK ($(du -h "$APK" | cut -f1))" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p android-out && cp "$APK" android-out/Hamza-Android-Media3-Preview-unsigned.apk
+
+      - name: Upload unsigned Media3 preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamza-android-media3-preview-unsigned-apk
+          path: desktop/android-out/Hamza-Android-Media3-Preview-unsigned.apk
