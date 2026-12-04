@@ -2518,8 +2518,8 @@ html[dir="rtl"][data-skin="pebble"] {
 :root[data-motion="on"][data-skin="winter"] .btn-primary,:root[data-motion="on"][data-skin="winter"] .btn-play{position:relative;overflow:hidden;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 0 12px rgba(119,213,242,.12)}
 :root[data-motion="on"][data-skin="winter"] .btn-primary::before,:root[data-motion="on"][data-skin="winter"] .btn-play::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,transparent,#e8f8ff,transparent);opacity:.85;pointer-events:none}
 :root[data-motion="on"][data-skin="spring"] .btn:hover,:root[data-motion="on"][data-skin="spring"] .track-row:hover{background-image:radial-gradient(circle at 92% 18%,rgba(255,185,210,.22) 0 3px,transparent 4px);box-shadow:0 4px 14px rgba(105,190,125,.18)}
-:root[data-motion="on"][data-skin="summer"] .stage-column{animation:summer-heat-haze 8s ease-in-out infinite alternate}
+:root[data-motion="on"][data-skin="summer"] .stage-column{background-size:160% 160%;animation:summer-heat-shimmer 8s ease-in-out infinite alternate}
 :root[data-motion="on"][data-skin="autumn"] .btn:hover,:root[data-motion="on"][data-skin="autumn"] .track-row:hover{background-image:linear-gradient(120deg,transparent 40%,rgba(225,147,88,.12),transparent 68%);background-size:220% 100%;animation:autumn-leaf-glide 1.1s ease-out}
 }
-@keyframes summer-heat-haze{from{filter:saturate(1)}to{filter:saturate(1.06)}}
+@keyframes summer-heat-shimmer{from{background-position:0% 0%}to{background-position:100% 100%}}
 @keyframes autumn-leaf-glide{from{background-position:100% 0}to{background-position:-120% 0}}
