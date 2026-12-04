@@ -53,8 +53,29 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     try { const all = JSON.parse(win.localStorage.getItem(storeKey) || '{}'); return all && typeof all === 'object' ? all : {}; } catch { return {}; }
   }
   function saveStore() {
-    const all = readStore(); all[currentKey] = { ...data, updatedAt: Date.now() };
-    try { win.localStorage.setItem(storeKey, JSON.stringify(all)); } catch { notify('Lyrics could not be saved in local storage.'); }
+    const all = readStore();
+    all[currentKey] = {
+      lyrics: String(data.lyrics || '').slice(0, 100000),
+      translation: String(data.translation || '').slice(0, 100000),
+      updatedAt: Date.now(),
+    };
+    const entries = Object.entries(all).sort((a, b) => (Number(b[1]?.updatedAt) || 0) - (Number(a[1]?.updatedAt) || 0));
+    const bounded = {};
+    let budget = 1_500_000;
+    for (const [key, value] of entries) {
+      if (Object.keys(bounded).length >= 30 || budget <= 0) break;
+      const safe = {
+        lyrics: String(value?.lyrics || '').slice(0, 100000),
+        translation: String(value?.translation || '').slice(0, 100000),
+        updatedAt: Number(value?.updatedAt) || 0,
+      };
+      const cost = key.length + safe.lyrics.length + safe.translation.length + 64;
+      if (cost > budget) continue;
+      bounded[key.slice(0, 8192)] = safe;
+      budget -= cost;
+    }
+    try { win.localStorage.setItem(storeKey, JSON.stringify(bounded)); }
+    catch { notify('Lyrics could not be saved in local storage.'); }
   }
   function render() {
     const text = data[activeTab] || '';
@@ -104,7 +125,21 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     els.tabs.forEach((button) => { const on = button.dataset.lyricsTab === activeTab; button.classList.toggle('is-active', on); button.setAttribute('aria-pressed', String(on)); });
     render();
   }
-  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); loadTrack(); }
+  function applyLabels() {
+    const title = panel.querySelector('[data-lyrics-title]');
+    if (title) title.textContent = t('title');
+    if (els.edit) els.edit.textContent = t('edit');
+    if (els.load) els.load.textContent = t('load');
+    if (els.search) els.search.textContent = t('search');
+    if (els.tabs[0]) els.tabs[0].textContent = t('lyrics');
+    if (els.tabs[1]) els.tabs[1].textContent = t('translation');
+    if (els.save) els.save.textContent = lang() === 'ar' ? 'حفظ' : 'Save';
+    if (els.cancel) els.cancel.textContent = lang() === 'ar' ? 'إلغاء' : 'Cancel';
+    if (els.editor) els.editor.placeholder = lang() === 'ar' ? 'اكتب الكلمات أو الصقها هنا…' : 'Paste or write lyrics here…';
+    if (els.close) els.close.setAttribute('aria-label', lang() === 'ar' ? 'إغلاق الكلمات' : 'Close lyrics');
+    toggle.setAttribute('aria-label', lang() === 'ar' ? 'فتح الكلمات' : 'Open lyrics');
+  }
+  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); applyLabels(); loadTrack(); }
   function close() { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); els.editorWrap.hidden = true; }
   function edit() { els.editor.value = data[activeTab] || ''; els.editorWrap.hidden = false; els.editor.focus(); }
   function save() { data[activeTab] = els.editor.value.slice(0, 200000); saveStore(); els.editorWrap.hidden = true; render(); notify(t('saved')); }
@@ -131,8 +166,16 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   mediaEl.addEventListener('loadedmetadata', loadTrack);
   mediaEl.addEventListener('emptied', () => { if (!panel.hidden) { data = { lyrics:'', translation:'' }; render(); } });
   toggle.hidden = false;
-  const title = panel.querySelector('[data-lyrics-title]'); if (title) title.textContent = t('title');
-  if (els.edit) els.edit.textContent = t('edit'); if (els.load) els.load.textContent = t('load'); if (els.search) els.search.textContent = t('search');
-  if (els.tabs[0]) els.tabs[0].textContent = t('lyrics'); if (els.tabs[1]) els.tabs[1].textContent = t('translation');
-  return { open, close, loadTrack, destroy() { toggle.removeEventListener('click', open); mediaEl.removeEventListener('timeupdate', sync); } };
+  applyLabels();
+  const onTimeUpdate = () => { if (!panel.hidden) sync(mediaEl.currentTime || 0); };
+  const onKeyDown = (event) => { if (event.key === 'Escape' && !panel.hidden) close(); };
+  mediaEl.removeEventListener('timeupdate', onTimeUpdate);
+  mediaEl.addEventListener('timeupdate', onTimeUpdate);
+  doc.addEventListener('keydown', onKeyDown);
+  return { open, close, loadTrack, applyLabels, destroy() {
+    toggle.removeEventListener('click', open);
+    mediaEl.removeEventListener('timeupdate', onTimeUpdate);
+    mediaEl.removeEventListener('loadedmetadata', loadTrack);
+    doc.removeEventListener('keydown', onKeyDown);
+  } };
 }
