@@ -6922,3 +6922,8 @@ html.is-android.is-android-landscape .video-frame.is-hud-visible .video-toolbar 
   .theme-mini-preview { height: 72px; }
   .theme-card { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 560px) {
+  html.is-android .theme-gallery-grid { grid-template-columns: minmax(0, 1fr); }
+  html.is-android .theme-gallery-card { width: 100%; max-height: 92dvh; }
+}
