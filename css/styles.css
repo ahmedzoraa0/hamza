@@ -6773,5 +6773,5 @@ html.is-mini-player .mini-hud-top:active{cursor:grabbing}
 html.is-mini-player .mini-hud-controls-row{min-width:0;flex-wrap:wrap}
 html.is-mini-player .mini-hud-transport,html.is-mini-player .mini-hud-vol-group{min-width:0}
 html.is-mini-player .mini-hud-btn{flex:0 0 auto;min-width:30px;min-height:30px}
-html.is-mini-player .mini-hud-seek{min-width:36px;min-height:20px}
+html.is-mini-player .mini-hud-seek{min-width:36px;height:4px;min-height:4px}
 @media(max-width:420px){html.is-mini-player .mini-hud-bottom{gap:4px;padding:5px}html.is-mini-player .mini-hud-controls-row{gap:4px}html.is-mini-player .mini-hud-btn{height:28px;min-width:28px;padding:0 5px}}
