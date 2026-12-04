@@ -1859,7 +1859,11 @@ async fn aaz_read_folder(
     #[cfg(target_os = "android")]
     let _ = lang;
     #[cfg(target_os = "android")]
-    let folder = if already_authorized { requested_canon } else { None };
+    let folder = if already_authorized {
+        requested_canon
+    } else {
+        None
+    };
 
     let Some(canon) = folder else {
         return Ok(None);
