@@ -521,6 +521,17 @@ async function main() {
     assert.deepEqual(reloaded.nativeTrackPaths, ['D:/Shows/ep1.mp4', 'D:/Shows/ep2.mp4']);
   });
 
+  await runTest('Media Library metadata UI: artist/album/year sort choices and bilingual labels are wired', () => {
+    const controller = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    for (const sort of ['artist', 'album', 'year']) {
+      assert.ok(controller.includes(`libSort${sort[0].toUpperCase()} + sort.slice(1)` ) || controller.includes(`\u0027${sort}\u0027`), `Missing ${sort} library sort wiring`);
+    }
+    assert.ok(controller.includes("libSortArtist: 'Artist'"));
+    assert.ok(controller.includes("libSortArtist: 'الفنان'"));
+    assert.ok(controller.includes('if (item.artist) subParts.push(item.artist);'));
+    assert.ok(controller.includes('if (item.album) subParts.push(item.album);'));
+  });
+
   // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
   await runTest('Theme Studio & Release Sync: seasonal and space skins have Dark/Light CSS pairs', () => {
     assert.ok(themesCatalog.SKINS.length >= 21, 'Theme Studio must define at least 21 distinct skins');

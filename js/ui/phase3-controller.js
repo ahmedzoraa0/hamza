@@ -80,6 +80,9 @@ const P3_I18N = {
     libSortName: 'Name',
     libSortDate: 'Date',
     libSortDur: 'Duration',
+    libSortArtist: 'Artist',
+    libSortAlbum: 'Album',
+    libSortYear: 'Year',
     libNoMatch: 'No library files match your filter.',
     libEmptyTitle: 'Your Media Library is empty',
     libEmptyDesc: 'Add your favorite media folders to browse, search, filter, and play instantly.',
@@ -189,6 +192,9 @@ const P3_I18N = {
     libSortName: 'الاسم',
     libSortDate: 'التاريخ',
     libSortDur: 'المدة',
+    libSortArtist: 'الفنان',
+    libSortAlbum: 'الألبوم',
+    libSortYear: 'السنة',
     libNoMatch: 'لا توجد ملفات في المكتبة تطابق الفلتر.',
     libEmptyTitle: 'مكتبة الوسائط فارغة',
     libEmptyDesc: 'أضف مجلدات الوسائط المفضلة لديك للتصفح والبحث والتشغيل الفوري.',
@@ -767,6 +773,9 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       name: p3t('libSortName'),
       date: p3t('libSortDate'),
       duration: p3t('libSortDur'),
+      artist: p3t('libSortArtist'),
+      album: p3t('libSortAlbum'),
+      year: p3t('libSortYear'),
     };
     dom.libSortBtn.textContent = labels[uiState.librarySort] || p3t('libSortName');
   }
@@ -1122,6 +1131,10 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       const subParts = [];
       subParts.push(item.kind === 'video' ? 'Video' : 'Audio');
       if (ext) subParts.push(ext);
+      if (item.artist) subParts.push(item.artist);
+      if (item.album) subParts.push(item.album);
+      if (item.year) subParts.push(String(item.year));
+      if (item.genre) subParts.push(item.genre);
       if (item.folderName) subParts.push(item.folderName);
 
       const subSpan = document.createElement('span');
@@ -1738,7 +1751,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
     });
     if (dom.libSortBtn) {
-      const sortOrder = ['name', 'date', 'duration'];
+      const sortOrder = ['name', 'date', 'duration', 'artist', 'album', 'year'];
       dom.libSortBtn.addEventListener('click', () => {
         const nextIdx = (sortOrder.indexOf(uiState.librarySort) + 1) % sortOrder.length;
         uiState.librarySort = sortOrder[nextIdx];
