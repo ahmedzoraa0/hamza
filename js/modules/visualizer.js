@@ -124,6 +124,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
  */
 export function createVisualizer(opts) {
   const { canvas, hero = null, getSources, isPlaying } = opts;
+  const onLevel = typeof opts.onLevel === 'function' ? opts.onLevel : null;
   const isVisible = opts.isVisible || (() => true);
   const parseColor = createColorParser();
 
@@ -376,6 +377,13 @@ export function createVisualizer(opts) {
     if (mode === 'off') return;
 
     const S = buildState(forceIdle);
+    if (onLevel) {
+      try {
+        onLevel({ bass: S.bass, pulse: S.pulse, playing: S.playing, hasData: S.hasData, beat: S.beat });
+      } catch {
+        /* a listener must never break the visualizer loop */
+      }
+    }
     const areaH = Math.max(h * 0.42, h - heroInset * dpr);
     const c = { ctx, w, h, dpr, areaH, S, colors };
     ctx.save();
