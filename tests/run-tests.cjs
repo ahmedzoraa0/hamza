@@ -1416,8 +1416,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.deepEqual(bridgeCalls, ['videoMode:true', 'toggleLock', 'rotateNow']);
   });
 
-  // 34. Phase 4: All 15 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
-  await runTest('Phase 4: 15-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
+  // 34. Phase 4: All 21 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
+  await runTest('Phase 4: 21-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
     const nativeDir = path.join(ROOT, 'desktop/android-native');
     const castKtPath = path.join(nativeDir, 'AazCastHelper.kt');
     const updaterKtPath = path.join(nativeDir, 'AazUpdater.kt');
@@ -1440,7 +1440,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(updaterKt.includes('canRequestPackageInstalls'), 'AazUpdater must handle API 26+ unknown-apps permission gate');
 
     const mainKt = fs.readFileSync(path.join(nativeDir, 'MainActivity.kt'), 'utf8');
-    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 15 themes');
+    assert.ok(mainKt.includes('fun setSystemBarStyle('), 'MainActivity must expose setSystemBarStyle() for all 21 themes');
     assert.ok(mainKt.includes('fun castDiscoverDevices('), 'MainActivity must expose castDiscoverDevices()');
     assert.ok(mainKt.includes('fun castStartServer('), 'MainActivity must expose castStartServer()');
     assert.ok(mainKt.includes('fun checkForUpdates('), 'MainActivity must expose checkForUpdates()');
