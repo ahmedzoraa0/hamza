@@ -4,6 +4,11 @@ All notable changes to **AAZ Player** are documented in this file.
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Automatic update check on startup** (Windows and Android). About 6 seconds after launch the app checks GitHub Releases silently. It shows the existing update banner only when a newer version exists, and says nothing when it is up to date or offline. It runs once per launch and at most every 6 hours, never downloads without a tap, and **Later** hides that version until a newer one appears. The manual *Check for Updates* flow is unchanged.
+
 ## [1.14.0] - 2026-12-04
 
 ### Added

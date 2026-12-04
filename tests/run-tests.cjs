@@ -2220,6 +2220,15 @@ async function main() {
     assert.deepEqual(placed.clip, { x: 0, y: 100, w: 400, h: 300 }, 'zoomed picture is clipped to its frame');
   });
 
+  await runTest('Startup update check: silent, throttled, ask-first, Later hides the version', () => {
+    const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(app.includes('runStartupUpdateCheck'), 'startup check missing');
+    assert.ok(/UPDATE_AUTO_INTERVAL_MS = 6 \* 60 \* 60 \* 1000/.test(app), 'startup check must be limited to every 6 hours');
+    assert.ok(app.includes("state.updateSilent && (status === 'checking'"), 'silent check must not toast checking/up-to-date/error');
+    assert.ok(app.includes('readDismissedUpdateVersion()'), 'Later must hide the dismissed version');
+    assert.equal(/downloadUpdate\(\)/.test(app.slice(app.indexOf('async function runStartupUpdateCheck'), app.indexOf('async function triggerUpdateCheck'))), false, 'startup check must never download by itself');
+  });
+
   await runTest('Native engine wiring: opt-in Kotlin, no silent catches, fallbacks hooked into the player', () => {
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(app.includes('mediaEngine.chooseFor(engineTrack)'), 'loadTrackByKey must ask the engine which player to use');

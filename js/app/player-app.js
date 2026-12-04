@@ -691,6 +691,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateLatest: 'You are already using the latest version of همزة.',
           updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
           updateBtnDownload: 'Download',
+          updateBtnLater: 'Later',
+          updateLaterLabel: 'Hide this update until the next version',
           updateBtnRestart: 'Restart & Install',
           updateError: 'Could not check for updates right now.',
           cmdNewWindow: 'New Window',
@@ -996,6 +998,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
           updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
           updateBtnDownload: 'تحميل التحديث',
+          updateBtnLater: 'لاحقاً',
+          updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
           updateBtnRestart: 'إعادة التشغيل والتثبيت',
           updateError: 'تعذر البحث عن التحديثات حاليا.',
           cmdNewWindow: 'فتح نافذة جديدة',
@@ -6974,10 +6978,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (!payload || !payload.status) return;
         const { status, version, percent, message } = payload;
 
+        // The automatic startup check is silent: no "checking", "up to date" or error toasts.
+        if (state.updateSilent && (status === 'checking' || status === 'not-available' || status === 'error')) return;
+        if (state.updateSilent && status === 'available' && version && version === readDismissedUpdateVersion()) return;
+
         if (status === 'checking') {
           showInfo(t('updateChecking'));
         } else if (status === 'available') {
           state.updateState = 'available';
+          state.updateOfferedVersion = version || '';
           el.updateBannerText.textContent = t('updateAvailable', { v: version || '' });
           el.updateProgressTrack.hidden = true;
           el.updateActionBtn.hidden = false;
@@ -7007,7 +7016,41 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
+      const UPDATE_LAST_CHECK_KEY = 'aaz_update_last_check';
+      const UPDATE_DISMISSED_KEY = 'aaz_update_dismissed_ver';
+      const UPDATE_AUTO_INTERVAL_MS = 6 * 60 * 60 * 1000;
+      const UPDATE_AUTO_DELAY_MS = 6000;
+
+      function readDismissedUpdateVersion() {
+        try { return localStorage.getItem(UPDATE_DISMISSED_KEY) || ''; } catch { return ''; }
+      }
+
+      // Silent check shortly after launch (Windows and Android): shows the update banner only when a
+      // newer version exists; stays quiet when up to date or offline. Once per launch, at most every 6 hours.
+      async function runStartupUpdateCheck() {
+        // Only the first tab (or the single Android view) checks, so tabs do not repeat it.
+        if (!(IS_INITIAL_TAB || !IS_TAB_FRAME) || state.startupUpdateChecked) return;
+        state.startupUpdateChecked = true;
+        if (!desktopBridge || !desktopBridge.checkForUpdates) return;
+        try {
+          const last = Number(localStorage.getItem(UPDATE_LAST_CHECK_KEY) || 0);
+          if (last && Date.now() - last >= 0 && Date.now() - last < UPDATE_AUTO_INTERVAL_MS) return;
+        } catch { /* storage unavailable: check anyway */ }
+        state.updateSilent = true;
+        try {
+          const res = await desktopBridge.checkForUpdates();
+          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode') {
+            try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); } catch { /* ignore */ }
+          }
+        } catch (err) {
+          errorHandler.log('update.startupCheck', err);
+        } finally {
+          window.setTimeout(() => { state.updateSilent = false; }, 1500);
+        }
+      }
+
       async function triggerUpdateCheck() {
+        state.updateSilent = false;
         if (!desktopBridge || !desktopBridge.checkForUpdates) {
           showInfo(t('updateDevHint'));
           return;
@@ -7804,6 +7847,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       });
       el.dismissUpdateBtn.addEventListener('click', () => {
+        // "Later": remember the offered version so the startup check does not show it again.
+        if (state.updateState === 'available' && state.updateOfferedVersion) {
+          try { localStorage.setItem(UPDATE_DISMISSED_KEY, state.updateOfferedVersion); } catch { /* ignore */ }
+        }
         el.updateBanner.hidden = true;
       });
       const openThemesQuickBtn = document.getElementById('openThemesQuickBtn');
@@ -9321,6 +9368,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.savedDirHandle = await HandleStore.getHandle(IDB_LAST_DIR_KEY);
         if (IS_INITIAL_TAB || !IS_TAB_FRAME) {
           refreshResumeBanner();
+          window.setTimeout(() => { runStartupUpdateCheck(); }, UPDATE_AUTO_DELAY_MS);
         }
         notifyShellTabState();
         postToShell('aaz-tab-ready');
