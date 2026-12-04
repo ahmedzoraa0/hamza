@@ -1808,8 +1808,64 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(appSource.includes('همزة_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
     assert.ok(!appSource.includes('AAZ_${safeBase}_${timeStamp}.png'), 'snapshot filenames must not expose the legacy brand');
+    // Existing native Windows taskbar controls and Mini Player are audited, not duplicated.
+    const taskbarSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/taskbar.rs'), 'utf8');
+    assert.ok(taskbarSource.includes('ITaskbarList3') && taskbarSource.includes('ThumbBarAddButtons') && taskbarSource.includes('ThumbBarUpdateButtons'), 'Windows taskbar thumbnail toolbar must use the native ITaskbarList3 implementation');
+    assert.ok(taskbarSource.includes('THBN_CLICKED') && taskbarSource.includes('aaz:taskbar-action'), 'native taskbar clicks must route through the existing playback event');
+    const shellSource = fs.readFileSync(path.join(ROOT, 'js/ui/workspace-shell.js'), 'utf8');
+    assert.ok(shellSource.includes('onTaskbarAction') && shellSource.includes('activeTabId'), 'taskbar actions must be routed to the active tab');
+    assert.ok(shellSource.includes("window.addEventListener('resize'") && shellSource.includes('windowLayout.scheduleGeometrySave'), 'manual window resizing must persist Mini Player geometry');
+    const miniUiSource = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(miniUiSource.includes('MINI_SIZE_PRESETS') && miniUiSource.includes("label: 'S'") && miniUiSource.includes("label: 'M'") && miniUiSource.includes("label: 'L'"), 'Mini Player must retain S/M/L size presets');
+    const miniLayoutSource = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
+    assert.ok(miniLayoutSource.includes('resizeMiniPreset') && miniLayoutSource.includes('captureAndSaveCurrentGeometry'), 'Mini Player resizing and geometry persistence must remain connected');
+
     const arabicName = 'همزة';
     assert.deepEqual(Array.from(arabicName, (ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629], 'Arabic display name must be exactly همزة');
+    // Full text-file sweep: every remaining legacy token must have a documented compatibility/history reason.
+    const scanExtensions = new Set(['.js', '.cjs', '.mjs', '.ts', '.json', '.html', '.css', '.md', '.rs', '.kt', '.nsh', '.toml', '.yml', '.yaml', '.xml', '.txt', '.properties', '.gradle', '.bat', '.ps1', '.svg']);
+    const ignoredDirs = new Set(['.git', 'node_modules', 'dist', 'target', 'gen', '.gradle']);
+    const scanFiles = [];
+    const walkTextFiles = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (!ignoredDirs.has(entry.name)) walkTextFiles(path.join(dir, entry.name));
+        } else if (entry.isFile() && scanExtensions.has(path.extname(entry.name).toLowerCase())) {
+          scanFiles.push(path.join(dir, entry.name));
+        }
+      }
+    };
+    walkTextFiles(ROOT);
+    const intentionalLegacyHits = [];
+    const legacyReason = (rel, line) => {
+      if (rel === 'CHANGELOG.md') return 'historical release notes; do not rewrite past release history';
+      if (rel === 'tests/run-tests.cjs') return 'legacy backup fixtures, negative assertions, and compatibility tests';
+      if (rel === 'desktop/src-tauri/windows/hooks.nsh' && line.includes('حمزة.lnk')) return 'remove shortcuts created by the misspelled v1.14.1 installer';
+      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('AAZ-Player-Updater') || line.includes('AAZ-Player-Setup-') || line.includes('AAZ-Player_') || line.includes('X-AAZ-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
+      if (rel === 'js/app/player-app.js' && line.includes('AAZMediaPlayerDB')) return 'persistent IndexedDB database name; renaming requires a data migration';
+      if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
+      if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
+      if (rel === '.github/workflows/ci.yml' && line.includes('O=AAZ')) return 'publisher/organization metadata in the preview signing certificate';
+      if (rel === 'desktop/android-native/AazCastHelper.kt' && line.includes('AAZPlayer/1.7')) return 'UPnP client User-Agent sent to local cast receivers';
+      if (rel === 'desktop/android-native/AazPlaybackService.kt' && (line.includes('AAZPlayerServiceSession') || line.includes('AAZPlayer::PlaybackWakeLock'))) return 'internal Android MediaSession and wake-lock diagnostic identifiers';
+      if (rel === 'desktop/android-native/AazUpdater.kt' && line.includes('AAZ-Player-Android')) return 'legacy Android updater HTTP User-Agent';
+      if (rel === 'desktop/package.json' && line.includes('"author": "AAZ"')) return 'author metadata, not product branding';
+      if (rel === 'desktop/src-tauri/Cargo.toml' && line.includes('authors = ["AAZ"]')) return 'author metadata, not product branding';
+      if (['README.md', 'desktop/README.md'].includes(rel) && line.includes('AAZ_UPDATER_')) return 'documented GitHub signing-secret names; changing them would break release configuration';
+      return '';
+    };
+    for (const absPath of scanFiles) {
+      const rel = path.relative(ROOT, absPath).split(path.sep).join('/');
+      const lines = fs.readFileSync(absPath, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        if (!/(حمزة|AAZ Player|AAZ|AZ0)/.test(line)) return;
+        const reason = legacyReason(rel, line);
+        assert.ok(reason, `Undocumented legacy branding hit in ${rel}:${idx + 1}: ${line.trim()}`);
+        intentionalLegacyHits.push(`${rel}:${idx + 1} — ${reason}`);
+      });
+    }
+    console.log('[brand-sweep] Intentional legacy references:\\n' + intentionalLegacyHits.join('\\n'));
+
   });
 
   // 41. Hamza brand assets + floating auto-dismiss toast
