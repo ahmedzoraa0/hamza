@@ -33,7 +33,7 @@ const MESSAGES = {
     mediaNetwork: 'A network or local stream error interrupted playback.',
     mediaDecode: 'Could not decode this media file. The codec or file structure may be damaged.',
     mediaSrcNotSupported: 'This file format or audio/video codec is not supported.',
-    backupInvalid: 'Invalid backup file. Please choose a valid همزة JSON backup.',
+    backupInvalid: 'Invalid backup file. Please choose a valid حمزة JSON backup.',
     unknown: 'An unexpected playback error occurred.',
   },
   ar: {
@@ -50,7 +50,7 @@ const MESSAGES = {
     mediaNetwork: 'حدث خطأ في البث أو الشبكة أثناء التشغيل.',
     mediaDecode: 'تعذر فك ترميز هذا الملف. قد يكون الترميز غير مدعوم أو الملف تالفاً.',
     mediaSrcNotSupported: 'صيغة هذا الملف أو ترميز الصوت/الفيديو غير مدعوم.',
-    backupInvalid: 'ملف النسخة الاحتياطية غير صالح. يرجى اختيار ملف JSON صحيح خاص بـ همزة.',
+    backupInvalid: 'ملف النسخة الاحتياطية غير صالح. يرجى اختيار ملف JSON صحيح خاص بـ حمزة.',
     unknown: 'حدث خطأ غير متوقع أثناء التشغيل.',
   },
 };

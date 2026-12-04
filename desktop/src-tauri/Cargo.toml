@@ -1,7 +1,7 @@
 [package]
 name = "aaz-player"
-version = "1.14.0"
-description = "AAZ Player — Lightweight Native Rust & WebView2 Local Audio & Video Player"
+version = "1.14.1"
+description = "Hamza (حمزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player"
 authors = ["AAZ"]
 edition = "2021"
 

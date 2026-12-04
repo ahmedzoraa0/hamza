@@ -265,7 +265,7 @@ jobs:
             }
           }
           if ([string]::IsNullOrWhiteSpace($notes)) {
-            $notes = "Hamza $tag — Security-hardened local audio & video player for Windows with overhauled Mini Player, native Windows taskbar media controls, 16 green-identity themes, and fail-closed SHA-256 + Minisign auto-updater."
+            $notes = "حمزة $tag — Security-hardened local audio & video player for Windows with overhauled Mini Player, native Windows taskbar media controls, 16 green-identity themes, and fail-closed SHA-256 + Minisign auto-updater."
           }
           if ($env:IS_PRERELEASE -eq "true") {
             $notes = "> **Unsigned Preview Build:** Minisign secrets were not configured for this manual preview build. The in-app auto-updater refuses unsigned updates.`n`n$notes"
@@ -286,7 +286,7 @@ jobs:
               Write-Host "::error::Release $tag already exists at publish time. Refusing to modify an existing release (fail-closed)."
               exit 1
             } else {
-            $createArgs = @("release", "create", $tag) + $uploadFiles + @("--title", "Hamza $tag", "--notes-file", $notesFile)
+            $createArgs = @("release", "create", $tag) + $uploadFiles + @("--title", "حمزة $tag", "--notes-file", $notesFile)
             if ($env:IS_PRERELEASE -eq "true") {
               $createArgs += "--prerelease"
             }

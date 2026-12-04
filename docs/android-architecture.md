@@ -1,6 +1,6 @@
-# AAZ Player — Android Architecture Record
+# Hamza — Android Architecture Record
 
-**Baseline commit:** `ed785b4` (AAZ Player `v1.7.0`)
+**Baseline commit:** `ed785b4` (Hamza `v1.7.0`)
 **Last updated:** 2026-11-23
 **Status:** Phases 1–4 implemented (final Phase 4 adds all 16 Dark/Light themes with dynamic Android status/navigation bar syncing, native LAN/DLNA Cast + Wi-Fi HTML5 receiver with `WifiManager.MulticastLock` & RFC1918 SSRF guard, fail-closed SHA-256 direct APK self-updater via `FileProvider`, scoped Phase 4 permissions audit with zero `MANAGE_EXTERNAL_STORAGE`, final mobile-first UI polish, and signed ARM64 APK release pipeline in `.github/workflows/release.yml`). Phase 4 GitHub Actions release build and physical-device acceptance checks remain **PENDING** until executed on GitHub Actions and Android hardware.
 
@@ -14,7 +14,7 @@
 | **D2** | Shared Tauri v2 shell + native Kotlin Media3/ExoPlayer core | Media3 owns foreground/background decoding, MediaSession, media notification, and wake locks; web frontend owns UI, library, playlists, themes, i18n, gestures, and settings over a typed bridge with zero duplicated playback state. Fallback: full-screen native `PlayerView` with equivalent native controls + native subtitle renderer if WebView surface layering fails `V2`. |
 | **D3** | Phones & tablets in Phases 1–4; Android TV excluded | Phone portrait, phone landscape, and tablet two-pane ship in Phase 1; Android TV leanback/D-pad is deferred to a later version. Casting *from* phone *to* TV ships in Phase 4. |
 | **D4** | `minSdkVersion` 24 (Android 7.0) with runtime feature gates | Matches Tauri default floor; PiP gated to API 26+, granular media permissions to API 33+, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` to targetSdk 34+. |
-| **D5** | Keep brand `"AAZ Player"`, package `com.aaz.player`, synced version | Avoids package ID churn; `versionCode = major * 10000 + minor * 100 + patch` (`1.7.0` → `10700`). New release signing keystore generated in Phase 4. |
+| **D5** | Keep brand `"Hamza"`, package `com.aaz.player`, synced version | Avoids package ID churn; `versionCode = major * 10000 + minor * 100 + patch` (`1.7.0` → `10700`). New release signing keystore generated in Phase 4. |
 | **D6** | Basic green theme (dark + light) first; remaining 15 themes in Phase 4 | Reduces layout verification surface during Phases 1–3; CSS theme studio ports intact in Phase 4. |
 | **D7** | Phased file discovery: SAF manual picking (Phase 1) + optional MediaStore scan (Phase 2) | Zero runtime permissions needed for Phase 1 SAF picking; optional MediaStore scan adds `READ_MEDIA_AUDIO`/`READ_MEDIA_VIDEO` (API 33+) or `READ_EXTERNAL_STORAGE` (API ≤ 32) with rationale. `MANAGE_EXTERNAL_STORAGE` is never requested. |
 | **D8** | Open from other apps (`ACTION_VIEW`, `ACTION_SEND`/`ACTION_SEND_MULTIPLE`) in Phase 1 | Routes incoming `content://` URIs (and restricted `file://` URIs carrying explicit read grants) through `MediaRef`. |

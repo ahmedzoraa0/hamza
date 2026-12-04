@@ -1,7 +1,7 @@
 @echo off
-title AAZ Player — Build Windows Rust/Tauri App
+title Hamza — Build Windows Rust/Tauri App
 echo ============================================================
-echo   AAZ Player — Building Lightweight Rust + Tauri Windows App
+echo   Hamza — Building Lightweight Rust + Tauri Windows App
 echo ============================================================
 echo.
 

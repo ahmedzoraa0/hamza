@@ -1,6 +1,6 @@
-# AAZ Player — Windows Desktop App (Rust + Tauri v2)
+# Hamza — Windows Desktop App (Rust + Tauri v2)
 
-This directory packages the modular **AAZ Player** frontend (`index.html`, `css/`, `js/`, `public/fonts/`) into an ultra-lightweight native Windows 11 desktop application built with **Rust** and **Tauri v2**, producing both an **NSIS Installer (`AAZ-Player-Setup-1.7.0.exe`)** and a **Portable executable (`AAZ-Player-Portable-1.7.0.exe`)**.
+This directory packages the modular **Hamza** frontend (`index.html`, `css/`, `js/`, `public/fonts/`) into an ultra-lightweight native Windows 11 desktop application built with **Rust** and **Tauri v2**, producing both an **NSIS Installer (`Hamza-Setup-1.14.1.exe`)** and a **Portable executable (`Hamza-Portable-1.14.1.exe`)**.
 
 ## Architecture & Native Rust Capabilities
 - **Custom Media Protocol (`aazmedia://`)**: Streams local audio and video directly from disk with strict canonical path checks, user-authorized path allowlisting, extension filtering, and HTTP 206 Range seeking.
