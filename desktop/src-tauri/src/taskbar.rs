@@ -29,17 +29,17 @@ pub fn encode_utf16_tooltip(text: &str) -> [u16; 260] {
     buf
 }
 
-pub fn tooltips_for_state(state: &TaskbarMediaState) -> (&'static str, &'static str, &'static str) {
+pub fn tooltips_for_state(state: &TaskbarMediaState) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
     if state.is_arabic {
         let play_tip = if state.is_playing {
             "إيقاف مؤقت"
         } else {
             "تشغيل"
         };
-        ("المقطع السابق", play_tip, "المقطع التالي")
+        ("المقطع السابق", "رجوع 5 ثوانٍ", play_tip, "تقديم 5 ثوانٍ", "المقطع التالي")
     } else {
         let play_tip = if state.is_playing { "Pause" } else { "Play" };
-        ("Previous Track", play_tip, "Next Track")
+        ("Previous Track", "Seek Back 5s", play_tip, "Seek Forward 5s", "Next Track")
     }
 }
 
@@ -146,6 +146,8 @@ mod imp {
     const BTN_PREV: u32 = 1001;
     const BTN_PLAY_PAUSE: u32 = 1002;
     const BTN_NEXT: u32 = 1003;
+    const BTN_SEEK_BACK: u32 = 1004;
+    const BTN_SEEK_FORWARD: u32 = 1005;
 
     struct OwnedIcon(HICON);
 
@@ -245,8 +247,8 @@ mod imp {
         })
     }
 
-    fn build_buttons(ctx: &SubclassContext) -> [THUMBBUTTON; 3] {
-        let (prev_tip, play_tip, next_tip) = tooltips_for_state(&ctx.state);
+    fn build_buttons(ctx: &SubclassContext) -> [THUMBBUTTON; 5] {
+        let (prev_tip, back_tip, play_tip, forward_tip, next_tip) = tooltips_for_state(&ctx.state);
         let mask = THB_ICON | THB_TOOLTIP | THB_FLAGS;
 
         let prev_flags = if ctx.state.has_media && ctx.state.can_prev {
@@ -282,11 +284,27 @@ mod imp {
             },
             THUMBBUTTON {
                 dwMask: mask,
+                iId: BTN_SEEK_BACK,
+                iBitmap: 0,
+                hIcon: ctx.icons.prev.0,
+                szTip: encode_utf16_tooltip(back_tip),
+                dwFlags: if ctx.state.has_media { THBF_ENABLED } else { THBF_DISABLED },
+            },
+            THUMBBUTTON {
+                dwMask: mask,
                 iId: BTN_PLAY_PAUSE,
                 iBitmap: 0,
                 hIcon: play_icon,
                 szTip: encode_utf16_tooltip(play_tip),
                 dwFlags: play_flags,
+            },
+            THUMBBUTTON {
+                dwMask: mask,
+                iId: BTN_SEEK_FORWARD,
+                iBitmap: 0,
+                hIcon: ctx.icons.next.0,
+                szTip: encode_utf16_tooltip(forward_tip),
+                dwFlags: if ctx.state.has_media { THBF_ENABLED } else { THBF_DISABLED },
             },
             THUMBBUTTON {
                 dwMask: mask,
@@ -373,6 +391,8 @@ mod imp {
                 let action = match loword {
                     BTN_PREV => Some("prev"),
                     BTN_PLAY_PAUSE => Some("toggle-play"),
+                    BTN_SEEK_BACK => Some("seek-backward"),
+                    BTN_SEEK_FORWARD => Some("seek-forward"),
                     BTN_NEXT => Some("next"),
                     _ => None,
                 };
@@ -508,7 +528,7 @@ mod tests {
         };
         assert_eq!(
             tooltips_for_state(&paused_en),
-            ("Previous Track", "Play", "Next Track")
+            ("Previous Track", "Seek Back 5s", "Play", "Seek Forward 5s", "Next Track")
         );
 
         let playing_ar = TaskbarMediaState {
@@ -520,7 +540,7 @@ mod tests {
         };
         assert_eq!(
             tooltips_for_state(&playing_ar),
-            ("المقطع السابق", "إيقاف مؤقت", "المقطع التالي")
+            ("المقطع السابق", "رجوع 5 ثوانٍ", "إيقاف مؤقت", "تقديم 5 ثوانٍ", "المقطع التالي")
         );
     }
 
