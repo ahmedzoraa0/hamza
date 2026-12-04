@@ -59,7 +59,8 @@ export function createThemeMotionController(root = typeof document !== 'undefine
   }
 
   function syncOverlayParent() {
-    const target = document.fullscreenElement || document.webkitFullscreenElement || document.body;
+    const pseudoFullscreen = document.querySelector('.media-stage.is-pseudo-fullscreen');
+    const target = document.fullscreenElement || document.webkitFullscreenElement || pseudoFullscreen || document.body;
     if (host.parentNode !== target) target.appendChild(host);
     if (cursor.parentNode !== target) target.appendChild(cursor);
   }
@@ -136,6 +137,7 @@ export function createThemeMotionController(root = typeof document !== 'undefine
   document.addEventListener('visibilitychange', onVisibilityChange);
   document.addEventListener('fullscreenchange', syncOverlayParent);
   document.addEventListener('webkitfullscreenchange', syncOverlayParent);
+  document.addEventListener('aaz-fullscreen-state', syncOverlayParent);
   reduceQuery?.addEventListener?.('change', onReduceChange);
   finePointerQuery?.addEventListener?.('change', onPointerCapabilityChange);
 
@@ -158,6 +160,7 @@ export function createThemeMotionController(root = typeof document !== 'undefine
       document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('fullscreenchange', syncOverlayParent);
       document.removeEventListener('webkitfullscreenchange', syncOverlayParent);
+      document.removeEventListener('aaz-fullscreen-state', syncOverlayParent);
       reduceQuery?.removeEventListener?.('change', onReduceChange);
       finePointerQuery?.removeEventListener?.('change', onPointerCapabilityChange);
       delete root.dataset.motion;
