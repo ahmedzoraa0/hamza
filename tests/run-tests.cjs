@@ -1204,6 +1204,11 @@ async function main() {
     const serverKt = fs.readFileSync(path.join(nativeDir, 'AazContentServer.kt'), 'utf8');
     assert.ok(serverKt.includes('127.0.0.1'), 'AazContentServer must bind strictly to loopback 127.0.0.1');
     assert.ok(serverKt.includes('206 Partial Content'), 'AazContentServer must support HTTP Range 206 streaming');
+    assert.ok(serverKt.includes('ThreadPoolExecutor'), 'AazContentServer must use a bounded worker pool');
+    assert.ok(serverKt.includes('ArrayBlockingQueue(32)'), 'AazContentServer must bound queued client requests');
+    assert.ok(serverKt.includes('RejectedExecutionException'), 'AazContentServer must close clients rejected by the bounded pool');
+    assert.ok(!serverKt.includes('newCachedThreadPool'), 'AazContentServer must not create an unbounded worker pool');
+    assert.ok(serverKt.includes('socket.isClosed'), 'AazContentServer accept loop must not revive after a stop/start race');
 
     const configScript = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(configScript.includes('ic_launcher_foreground.xml'), 'configure-android.cjs must install vector adaptive icon foreground');
