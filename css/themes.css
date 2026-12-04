@@ -2627,3 +2627,65 @@ html[dir="rtl"][data-skin="pebble"] {
     animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important;
   }
 }
+
+
+/* Hi-Fi receiver refinement: stronger walnut rails, tactile dials and analogue meter glow. */
+[data-skin="hifi"] .topbar,
+[data-skin="hifi"] .tabstrip,
+[data-skin="hifi"] .transport-dock {
+  position: relative;
+  background-image:
+    linear-gradient(90deg, transparent 0 8%, rgba(255,255,255,.035) 8.2% 8.4%, transparent 8.6% 91.4%, rgba(255,255,255,.035) 91.6% 91.8%, transparent 92%),
+    var(--deck-metal);
+}
+[data-skin="hifi"] .topbar::before,
+[data-skin="hifi"] .transport-dock::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #4b2b18, var(--deck-wood), #d6a36a, var(--deck-wood), #4b2b18);
+  opacity: .9;
+}
+[data-skin="hifi"] .topbar::before { top: 0; }
+[data-skin="hifi"] .transport-dock::before { bottom: 0; }
+[data-skin="hifi"] .btn,
+[data-skin="hifi"] .btn-icon,
+[data-skin="hifi"] .video-tool-btn {
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 45%), var(--deck-btn);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(0,0,0,.25), 0 2px 4px rgba(0,0,0,.22);
+}
+[data-skin="hifi"] .btn-play {
+  border-color: var(--gold-border);
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.42), 0 0 0 3px rgba(212,155,84,.12), 0 3px 8px rgba(0,0,0,.35);
+}
+[data-skin="hifi"] .dock-now {
+  background-image: linear-gradient(180deg, rgba(255,255,255,.04), transparent 35%), repeating-linear-gradient(0deg, transparent 0 3px, rgba(100,255,170,.025) 3px 4px);
+}
+[data-skin="hifi"] .range-input::-webkit-slider-thumb {
+  background: radial-gradient(circle at 35% 28%, #fff1c8, #d2a45d 62%, #765020);
+  border: 1px solid #6b4b24;
+  box-shadow: 0 1px 3px rgba(0,0,0,.45), inset 0 1px 1px rgba(255,255,255,.65);
+}
+:root[data-skin="hifi"][data-motion="on"] .dock-now-title {
+  animation: hifi-lcd-breathe 3.2s ease-in-out infinite alternate;
+}
+@keyframes hifi-lcd-breathe { from { text-shadow: 0 0 4px rgba(102,255,168,.25); } to { text-shadow: 0 0 12px rgba(102,255,168,.72); } }
+
+/* Winter's pointer-following orb reads as a moving snow-globe highlight. */
+.theme-atmosphere.is-winter .theme-atmosphere__orb {
+  width: clamp(190px, 32vw, 440px);
+  opacity: .18;
+  filter: blur(0);
+  border: 1px solid rgba(224,246,255,.32);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255,255,255,.62), transparent 17%),
+    radial-gradient(circle at 50% 50%, rgba(140,210,245,.18), rgba(30,90,130,.06) 62%, transparent 70%);
+  box-shadow: inset 0 0 24px rgba(220,246,255,.12), 0 0 42px rgba(110,190,235,.12);
+}
+.theme-atmosphere.is-winter .theme-atmosphere__wash {
+  opacity: .42;
+  background: radial-gradient(ellipse at var(--theme-pointer-x,50%) var(--theme-pointer-y,40%), rgba(220,246,255,.22), transparent 48%);
+}
