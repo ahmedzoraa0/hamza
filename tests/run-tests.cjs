@@ -2283,7 +2283,7 @@ async function main() {
       'README.md', 'index.html', 'js/app/player-app.js', 'js/ui/workspace-shell.js',
       'js/ui/phase3-controller.js', 'js/utils/error-handler.js', 'js/modules/storage-manager.js',
       'js/modules/playlist-io.js', 'desktop/scripts/configure-android.cjs',
-      'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/windows/hooks.nsh',
+      'desktop/src-tauri/tauri.conf.json',
       'desktop/src-tauri/src/lib.rs', 'desktop/package.json', 'desktop/src-tauri/Cargo.toml',
       'desktop/android-native/MainActivity.kt', 'desktop/android-native/AazPlaybackService.kt',
       'desktop/android-native/AazUpdater.kt', 'desktop/android-native/AazCastHelper.kt',
@@ -2296,6 +2296,9 @@ async function main() {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(html.includes('<title>همزة</title>'), 'document title must use the canonical Arabic name');
     assert.ok(html.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must use the canonical Arabic name');
+    const hooks = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/windows/hooks.nsh'), 'utf8');
+    assert.ok(hooks.includes('WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "همزة"'), 'Windows Apps & features display name must be corrected');
+    assert.ok(hooks.includes('حمزة.lnk'), 'upgrade hook must remove legacy v1.14.1 shortcuts');
     const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
     assert.equal(conf.app.windows[0].title, canonicalName);
     assert.equal(conf.identifier, 'com.aaz.player', 'package identifier must remain stable for upgrades');
