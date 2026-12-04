@@ -2340,6 +2340,21 @@
     }
 }
 
+    /* Fixed-height windowed queue rows keep large playlists cheap to render. */
+    .playlist-list.is-virtualized .track-row {
+      height: 56px;
+      min-height: 56px;
+      max-height: 56px;
+      overflow: hidden;
+    }
+
+    .playlist-virtual-spacer {
+      display: block;
+      width: 100%;
+      min-height: 1px;
+      pointer-events: none;
+    }
+
     .track-row.is-active {
       background-color: var(--accent-soft);
       border-color: var(--accent-border);
