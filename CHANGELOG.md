@@ -20,7 +20,7 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 ### Changed
 - Curated Theme Studio from 21 to 17 distinct styles: removed Game Boy LCD, Botanical Pebble, CAD Blueprint, and Neo-Brutalist Pop; retained Soft Toy Clay; renamed the glass theme to Aura Glass; and refined Hi-Fi Stereo.
 - Rebuilt theme motion as a layered, pointer-reactive system with theme-specific ambient movement, interactive hover feedback, a theme-aware desktop cursor, and transport-bar styling; Winter now has a moving snow-globe light field and snowfall.
-- Reworked the Android Theme Studio grid and labels, exposed the Android Mini Player entry point and kept its HUD visible on touch devices during video playback, and centered the fullscreen toolbar within display safe areas.
+- Reworked the Android Theme Studio grid and labels, and centered the fullscreen toolbar within display safe areas in portrait and landscape.
 - Added automatic CI coverage for stacked `release/**` candidate branches and pull requests, so release-phase branches receive the same frontend, Rust, and Android checks.
 
 ### Fixed
