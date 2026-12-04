@@ -1826,6 +1826,7 @@ async fn aaz_read_folder(
 
     // Saved playlist paths can come from an imported backup. Never scan an ungranted
     // directory silently: ask the user to choose a folder through the native picker.
+    #[cfg(not(target_os = "android"))]
     let folder = if already_authorized {
         requested_canon
     } else {
@@ -1853,6 +1854,12 @@ async fn aaz_read_folder(
         .and_then(|selected| fs::canonicalize(selected).ok())
         .filter(|p| p.is_dir())
     };
+
+    // Android folder access is handled by the SAF bridge; this command must not use rfd there.
+    #[cfg(target_os = "android")]
+    let _ = lang;
+    #[cfg(target_os = "android")]
+    let folder = if already_authorized { requested_canon } else { None };
 
     let Some(canon) = folder else {
         return Ok(None);
