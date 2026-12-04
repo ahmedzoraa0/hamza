@@ -4862,9 +4862,18 @@ pub fn run() {
 #[cfg(all(test, not(target_os = "android")))]
 #[test]
 fn embedded_artwork_mime_detection_accepts_only_supported_signatures() {
-    assert_eq!(detect_embedded_artwork_mime(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
-    assert_eq!(detect_embedded_artwork_mime(&[0xff, 0xd8, 0xff, 0xe0]), Some("image/jpeg"));
-    assert_eq!(detect_embedded_artwork_mime(b"RIFF0000WEBPdata"), Some("image/webp"));
+    assert_eq!(
+        detect_embedded_artwork_mime(b"\x89PNG\r\n\x1a\nrest"),
+        Some("image/png")
+    );
+    assert_eq!(
+        detect_embedded_artwork_mime(&[0xff, 0xd8, 0xff, 0xe0]),
+        Some("image/jpeg")
+    );
+    assert_eq!(
+        detect_embedded_artwork_mime(b"RIFF0000WEBPdata"),
+        Some("image/webp")
+    );
     assert_eq!(detect_embedded_artwork_mime(b"<svg></svg>"), None);
     assert_eq!(detect_embedded_artwork_mime(b"not-an-image"), None);
 }
