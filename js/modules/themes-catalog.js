@@ -152,6 +152,51 @@ export const SKINS = Object.freeze([
     tagEn: 'Organic',
     tagAr: 'انسيابي',
   }),
+  Object.freeze({
+    id: "winter",
+    nameEn: "Winter Glass",
+    nameAr: "شتاء زجاجي",
+    descEn: "Cool glacier blues, frosted surfaces and crisp icy highlights",
+    descAr: "درجات جليدية زرقاء وأسطح زجاجية باردة ولمسات ثلجية هادئة",
+    tagEn: "Seasonal",
+    tagAr: "شتوي"
+}),
+  Object.freeze({
+    id: "summer",
+    nameEn: "Summer Coast",
+    nameAr: "صيف الساحل",
+    descEn: "Sunlit turquoise, warm sand and airy coastal surfaces",
+    descAr: "فيروزي مشمس ورمال دافئة وألوان ساحلية منعشة",
+    tagEn: "Seasonal",
+    tagAr: "صيفي"
+}),
+  Object.freeze({
+    id: "spring",
+    nameEn: "Spring Bloom",
+    nameAr: "ربيع مزهر",
+    descEn: "Fresh mint, soft blossom pink and gentle botanical surfaces",
+    descAr: "نعناعي منعش ووردي زهور ولمسات نباتية ناعمة",
+    tagEn: "Seasonal",
+    tagAr: "ربيعي"
+}),
+  Object.freeze({
+    id: "autumn",
+    nameEn: "Autumn Ember",
+    nameAr: "خريف دافئ",
+    descEn: "Amber, burnt orange and deep plum with a warm editorial feel",
+    descAr: "كهرماني وبرتقالي محروق ولمسات برقوقية دافئة",
+    tagEn: "Seasonal",
+    tagAr: "خريفي"
+}),
+  Object.freeze({
+    id: "cosmos",
+    nameEn: "Cosmos Night",
+    nameAr: "فضاء كوني",
+    descEn: "Deep-space navy, nebula violet and luminous cyan details",
+    descAr: "كحلي فضائي وبنفسجي سديمي وتفاصيل سماوية مضيئة",
+    tagEn: "Atmosphere",
+    tagAr: "فضائي"
+}),
 ]);
 
 export const SKIN_IDS = new Set(SKINS.map((s) => s.id));

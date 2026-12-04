@@ -325,6 +325,17 @@ async function main() {
     assert.equal(lm.queryItems({ sortBy: 'date' })[0].name, 'a_song.mp3');
     assert.equal(lm.queryItems({ sortBy: 'duration' })[0].name, 'a_song.mp3');
 
+    // Metadata fields support album/artist browsing and survive rescans.
+    assert.equal(lm.updateItemMetadata('D:/Media/a_song.mp3', { artist: 'Nujabes', album: 'Modal Soul', genre: 'Jazz', year: 2005, trackNumber: 3, codec: 'FLAC', bitrate: 900, sampleRate: 44100 }), true);
+    assert.equal(lm.queryItems({ search: 'modal soul' }).length, 1);
+    assert.equal(lm.queryItems({ sortBy: 'artist' })[0].artist, 'Nujabes');
+    assert.equal(lm.queryItems({ sortBy: 'year' })[0].year, 2005);
+    lm.addOrUpdateFolder('D:/Media', 'Media', [
+      { name: 'b_clip.mp4', kind: 'video', fullPath: 'D:/Media/b_clip.mp4', mtimeMs: 1000, duration: 50 },
+      { name: 'a_song.mp3', kind: 'audio', fullPath: 'D:/Media/a_song.mp3', mtimeMs: 5000, duration: 220 },
+    ]);
+    assert.equal(lm.queryItems({ search: 'nujabes' }).length, 1);
+
     lm.updateItemDuration('D:/Media/b_clip.mp4', 900);
     assert.equal(lm.queryItems({ sortBy: 'duration' })[0].name, 'b_clip.mp4');
 
@@ -510,9 +521,9 @@ async function main() {
     assert.deepEqual(reloaded.nativeTrackPaths, ['D:/Shows/ep1.mp4', 'D:/Shows/ep2.mp4']);
   });
 
-  // 14. 16-Theme Green-Identity Skin System (Dark + Light) & Release Version Sync
-  await runTest('Theme Studio & Release Sync: 16 skins (incl. Minecraft, LEGO, Roblox) with Dark/Light CSS pairs & synced versions', () => {
-    assert.ok(themesCatalog.SKINS.length >= 16, 'Theme Studio must define at least 16 distinct skins');
+  // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
+  await runTest('Theme Studio & Release Sync: seasonal and space skins have Dark/Light CSS pairs', () => {
+    assert.ok(themesCatalog.SKINS.length >= 21, 'Theme Studio must define at least 21 distinct skins');
     const seenIds = new Set();
     for (const skin of themesCatalog.SKINS) {
       assert.ok(skin.id && !seenIds.has(skin.id), `Duplicate or empty skin id: ${skin.id}`);
@@ -520,7 +531,7 @@ async function main() {
       assert.ok(skin.nameEn && skin.nameAr, `Skin ${skin.id} must have EN & AR names`);
       assert.ok(skin.descEn && skin.descAr, `Skin ${skin.id} must have EN & AR descriptions`);
     }
-    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'arcade']) {
+    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'arcade', 'winter', 'summer', 'spring', 'autumn', 'cosmos']) {
       assert.ok(seenIds.has(requiredId), `Missing expected iconic theme: ${requiredId}`);
     }
 
