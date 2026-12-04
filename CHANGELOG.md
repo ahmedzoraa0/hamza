@@ -13,6 +13,8 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 - Playlist import path inspection is restricted to files under the user-selected playlist folder or previously granted locations, using canonical paths to block traversal and symlink escapes.
 - Android LAN casting now accepts only readable, user-granted `content://` media URIs; arbitrary filesystem paths and link-local metadata targets are blocked.
 - Android local content streaming uses a bounded worker pool and closes rejected clients; snapshot imports are capped at 32 MB, checked for a valid PNG signature, and failed pending MediaStore rows are cleaned up.
+- Android snapshot filenames preserve the Arabic product name using Unicode-safe filename handling.
+- Hardened the Android WebView by disabling direct file/content URI access and mixed content, enabling Safe Browsing, and validating JavaScript bridge callback IDs, content URIs, JSON/path-list sizes, export sizes, and DLNA arguments.
 
 
 ---
