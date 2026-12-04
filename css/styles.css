@@ -1,5 +1,5 @@
     /* =========================================================================
-       AAZ Player Design Tokens — Foliage Green Dark & Light Themes
+       Hamza Design Tokens — Foliage Green Dark & Light Themes
        ========================================================================= */
     :root {
       --bg-canvas: #060b08;
@@ -807,7 +807,7 @@
     }
 }
 
-    /* Custom AAZ Player Right-Click Context Menu (Replaces Native Browser Video Menu) */
+    /* Custom Hamza Right-Click Context Menu (Replaces Native Browser Video Menu) */
     .context-menu {
       position: fixed;
       top: 0;
@@ -3702,7 +3702,7 @@
 
     /* Mobile top bar: logo only, no wordmark crowding the header.
        Applies on Android generally and on any narrow (phone-width) layout;
-       desktop keeps the full "AAZ Player" wordmark. */
+       desktop keeps the full "Hamza" wordmark. */
     html.is-android .tabstrip-brand > span,
     html.is-android .tabstrip-brand-accent {
       display: none;
@@ -5282,7 +5282,7 @@
       flex: 1 1 auto;
     }
 
-    /* Mobile top bar carries the logo only; the "AAZ Player" wordmark is a
+    /* Mobile top bar carries the logo only; the "Hamza" wordmark is a
        desktop affordance and just crowds a phone header. */
     html.is-android .brand-wordmark {
       display: none;
@@ -6652,4 +6652,23 @@ html[dir="rtl"].is-android .mobile-mini-info { align-items: flex-end; }
 }
 @media (max-width: 340px) {
   .mini-hud-vol { display: none; }
+}
+
+
+/* ===== v1.14.1 volume control inside fullscreen (Windows / tablets; phones use the hardware keys) ===== */
+.fs-volume-group { display: none; align-items: center; gap: 6px; direction: ltr; }
+.fs-vol-slider { width: 96px; }
+.fs-vol-readout { font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-secondary); min-width: 36px; text-align: right; }
+.fs-vol-readout.is-overdrive { color: var(--gold); font-weight: 700; }
+.media-stage:fullscreen .fs-volume-video, .media-stage:-webkit-full-screen .fs-volume-video, .media-stage.is-pseudo-fullscreen .fs-volume-video,
+.video-frame:fullscreen .fs-volume-video, .video-frame.is-pseudo-fullscreen .fs-volume-video { display: flex; }
+.fs-volume-audio {
+  position: absolute; right: 14px; bottom: 14px; z-index: 12;
+  padding: 4px 10px; border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated); border: 1px solid var(--border-strong); color: var(--text-primary);
+}
+.media-stage:fullscreen .fs-volume-audio, .media-stage:-webkit-full-screen .fs-volume-audio, .media-stage.is-pseudo-fullscreen .fs-volume-audio { display: flex; }
+.video-frame:not([hidden]) ~ .audio-stage .fs-volume-audio { display: none !important; }
+@media (max-width: 700px) {
+  .fs-volume-group { display: none !important; }
 }

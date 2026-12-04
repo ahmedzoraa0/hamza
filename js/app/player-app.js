@@ -588,7 +588,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           cmdThemes: 'Theme Styles (16)...',
           themesBtnTitle: 'Theme Studio (16 Styles)',
           themesModalTitle: 'Theme Studio (16 Styles)',
-          themesModalSub: 'Choose from 16 distinct visual styles — including Minecraft, LEGO, Roblox, Arcade, Retro 95 & more — every style keeps همزة\'s signature green identity with Dark and Light modes.',
+          themesModalSub: 'Choose from 16 distinct visual styles — including Minecraft, LEGO, Roblox, Arcade, Retro 95 & more — every style keeps حمزة\'s signature green identity with Dark and Light modes.',
           modeDark: 'Dark',
           modeLight: 'Light',
           setSkinLabel: 'Interface Style & Theme',
@@ -688,8 +688,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateAvailable: 'Update v{v} is ready to download.',
           updateDownloading: 'Downloading update... {p}%',
           updateDownloaded: 'Update v{v} downloaded — restart to install.',
-          updateLatest: 'You are already using the latest version of همزة.',
-          updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
+          updateLatest: 'You are already using the latest version of حمزة.',
+          updateDevHint: 'Auto-updates work inside the installed Windows حمزة app.',
           updateBtnDownload: 'Download',
           updateBtnLater: 'Later',
           updateLaterLabel: 'Hide this update until the next version',
@@ -701,11 +701,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           outputSub: 'Independent for this window / tab',
           outputDefault: 'System Default Output',
           outputUnlock: 'Select / Show Device Names...',
-          outputUnsupported: 'Audio output switching requires Chrome, Edge, or the Windows همزة app.',
+          outputUnsupported: 'Audio output switching requires Chrome, Edge, or the Windows حمزة app.',
           outputSwitched: 'Audio output for this window: {name}',
           outputFailed: 'Could not switch audio output device.',
           outputNoExtra: 'No extra output devices detected.',
-          newWindowBrowserHint: 'In browser mode, open another tab of همزة to assign a separate audio output.',
+          newWindowBrowserHint: 'In browser mode, open another tab of حمزة to assign a separate audio output.',
           cmdNewTab: 'New Tab',
           scNewTab: 'Open new tab',
           scCloseTab: 'Close current tab',
@@ -733,7 +733,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           subPosition: 'Bottom Position',
           subReset: 'Reset Defaults',
           subDone: 'Done',
-          subPreviewSample: 'همزة — Subtitle Live Preview\nمعاينة مباشرة لشكل وخط الترجمة',
+          subPreviewSample: 'حمزة — Subtitle Live Preview\nمعاينة مباشرة لشكل وخط الترجمة',
           menuSubtitles: 'Subtitles',
           headingSubSync: 'Subtitle Timing Sync',
           cmdSubEarlier: 'Earlier (-0.25s)',
@@ -828,7 +828,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           castScanning: 'Scanning Wi-Fi...',
           castScanningHint: 'Click "Scan Network" to discover Samsung, LG, Sony, Android TV, Xbox, or DLNA screens on the same Wi-Fi.',
           castNoneFound: 'No DLNA Smart TVs responded yet. Make sure your TV and PC are on the same Wi-Fi, or use Wi-Fi TV Browser Stream / Windows Cast below.',
-          castDesktopOnly: 'Automatic DLNA TV discovery and LAN streaming require the همزة Windows desktop app.',
+          castDesktopOnly: 'Automatic DLNA TV discovery and LAN streaming require the حمزة Windows desktop app.',
           castBtnSend: 'Cast Here',
           castBtnConnected: 'Casting',
           castLanHeading: 'Wi-Fi TV Browser & Phone Stream',
@@ -995,7 +995,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateAvailable: 'يتوفر تحديث جديد (v{v}) جاهز للتحميل.',
           updateDownloading: 'جار تحميل التحديث... {p}%',
           updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
-          updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
+          updateLatest: 'أنت تستخدم أحدث إصدار من حمزة بالفعل.',
           updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
           updateBtnDownload: 'تحميل التحديث',
           updateBtnLater: 'لاحقاً',
@@ -1040,7 +1040,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           subPosition: 'المسافة من أسفل الشاشة',
           subReset: 'استعادة الافتراضي',
           subDone: 'تم',
-          subPreviewSample: 'معاينة مباشرة لشكل وخط الترجمة\nهمزة — Subtitle Live Preview',
+          subPreviewSample: 'معاينة مباشرة لشكل وخط الترجمة\nحمزة — Subtitle Live Preview',
           menuSubtitles: 'الترجمة',
           headingSubSync: 'تقديم وتأخير الترجمة',
           cmdSubEarlier: 'تقديم الترجمة (-0.25 ثانية)',
@@ -1215,7 +1215,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           miniTop.className = 'theme-mini-top';
           const miniTitle = document.createElement('span');
           miniTitle.className = 'theme-mini-title';
-          miniTitle.textContent = 'همزة';
+          miniTitle.textContent = 'حمزة';
           const miniDots = document.createElement('span');
           miniDots.className = 'theme-mini-dots';
           miniDots.append(
@@ -2339,7 +2339,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
 
-        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة on Windows to open file paths directly).`);
+        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run حمزة on Windows to open file paths directly).`);
       }
 
       /* =======================================================================
@@ -5367,7 +5367,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if (!track) {
           const isAndroid = Boolean(desktopBridge?.isAndroid);
-          el.nowPlayingKicker.textContent = 'همزة';
+          el.nowPlayingKicker.textContent = 'حمزة';
           el.trackTitle.textContent = t(isAndroid ? 'stageEmptyTitleMobile' : 'stageEmptyTitle');
           el.trackTitle.classList.add('is-empty');
           el.trackSubpath.textContent = t(isAndroid ? 'stageEmptySubMobile' : 'stageEmptySub');
@@ -5381,7 +5381,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           setRangeFill(el.seekBar, 0);
           setRangeFill(el.fsSeekBar, 0);
           if (el.mobileStageCta) el.mobileStageCta.hidden = !isAndroid;
-          document.title = 'همزة';
+          document.title = 'حمزة';
           notifyShellTabState();
           return;
         }
@@ -5402,7 +5402,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.dockNowTitle.title = track.name;
         el.dockNowMeta.textContent = `${pos} · ${track.ext} · ${state.folderName}`;
         el.fsTitleLabel.textContent = track.displayName;
-        document.title = `${track.displayName} — همزة`;
+        document.title = `${track.displayName} — حمزة`;
         notifyShellTabState();
       }
 
@@ -5412,8 +5412,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge?.isAndroid && typeof desktopBridge.updateMediaSession === 'function') {
           Promise.resolve(
             desktopBridge.updateMediaSession({
-              title: track ? track.displayName || track.name || 'همزة' : 'همزة',
-              artist: state.folderName || 'همزة',
+              title: track ? track.displayName || track.name || 'حمزة' : 'حمزة',
+              artist: state.folderName || 'حمزة',
               isPlaying: Boolean(track && isPlaying),
               durationMs: Number.isFinite(el.media.duration) ? Math.round(el.media.duration * 1000) : 0,
               positionMs: Number.isFinite(el.media.currentTime) ? Math.round(el.media.currentTime * 1000) : 0,
@@ -5424,9 +5424,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         try {
           if (track && typeof MediaMetadata === 'function') {
             navigator.mediaSession.metadata = new MediaMetadata({
-              title: track.displayName || track.name || 'همزة',
-              artist: state.folderName || 'همزة',
-              album: 'همزة',
+              title: track.displayName || track.name || 'حمزة',
+              artist: state.folderName || 'حمزة',
+              album: 'حمزة',
             });
           } else if (!track) {
             navigator.mediaSession.metadata = null;
@@ -5521,6 +5521,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           : '';
         el.volHighIcon.style.display = muted ? 'none' : 'block';
         el.volMuteIcon.style.display = muted ? 'block' : 'none';
+        // Fullscreen volume controls (video HUD and audio stage) mirror the dock slider
+        document.querySelectorAll('[data-vol-slider]').forEach((sl) => {
+          sl.value = String(displayVol);
+          setRangeFill(sl, displayVol / MAX_VOLUME);
+        });
+        document.querySelectorAll('[data-vol-readout]').forEach((ro) => {
+          ro.textContent = `${Math.round(displayVol * 100)}%`;
+          ro.classList.toggle('is-overdrive', overdrive);
+        });
+        document.querySelectorAll('[data-vol-high]').forEach((ic) => { ic.style.display = muted ? 'none' : 'block'; });
+        document.querySelectorAll('[data-vol-mute-icon]').forEach((ic) => { ic.style.display = muted ? 'block' : 'none'; });
       }
 
       function updateShuffleRepeatUI() {
@@ -7824,8 +7835,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               el.updateActionBtn.disabled = false;
               showNotice(
                 state.lang === 'ar'
-                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ همزة ثم اضغط تثبيت مجدداً.'
-                  : (launched.message || "Allow 'Install unknown apps' for همزة, then tap Install again."),
+                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ حمزة ثم اضغط تثبيت مجدداً.'
+                  : (launched.message || "Allow 'Install unknown apps' for حمزة, then tap Install again."),
                 true
               );
             } else if (!launched || (typeof launched === 'object' && launched.status === 'error')) {
@@ -8358,6 +8369,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       el.volumeSlider.addEventListener('input', (e) => setVolume(e.target.value, false));
       el.volumeSlider.addEventListener('change', (e) => setVolume(e.target.value, true));
       el.muteBtn.addEventListener('click', toggleMute);
+      document.querySelectorAll('[data-vol-slider]').forEach((sl) => {
+        sl.addEventListener('input', (e) => setVolume(e.target.value, false));
+        sl.addEventListener('change', (e) => setVolume(e.target.value, true));
+      });
+      document.querySelectorAll('[data-vol-mute]').forEach((b) => b.addEventListener('click', toggleMute));
 
       // Playlist modes, search & sort
       el.modeTabs.forEach((tab) => tab.addEventListener('click', () => setPlaylistMode(tab.dataset.mode, true)));
@@ -8742,9 +8758,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               const ver = await desktopBridge.getAppVersion();
               if (ver) {
                 state.appVersion = ver;
-                el.menuVersionLabel.textContent = `همزة v${ver}`;
+                el.menuVersionLabel.textContent = `حمزة v${ver}`;
                 const setVerLabel = document.getElementById('setAppVersionLabel');
-                if (setVerLabel) setVerLabel.textContent = `همزة v${ver}`;
+                if (setVerLabel) setVerLabel.textContent = `حمزة v${ver}`;
               }
             } catch (err) {
               errorHandler.log('desktop.getAppVersion', err);
@@ -8931,7 +8947,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 showInfo(
                   state.lang === 'ar'
                     ? 'اضغط رجوع مرة أخرى للخروج من التطبيق.'
-                    : 'Press Back again to exit همزة.'
+                    : 'Press Back again to exit حمزة.'
                 );
               },
             });

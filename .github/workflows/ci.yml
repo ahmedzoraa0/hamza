@@ -164,7 +164,7 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 3650 \
-            -dname "CN=AAZ Player Preview,O=AAZ,C=US"
+            -dname "CN=Hamza Preview,O=AAZ,C=US"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           echo "Using Android build-tools: $BUILD_TOOLS"
           ALIGNED_APK="$RUNNER_TEMP/aaz-aligned.apk"

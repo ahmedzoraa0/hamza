@@ -674,7 +674,7 @@ async function main() {
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`حمزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -1743,7 +1743,7 @@ async function main() {
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
     // New exports carry the Hamza tag while keeping the aaz-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.ok(newExport.includes('"app": "همزة"'), 'new exports must be tagged همزة');
+    assert.ok(newExport.includes('"app": "حمزة"'), 'new exports must be tagged حمزة');
     assert.ok(newExport.includes('"backupFormat": "aaz-backup-v1"'), 'backup format key must stay aaz-backup-v1');
 
     // (b) Renamed release assets still satisfy both updater selection predicates
@@ -1785,7 +1785,7 @@ async function main() {
       assert.ok(!src.includes('AAZ Player'), `${rel} must not contain user-visible 'AAZ Player'`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
+    assert.ok(indexHtml.includes('<title>حمزة</title>'), 'document title must be حمزة');
   });
 
   // 41. Hamza brand assets + floating auto-dismiss toast
@@ -1794,7 +1794,7 @@ async function main() {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">حمزة</span>'), 'header wordmark must read حمزة');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
     const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');

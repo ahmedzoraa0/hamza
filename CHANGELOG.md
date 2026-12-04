@@ -1,13 +1,18 @@
 # Changelog / سجل التغييرات
 
-All notable changes to **AAZ Player** are documented in this file.
+All notable changes to **Hamza (حمزة)** are documented in this file.
 
 ---
 
-## [Unreleased]
+## [1.14.1] - 2026-12-04
 
 ### Added
 - **Automatic update check on startup** (Windows and Android). About 6 seconds after launch the app checks GitHub Releases silently. It shows the existing update banner only when a newer version exists, and says nothing when it is up to date or offline. It runs once per launch and at most every 6 hours, never downloads without a tap, and **Later** hides that version until a newer one appears. The manual *Check for Updates* flow is unchanged.
+- **Volume slider in fullscreen** (Windows and tablets): video fullscreen has mute, a slider and a percentage readout in the bottom bar, and audio fullscreen has the same control at the bottom. Phones keep using the hardware volume keys.
+
+### Changed
+- **Arabic name first: حمزة.** The Android launcher label, the Windows window title, the Start menu entry and shortcuts (the installer renames them), the Apps & features entry, file type names, the tab title, snapshot folder and release title use حمزة. The old spelling is gone from the app and docs. Installer, file names and package ids stay ASCII ("Hamza") so updates keep installing over the same copy.
+- Phone fullscreen: the top tool bar is one row and the bottom bar fits (Exit Full no longer cut off). Phone mini player: even 44px buttons, a progress line, and the small mini window fits narrow widths.
 
 ## [1.14.0] - 2026-12-04
 
