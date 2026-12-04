@@ -2505,7 +2505,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(themeCss.includes(':root[data-skin="winter"] .range-input::-webkit-slider-thumb'), 'theme-specific range thumb styling must not depend on Motion');
     assert.ok(!stylesCss.includes('cursor: none !important;') && !themeCss.includes('cursor: none !important;'), 'theme and fullscreen rules must not hide the native pointer');
     assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
-    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')"), 'lyrics controls must follow DOM and pseudo fullscreen changes');
+    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
 
   await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
