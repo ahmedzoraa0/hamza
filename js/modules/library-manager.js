@@ -193,7 +193,13 @@ export function createLibraryManager({ getStore, persist }) {
     } else if (sortBy === 'duration') {
       results.sort((a, b) => (b.duration || 0) - (a.duration || 0));
     } else if (sortBy === 'artist' || sortBy === 'album') {
-      results.sort((a, b) => String(a[sortBy] || '').localeCompare(String(b[sortBy] || ''), undefined, { numeric: true, sensitivity: 'base' }));
+      results.sort((a, b) => {
+        const av = String(a[sortBy] || '').trim();
+        const bv = String(b[sortBy] || '').trim();
+        if (!av) return bv ? 1 : 0;
+        if (!bv) return -1;
+        return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+      });
     } else if (sortBy === 'year') {
       results.sort((a, b) => (b.year || 0) - (a.year || 0));
     } else {
