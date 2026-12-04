@@ -2739,3 +2739,17 @@ html[dir="rtl"][data-skin="pebble"] {
 :root[data-skin="clay"] #fsPlayBtn{border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 45%,white);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 3px 7px rgba(0,0,0,.18)}
 :root[data-skin="roblox"] #fsPlayBtn{border-radius:3px;border:2px solid var(--accent);box-shadow:inset 2px 2px 0 rgba(255,255,255,.22),2px 2px 0 color-mix(in srgb,var(--accent) 35%,black)}
 :root[data-skin="egyptian"] #fsPlayBtn{border-radius:10px 10px 2px 2px;border:1px solid var(--gold-border)}
+
+
+/* Static theme materials stay in place when animation is disabled. */
+:root[data-skin="winter"] .btn-primary,:root[data-skin="winter"] .btn-play{position:relative;overflow:hidden;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 0 12px rgba(119,213,242,.12)}
+:root[data-skin="winter"] .btn-primary::before,:root[data-skin="winter"] .btn-play::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,transparent,#e8f8ff,transparent);opacity:.85;pointer-events:none}
+:root[data-skin="winter"] .transport-dock{background-image:linear-gradient(110deg,transparent 0%,rgba(224,246,255,.08) 45%,transparent 70%);background-size:100% 100%}
+:root[data-skin="hifi"] .transport-dock{background-image:linear-gradient(90deg,rgba(255,255,255,.035),transparent 18%,rgba(255,255,255,.07) 50%,transparent 82%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 -4px 22px rgba(190,150,90,.08)}
+:root[data-skin="glass"] .transport-dock{backdrop-filter:blur(22px) saturate(1.45);background-image:linear-gradient(115deg,rgba(255,255,255,.12),transparent 35%,rgba(120,240,210,.08))}
+:root[data-skin="clay"] .transport-dock{box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 -8px 22px rgba(220,130,110,.1)}
+:root[data-skin="autumn"] .transport-dock{background-image:linear-gradient(115deg,rgba(225,147,88,.1),transparent 45%,rgba(150,70,35,.08))}
+:root[data-skin="winter"] .range-input::-webkit-slider-thumb{background:radial-gradient(circle at 35% 30%,#fff,#a9dff4 62%,#5c9fbe);border:1px solid #e6f8ff}
+:root[data-skin="hifi"] .range-input::-webkit-slider-thumb{background:linear-gradient(145deg,#f4e2ad,#a77a37);border:1px solid #725023}
+:root[data-skin="glass"] .range-input::-webkit-slider-thumb{background:linear-gradient(145deg,#e5fff7,#64d8bb);border:1px solid #a6f6dd}
+:root[data-skin="summer"] .range-input::-webkit-slider-thumb{background:radial-gradient(circle at 35% 30%,#fff5ca,#ffc34f 65%,#d88425)}
