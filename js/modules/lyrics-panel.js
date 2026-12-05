@@ -31,6 +31,39 @@ export function parseLyricsText(input) {
   return { timed, lines: timed ? lines.filter((line) => line.time !== null) : lines };
 }
 
+/**
+ * Pick the best result from a lyrics lookup. Synced (LRC) versions win when they
+ * match the track length, so the highlight keeps working; otherwise the plain
+ * text of the closest-length match is used.
+ */
+export function pickLyricsCandidate(results, durationSeconds) {
+  const list = Array.isArray(results) ? results : [];
+  const wanted = Number(durationSeconds);
+  const hasDuration = Number.isFinite(wanted) && wanted > 1;
+  const scored = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const synced = typeof item.syncedLyrics === 'string' && item.syncedLyrics.trim() ? item.syncedLyrics : '';
+    const plain = typeof item.plainLyrics === 'string' && item.plainLyrics.trim() ? item.plainLyrics : '';
+    const text = synced || plain;
+    if (!text) continue;
+    const itemDuration = Number(item.duration);
+    const delta = hasDuration && Number.isFinite(itemDuration) && itemDuration > 1
+      ? Math.abs(itemDuration - wanted)
+      : Number.POSITIVE_INFINITY;
+    scored.push({ text: text.slice(0, 200000), synced: Boolean(synced), delta });
+  }
+  if (!scored.length) return null;
+  scored.sort((a, b) => {
+    const aClose = a.delta <= 3 ? 0 : 1;
+    const bClose = b.delta <= 3 ? 0 : 1;
+    if (aClose !== bClose) return aClose - bClose;
+    if (a.synced !== b.synced) return a.synced ? -1 : 1;
+    return a.delta - b.delta;
+  });
+  return { text: scored[0].text, synced: scored[0].synced };
+}
+
 export function createLyricsPanel({ document: doc = globalThis.document, window: win = globalThis.window, mediaEl, getTrack, bridge, getLang = () => 'en', notify = () => {} } = {}) {
   if (!doc || !mediaEl) return { destroy() {} };
   const $ = (id) => doc.getElementById(id);
@@ -43,11 +76,11 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     editor: $('lyricsEditor'), save: $('lyricsSaveBtn'), cancel: $('lyricsCancelBtn'),
   };
   const storeKey = 'hamza_lyrics_v1';
-  let activeTab = 'lyrics', currentKey = '', data = { lyrics: '', translation: '' }, parsed = { timed: false, lines: [] }, activeIndex = -1;
+  let activeTab = 'lyrics', currentKey = '', data = { lyrics: '', translation: '' }, parsed = { timed: false, lines: [] }, activeIndex = -1, searching = false;
   const lang = () => getLang() === 'ar' ? 'ar' : 'en';
   const labels = {
-    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Search in browser', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', noTrack:'No track is selected.', audioOnly:'Lyrics are available for audio tracks. Switch to an audio track to use this panel.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
-    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'بحث في المتصفح', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', noTrack:'لا يوجد ملف محدد حاليًا.', audioOnly:'الكلمات متاحة للملفات الصوتية. انتقل إلى ملف صوتي لاستخدام هذه النافذة.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
+    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Find lyrics', searching:'Looking for lyrics…', found:'Lyrics found.', notFound:'No lyrics found online. Opening a browser search.', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', noTrack:'No track is selected.', audioOnly:'Lyrics are available for audio tracks. Switch to an audio track to use this panel.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
+    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'جِب الكلمات', searching:'بيدوّر على الكلمات…', found:'الكلمات اتلاقت.', notFound:'مفيش كلمات اتلاقت. هفتح بحث في المتصفح.', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', noTrack:'لا يوجد ملف محدد حاليًا.', audioOnly:'الكلمات متاحة للملفات الصوتية. انتقل إلى ملف صوتي لاستخدام هذه النافذة.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
   };
   const t = (key) => labels[lang()][key] || labels.en[key];
   const getKey = (track) => String(track?.key || track?.fullPath || track?.path || track?.filePath || track?.name || '');
@@ -87,11 +120,11 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
       const p = doc.createElement('p'); p.className = 'lyrics-empty'; p.textContent = t('empty'); content.append(p); return;
     }
     if (!parsed.timed) {
-      const p = doc.createElement('p'); p.className = 'lyrics-static'; p.textContent = text; content.append(p); return;
+      const p = doc.createElement('p'); p.className = 'lyrics-static'; p.dir = 'auto'; p.textContent = text; content.append(p); return;
     }
     const frag = doc.createDocumentFragment();
     parsed.lines.forEach((line, index) => {
-      const p = doc.createElement('p'); p.className = 'lyrics-line'; p.dataset.index = String(index); p.textContent = line.text || '♪'; frag.append(p);
+      const p = doc.createElement('p'); p.className = 'lyrics-line'; p.dataset.index = String(index); p.dir = 'auto'; p.textContent = line.text || '♪'; frag.append(p);
     });
     content.append(frag); sync(mediaEl.currentTime || 0);
   }
@@ -157,11 +190,64 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   function close() { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); els.editorWrap.hidden = true; }
   function edit() { els.editor.value = data[activeTab] || ''; els.editorWrap.hidden = false; els.editor.focus(); }
   function save() { data[activeTab] = els.editor.value.slice(0, 200000); saveStore(); els.editorWrap.hidden = true; render(); notify(t('saved')); }
-  function search() {
-    const track = getTrack?.(); if (!track) { notify(t('missing')); return; }
-    const query = [track.artist, track.title || track.name, 'lyrics'].filter(Boolean).join(' ');
+  function openBrowserSearch(track) {
+    const query = [track?.artist, track?.title || track?.name, 'lyrics'].filter(Boolean).join(' ');
     const url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
     if (win?.open) win.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  function trackSearchName(track) {
+    const raw = String(track?.title || track?.name || '').trim();
+    return raw.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ').trim();
+  }
+
+  async function lookupLyrics(track) {
+    const title = trackSearchName(track);
+    if (!title || typeof fetch !== 'function') return null;
+    const params = new URLSearchParams({ track_name: title.slice(0, 200) });
+    const artist = String(track?.artist || '').trim();
+    if (artist) params.set('artist_name', artist.slice(0, 200));
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? win.setTimeout(() => controller.abort(), 8000) : null;
+    try {
+      const response = await fetch('https://lrclib.net/api/search?' + params.toString(), {
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!response.ok) return null;
+      const payload = await response.json();
+      const duration = Number(mediaEl?.duration);
+      return pickLyricsCandidate(payload, Number.isFinite(duration) ? duration : null);
+    } catch {
+      return null;
+    } finally {
+      if (timer !== null) win.clearTimeout(timer);
+    }
+  }
+
+  async function search() {
+    const track = getTrack?.();
+    if (!track) { notify(t('missing')); return; }
+    if (searching) return;
+    searching = true;
+    if (els.search) els.search.disabled = true;
+    notify(t('searching'));
+    let found = null;
+    try {
+      found = await lookupLyrics(track);
+    } finally {
+      searching = false;
+      if (els.search) els.search.disabled = !getTrack?.();
+    }
+    if (found && found.text) {
+      data[activeTab] = found.text;
+      saveStore();
+      render();
+      notify(t('found'));
+      return;
+    }
+    notify(t('notFound'));
+    openBrowserSearch(track);
   }
   toggle.addEventListener('click', open); els.close?.addEventListener('click', close);
   els.tabs.forEach((button) => button.addEventListener('click', () => setTab(button.dataset.lyricsTab)));
