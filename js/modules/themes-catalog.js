@@ -123,8 +123,22 @@ export function isValidSkin(skinId) {
   return typeof skinId === 'string' && SKIN_IDS.has(skinId);
 }
 
+/**
+ * Skins that shipped before v1.15.0 and were retired when the seasonal worlds
+ * landed. Anyone still holding one of these in storage keeps the closest match
+ * instead of being reset to the default skin without notice.
+ */
+export const LEGACY_SKIN_MAP = Object.freeze({
+  arcade: 'retro95',
+  brutalist: 'editorial',
+  blueprint: 'cyber',
+  pebble: 'clay',
+});
+
 export function sanitizeSkin(skinId) {
-  return isValidSkin(skinId) ? skinId : DEFAULT_SKIN;
+  if (isValidSkin(skinId)) return skinId;
+  const legacy = typeof skinId === 'string' ? LEGACY_SKIN_MAP[skinId.trim().toLowerCase()] : '';
+  return legacy && isValidSkin(legacy) ? legacy : DEFAULT_SKIN;
 }
 
 export function getSkinMeta(skinId) {
