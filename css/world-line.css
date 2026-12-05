@@ -1,0 +1,79 @@
+/**
+ * Line-art theme worlds.
+ *
+ * Direction: near-black canvas, two or three fixed colours per theme, thin
+ * strokes only. No fills, no gradients, no scene props that need shading.
+ * Everything here styles the SVG scenes in js/modules/theme-scenes.js.
+ */
+
+.theme-world__art {
+  background: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-world__art > .ls {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* One shared stroke language so every world reads as the same drawing hand. */
+.ls path,
+.ls circle,
+.ls ellipse,
+.ls rect,
+.ls line,
+.ls polyline,
+.ls polygon,
+.ls text {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ls .l1 { stroke: var(--l1); opacity: 0.85; }
+.ls .l2 { stroke: var(--l2); opacity: 0.68; }
+.ls .l3 { stroke: var(--l1); opacity: 0.38; }
+
+/* Default palette: the theme's own accent and its secondary metal. */
+.theme-world {
+  --l1: var(--accent);
+  --l2: var(--gold, var(--accent));
+}
+
+/* Themes where the two colours need naming explicitly. */
+[data-world="egyptian"] .theme-world { --l1: var(--gold, #d7b66e); --l2: var(--egypt-turquoise, #35b9bd); }
+[data-world="editorial"] .theme-world { --l1: var(--text-primary, #f4efe6); --l2: var(--gold, #c8a24a); }
+[data-world="terminal"] .theme-world { --l1: var(--accent, #4ade80); --l2: var(--accent, #4ade80); }
+[data-world="winter"] .theme-world { --l1: var(--text-secondary, #dbeaf5); --l2: var(--accent, #8fd4ff); }
+[data-world="summer"] .theme-world { --l1: var(--gold, #f4c34a); --l2: var(--accent, #2fb3c4); }
+
+/* Motion: one restrained gesture per world. */
+@keyframes ls-dash { to { stroke-dashoffset: -260; } }
+@keyframes ls-breathe { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.9; } }
+@keyframes ls-drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes ls-spin { to { transform: rotate(360deg); } }
+
+.ls .dash { stroke-dasharray: 4 8; animation: ls-dash 22s linear infinite; }
+.ls .breathe { animation: ls-breathe 11s ease-in-out infinite; }
+.ls .drift { animation: ls-drift 16s ease-in-out infinite; }
+.ls .spin { animation: ls-spin 140s linear infinite; transform-box: fill-box; }
+
+@media (max-width: 700px) {
+  .ls path, .ls circle, .ls ellipse, .ls rect, .ls line, .ls polyline, .ls polygon, .ls text {
+    stroke-width: 0.9;
+  }
+  .ls .l1 { opacity: 0.8; }
+  .ls .l3 { opacity: 0.34; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls .dash, .ls .breathe, .ls .drift, .ls .spin { animation: none !important; }
+}
+
+.theme-world.is-static .ls *,
+.theme-world.is-hidden .ls * { animation-play-state: paused !important; }
