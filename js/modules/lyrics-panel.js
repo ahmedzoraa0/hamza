@@ -25,7 +25,10 @@ export function parseLyricsText(input) {
     }
   }
   lines.sort((a, b) => (a.time ?? -1) - (b.time ?? -1));
-  return { timed: lines.some((line) => line.time !== null), lines };
+  // In a timestamped file the untimed leftovers are header noise: they carry no
+  // position on the timeline, so highlighting would stick to them at 0s.
+  const timed = lines.some((line) => line.time !== null);
+  return { timed, lines: timed ? lines.filter((line) => line.time !== null) : lines };
 }
 
 export function createLyricsPanel({ document: doc = globalThis.document, window: win = globalThis.window, mediaEl, getTrack, bridge, getLang = () => 'en', notify = () => {} } = {}) {
