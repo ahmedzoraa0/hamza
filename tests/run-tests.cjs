@@ -2493,6 +2493,10 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const malformed = lyricsPanelMod.parseLyricsText('[99:88]bad time\\n[ar:Arabic title]\\n[00:05.00]valid');
     assert.equal(malformed.lines.length, 1, 'invalid timestamps and LRC metadata must be ignored');
     assert.equal(malformed.lines[0].time, 5);
+    const mixed = lyricsPanelMod.parseLyricsText('stray header line\n[00:03.00]timed line');
+    assert.equal(mixed.timed, true);
+    assert.equal(mixed.lines.length, 1, 'untimed lines in a timestamped file must not join the timeline');
+    assert.equal(mixed.lines[0].time, 3);
   });
 
 
