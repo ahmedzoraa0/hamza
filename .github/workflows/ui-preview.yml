@@ -5,6 +5,10 @@ name: UI Preview — Android APK (no release path)
 # The APK is signed with an ephemeral preview key and attached to a single
 # moving prerelease named "ui-preview" so it can be downloaded without a
 # GitHub login (the repository is public).
+#
+# It installs as com.aaz.player.preview, so it sits beside the stable app with
+# its own data instead of forcing an uninstall, and its updater is compiled out
+# of the production feed.
 
 on:
   workflow_dispatch:
@@ -60,6 +64,12 @@ jobs:
       - name: Prepare frontend, version & GitHub repo config
         run: node desktop/scripts/prepare-ci.cjs
 
+      - name: Make this a side-by-side preview app (own id, updater off)
+        env:
+          AAZ_ANDROID_APP_ID: com.aaz.player.preview
+          AAZ_APP_LABEL: همزة Preview
+        run: node desktop/scripts/prepare-preview.cjs
+
       - name: Install Tauri CLI
         working-directory: desktop
         run: npm install
@@ -110,6 +120,59 @@ jobs:
           "$APKSIGNER" verify --verbose "$FINAL_APK"
           (cd preview-android && sha256sum "${FINAL_NAME}" > "${FINAL_NAME}.sha256")
           rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"
+
+      - name: Verify it installs beside the stable app and cannot update itself
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="preview-android/Hamza-UI-Preview-arm64.apk"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/aapt2
+          BADGING=$("$AAPT2" dump badging "$APK")
+          PACKAGE=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          echo "Installed package id: $PACKAGE"
+          if [ "$PACKAGE" != "com.aaz.player.preview" ]; then
+            echo "::error::Preview must install as com.aaz.player.preview (got '$PACKAGE')"
+            exit 1
+          fi
+          if [ "$PACKAGE" = "com.aaz.player" ]; then
+            echo "::error::Preview must never share the stable application id"
+            exit 1
+          fi
+          # Co-install proof: compare against the package id of the published stable APK.
+          STABLE_URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+            --jq '.assets[] | select(.name | test("Android-arm64.*\\.apk$")) | .browser_download_url' | head -n 1)
+          if [ -n "$STABLE_URL" ]; then
+            curl -sSL -o "$RUNNER_TEMP/stable.apk" "$STABLE_URL"
+            STABLE_PKG=$("$AAPT2" dump badging "$RUNNER_TEMP/stable.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            echo "Stable package id: $STABLE_PKG"
+            if [ "$STABLE_PKG" = "$PACKAGE" ]; then
+              echo "::error::Preview shares the stable package id; it would replace the installed app"
+              exit 1
+            fi
+          else
+            echo "::warning::No stable Android APK found to compare against"
+          fi
+
+          LIB=$(unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/lib.*\.so$' | head -n 1)
+          unzip -p "$APK" "$LIB" > "$RUNNER_TEMP/lib.so"
+          if ! strings -a "$RUNNER_TEMP/lib.so" | grep -q '"preview": true'; then
+            echo "::error::Preview build is missing the updater-off flag"
+            exit 1
+          fi
+          if ! strings -a "$RUNNER_TEMP/lib.so" | grep -q '"repo": ""'; then
+            echo "::error::Preview build still points at a release repo; the updater must be dead"
+            exit 1
+          fi
+          if strings -a "$RUNNER_TEMP/lib.so" | grep -q 'ahmedzoraa0/hamza'; then
+            echo "::error::Preview build still embeds the production repo slug"
+            exit 1
+          fi
+          if ! "$AAPT2" dump resources "$APK" | grep -q aaz_preview_build; then
+            echo "::error::Preview build is missing the Android updater-off flag"
+            exit 1
+          fi
+          echo "OK: side-by-side id, updater disabled on both engines."
 
       - name: Publish to the moving ui-preview prerelease
         env:

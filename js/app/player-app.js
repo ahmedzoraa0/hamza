@@ -694,6 +694,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateDownloaded: 'Update v{v} downloaded — restart to install.',
           updateLatest: 'You are already using the latest version of همزة.',
           updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
+          updatePreviewHint: 'This is a side-by-side preview build: updates are disabled, so it can never replace your installed همزة.',
           updateBtnDownload: 'Download',
           updateBtnLater: 'Later',
           updateLaterLabel: 'Hide this update until the next version',
@@ -1001,6 +1002,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
           updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
           updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
+          updatePreviewHint: 'دي نسخة معاينة جنب النسخة الأساسية: التحديثات مقفولة، فمش ممكن تستبدل همزة المثبتة عندك.',
           updateBtnDownload: 'تحميل التحديث',
           updateBtnLater: 'لاحقاً',
           updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
@@ -7168,7 +7170,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.updateSilent = true;
         try {
           const res = await desktopBridge.checkForUpdates();
-          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode') {
+          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode' && res.status !== 'preview') {
             try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); } catch { /* ignore */ }
           }
         } catch (err) {
@@ -7186,7 +7188,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         showInfo(t('updateChecking'));
         const res = await desktopBridge.checkForUpdates();
-        if (res?.status === 'dev-mode') {
+        if (res?.status === 'preview') {
+          showInfo(t('updatePreviewHint'));
+        } else if (res?.status === 'dev-mode') {
           showInfo(t('updateDevHint'));
         } else if (res?.status === 'error') {
           errorHandler.notify(ErrorCategory.UPDATE, res.message || t('updateError'));
