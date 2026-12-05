@@ -115,9 +115,11 @@ export function createThemeMotionController(root = typeof document !== 'undefine
   }
 
   function render() {
+    // The world is the theme's identity, so it stays on screen even with Motion
+    // off or reduced motion; those only freeze it (css/world-line.css pauses the
+    // strokes through .is-static) and drop the particles.
     const active = enabled && !reduced;
     const world = WEATHER[skin] ? skin : 'foliage';
-    host.hidden = !active;
     root.dataset.motion = active ? 'on' : 'off';
     root.dataset.world = world;
     root.classList.toggle('theme-custom-cursor', active && finePointer);
@@ -125,7 +127,7 @@ export function createThemeMotionController(root = typeof document !== 'undefine
     host.classList.toggle('is-static', !active);
     host.classList.toggle('is-playing', playing);
     host.classList.toggle('is-paused', !playing);
-    if (!active) return;
+    fx.hidden = !active;
     if (renderedSkin !== world) {
       art.innerHTML = SCENES[world] || SCENES.foliage;
       buildWeather(world);
