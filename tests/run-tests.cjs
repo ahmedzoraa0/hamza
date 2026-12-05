@@ -2531,6 +2531,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
     const worldCss = fs.readFileSync(path.join(ROOT, 'css/world.css'), 'utf8');
+    const lineCss = fs.readFileSync(path.join(ROOT, 'css/world-line.css'), 'utf8');
+    const scenesSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-scenes.js'), 'utf8');
     const cursorCss = fs.readFileSync(path.join(ROOT, 'css/cursors.css'), 'utf8');
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -2541,8 +2543,12 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appSource.includes("mount:document.querySelector('.media-stage')"), 'the player must hand the media stage to the world');
     assert.ok(appSource.includes('onLevel:') && appSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
     assert.ok(fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8').includes('onLevel({'), 'the visualizer must publish its level');
+    assert.ok(html.includes('./css/world-line.css'), 'the line-art layer must be linked');
+    assert.ok(/fill:\s*none/.test(lineCss), 'theme scenes must be stroke-only line art');
+    assert.ok(!/#[0-9a-f]{6}/i.test(scenesSource), 'scene markup must not hardcode its own colours');
+    assert.ok(!/\.w-(sun|palm|sky|temple|pyramids)\b/.test(worldCss), 'the old filled scenes must be gone from world.css');
     for (const id of ids) {
-      assert.ok(worldCss.includes(`[data-world="${id}"]`), `world.css must style the ${id} scene`);
+      assert.ok(new RegExp(`\\b${id},|${id}:`).test(scenesSource), `theme-scenes.js must draw the ${id} scene`);
       const selector = id === 'foliage' ? ':root:not([data-skin]), :root[data-skin="foliage"]' : `:root[data-skin="${id}"]`;
       assert.ok(cursorCss.includes(selector), `cursors.css must give ${id} its own pointer`);
     }

@@ -16,37 +16,52 @@ const V = 'viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"';
 
 const rep = (count, fn) => Array.from({ length: count }, (_, i) => fn(i)).join('');
 
-/* --- Egyptian: columns both sides, cartouches, hieroglyph bands. No pyramids. --- */
-const egyptGlyphs = (y, from, to, step) => rep(Math.floor((to - from) / step) + 1, (i) => {
-  const x = from + i * step;
-  const marks = [
-    `M${x} ${y + 9} V${y - 9} M${x - 6} ${y - 3} L${x} ${y - 9} L${x + 6} ${y - 3}`,
-    `M${x - 8} ${y} q8 -9 16 0 q-8 7 -16 0 z`,
-    `M${x - 9} ${y - 3} q4.5 -5 9 0 q4.5 5 9 0`,
-    `M${x} ${y + 8} V${y - 8} M${x - 7} ${y - 2} H${x + 7}`,
-    `M${x - 7} ${y + 7} L${x} ${y - 8} L${x + 7} ${y + 7}`,
-    `M${x - 7} ${y + 6} h14 M${x} ${y + 6} V${y - 8}`,
-  ];
-  return `<path d="${marks[i % marks.length]}"/>`;
-});
+/* --- Egyptian: columns both sides, cartouches with real glyph columns. No pyramids. --- */
+
+// Glyphs are drawn in a 24 x 34 box, origin at the top-left, stroke only.
+const GLYPHS = {
+  ankh: '<circle cx="12" cy="9" r="6"/><path d="M12 15 V32 M4 19 H20"/>',
+  eye: '<path d="M2 16 Q12 6 22 16 Q12 26 2 16 Z"/><circle cx="12" cy="16" r="3"/><path d="M6 22 L3 32 M5 10 Q12 4 19 10"/>',
+  water: '<path d="M2 10 q5 -5 10 0 t10 0 M2 20 q5 -5 10 0 t10 0 M2 30 q5 -5 10 0 t10 0"/>',
+  bird: '<path d="M5 24 Q3 14 12 12 Q21 10 22 17 Q22 24 13 25 Q7 26 5 24 Z"/><path d="M13 12 L17 7 L21 8 M10 25 V32 M17 24 V31"/>',
+  reed: '<path d="M12 32 V9"/><path d="M12 9 Q3 4 5 15 Q10 18 12 9 Z M12 9 Q21 4 19 15 Q14 18 12 9 Z"/>',
+  scarab: '<ellipse cx="12" cy="20" rx="6" ry="9"/><path d="M8 11 Q12 5 16 11 M12 12 V29 M6 16 L2 12 M18 16 L22 12 M6 25 L2 29 M18 25 L22 29"/>',
+  sun: '<circle cx="12" cy="17" r="7"/><path d="M12 6 V3 M12 28 V31"/>',
+  seated: '<circle cx="12" cy="7" r="3.4"/><path d="M9 12 V23 H15 M9 15 L4 19 M9 23 V30 H17 M9 26 H4"/>',
+};
+
+const glyph = (name, x, y, scale = 1, cls = '') =>
+  `<g${cls ? ` class="${cls}"` : ''} transform="translate(${x} ${y}) scale(${scale})">${GLYPHS[name]}</g>`;
+
+const EGYPT_COLUMNS = [
+  ['ankh', 'water', 'bird', 'reed'],
+  ['eye', 'scarab', 'sun', 'seated'],
+];
 
 const egyptColumn = (x) => `
   <path class="l1" d="M${x - 27} 176 V724 M${x + 27} 176 V724 M${x - 9} 196 V706 M${x + 9} 196 V706"/>
   <path class="l2" d="M${x - 40} 176 q40 -24 80 0 M${x - 40} 176 H${x + 40} M${x - 46} 724 H${x + 46} M${x - 36} 740 H${x + 36}"/>`;
 
-const egyptCartouche = (cx, cy) => `
-  <ellipse class="l1" cx="${cx}" cy="${cy}" rx="46" ry="104"/>
-  <path class="l2" d="M${cx} ${cy - 96} V${cy + 96} M${cx - 18} ${cy + 106} H${cx + 18}"/>
-  ${rep(3, (i) => `<path d="M${cx - 24} ${cy - 54 + i * 52} q6 -9 12 0 q6 9 12 0" class="l2"/>`)}`;
+const egyptCartouche = (cx, cy, order) => `
+  <ellipse class="l1" cx="${cx}" cy="${cy}" rx="72" ry="164"/>
+  <path class="l2" d="M${cx - 24} ${cy + 166} H${cx + 24}"/>
+  ${order.map((names, col) => names.map((name, row) =>
+    glyph(name, cx - 34 + col * 34, cy - 128 + row * 66, 1, 'l2')).join('')).join('')}`;
+
+const egyptBand = (y, scale, cls) => rep(14, (i) => {
+  const names = ['ankh', 'water', 'eye', 'reed', 'bird', 'sun', 'scarab', 'seated'];
+  return glyph(names[i % names.length], 96 + i * 74, y, scale, cls);
+});
 
 const egyptian = `
   <svg class="ls" ${V} aria-hidden="true">
-    <path class="l2 dash" d="M40 92 H1160 M40 152 H1160"/>
-    <g class="breathe">${egyptGlyphs(122, 92, 1112, 68)}</g>
+    <path class="l2 dash" d="M40 92 H1160 M40 156 H1160"/>
+    <g class="breathe">${egyptBand(104, 0.7, 'l2')}</g>
     ${egyptColumn(118)}${egyptColumn(252)}${egyptColumn(948)}${egyptColumn(1082)}
-    ${egyptCartouche(430, 318)}${egyptCartouche(770, 318)}
-    <path class="l2" d="M0 744 H1200"/>
-    <g class="l3">${egyptGlyphs(700, 120, 1080, 92)}</g>
+    ${egyptCartouche(420, 340, EGYPT_COLUMNS)}
+    ${egyptCartouche(780, 340, [EGYPT_COLUMNS[1], EGYPT_COLUMNS[0]])}
+    <path class="l2" d="M0 748 H1200"/>
+    <g class="l3">${egyptBand(700, 0.5, 'l3')}</g>
   </svg>`;
 
 /* --- Minecraft: isometric block outlines and a stepped ridge. --- */
