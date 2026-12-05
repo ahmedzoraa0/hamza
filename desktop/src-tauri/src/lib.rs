@@ -164,6 +164,10 @@ struct RepoConfig {
     repo: String,
     #[serde(default)]
     updater_public_key: String,
+    /// Side-by-side preview builds are cut off from the production update feed so
+    /// they can never pull a stable build into themselves (or the other way round).
+    #[serde(default)]
+    preview: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -1546,6 +1550,12 @@ fn parse_semver(ver: &str) -> SemVer {
     }
 }
 
+fn is_preview_build() -> bool {
+    serde_json::from_str::<RepoConfig>(REPO_CONFIG_JSON)
+        .map(|cfg| cfg.preview)
+        .unwrap_or(false)
+}
+
 fn get_configured_repo() -> Option<String> {
     let parsed: RepoConfig = serde_json::from_str(REPO_CONFIG_JSON).ok()?;
     let trimmed = parsed.repo.trim();
@@ -2898,6 +2908,12 @@ async fn aaz_check_updates(
 ) -> Result<serde_json::Value, String> {
     clear_pending_update_state(&state);
     let current_ver = app.package_info().version.to_string();
+    if is_preview_build() {
+        return Ok(serde_json::json!({
+            "status": "preview",
+            "version": current_ver
+        }));
+    }
     let repo = match get_configured_repo() {
         Some(r) => r,
         None => {
@@ -3181,6 +3197,9 @@ fn sweep_old_update_installers(dir: &Path) {
 
 #[tauri::command]
 async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    if is_preview_build() {
+        return Ok(false);
+    }
     if state
         .update_downloading
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -3413,6 +3432,9 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
 
 #[tauri::command]
 fn aaz_install_update(app: AppHandle, state: State<'_, AppState>) -> bool {
+    if is_preview_build() {
+        return false;
+    }
     let emit_err = |msg: &str| {
         let _ = app.emit(
             "aaz:update-status",

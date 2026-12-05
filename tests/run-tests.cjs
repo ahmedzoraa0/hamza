@@ -1953,6 +1953,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
       if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
       if (rel === '.github/workflows/ci.yml' && line.includes('O=AAZ')) return 'publisher/organization metadata in the preview signing certificate';
+      if (line.includes('AAZ_ANDROID_APP_ID') || line.includes('AAZ_APP_LABEL')) return 'build variable names for the side-by-side preview application id and launcher label';
+      if (rel === '.github/workflows/ui-preview.yml' && line.includes('com.aaz.player.preview')) return 'Android application id derived from the existing com.aaz.player package; renaming it would collide with the stable app';
       if (rel === 'desktop/android-native/AazCastHelper.kt' && line.includes('AAZPlayer/1.7')) return 'UPnP client User-Agent sent to local cast receivers';
       if (rel === 'desktop/android-native/AazPlaybackService.kt' && (line.includes('AAZPlayerServiceSession') || line.includes('AAZPlayer::PlaybackWakeLock'))) return 'internal Android MediaSession and wake-lock diagnostic identifiers';
       if (rel === 'desktop/android-native/AazUpdater.kt' && line.includes('AAZ-Player-Android')) return 'legacy Android updater HTTP User-Agent';
@@ -2576,6 +2578,25 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const layout = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
     assert.ok(phase3.includes("{ label: 'XL', width: 800, height: 450 }"));
     assert.ok(layout.includes('Math.min(960, Math.max(320'));
+  });
+
+  await runTest('Preview APK installs beside the stable app and cannot self-update', () => {
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/ui-preview.yml'), 'utf8');
+    assert.ok(workflow.includes('AAZ_ANDROID_APP_ID: com.aaz.player.preview'), 'the preview must install under its own application id');
+    assert.ok(workflow.includes('node desktop/scripts/prepare-preview.cjs'), 'the preview step must run before the Android project is generated');
+    assert.ok(workflow.includes('com.aaz.player.preview') && workflow.includes('must never share the stable application id'), 'the build must fail if the preview reuses the stable id');
+    const prepare = fs.readFileSync(path.join(ROOT, 'desktop/scripts/prepare-preview.cjs'), 'utf8');
+    assert.ok(prepare.includes("preview: true") && prepare.includes("repo: ''"), 'the preview compile-time updater config must carry no release repo');
+    const configure = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
+    assert.ok(configure.includes('aaz_preview_build'), 'the Android updater needs a preview flag');
+    assert.ok(configure.includes('AAZ_ANDROID_APP_ID') && configure.includes('applicationId'), 'the preview id must be applied to build.gradle.kts');
+    assert.ok(configure.includes('AAZ_APP_LABEL'), 'the preview needs its own launcher label');
+    const updater = fs.readFileSync(path.join(ROOT, 'desktop/android-native/AazUpdater.kt'), 'utf8');
+    assert.ok(updater.includes('isPreviewBuild()') && updater.includes('"preview"'), 'the Android updater must answer "preview" and refuse download/install');
+    const rust = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
+    assert.ok(rust.includes('fn is_preview_build()') && rust.includes('preview: bool'), 'the Rust updater must know it is a preview build');
+    const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(app.includes("res?.status === 'preview'") && app.includes('updatePreviewHint'), 'the app must explain that preview updates are off');
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
