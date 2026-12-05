@@ -1,0 +1,129 @@
+name: UI Preview — Android APK (no release path)
+
+# Preview builds for the new UI, kept completely separate from the normal
+# release workflow: no version bump, no tag on main, no touch to release.yml.
+# The APK is signed with an ephemeral preview key and attached to a single
+# moving prerelease named "ui-preview" so it can be downloaded without a
+# GitHub login (the repository is public).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/theme-worlds-ui'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-preview-apk
+  cancel-in-progress: true
+
+jobs:
+  preview-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Rust stable with Android ARM64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust Android dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "desktop/src-tauri -> target"
+          key: android-preview
+
+      - name: Configure Android SDK & NDK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Prepare frontend, version & GitHub repo config
+        run: node desktop/scripts/prepare-ci.cjs
+
+      - name: Install Tauri CLI
+        working-directory: desktop
+        run: npm install
+
+      - name: Initialize Tauri Android project, adaptive icons & native bridge
+        working-directory: desktop
+        env:
+          AAZ_MEDIA3: '1'
+        run: |
+          npx @tauri-apps/cli android init --skip-targets-install
+          npx @tauri-apps/cli icon assets/icon.png
+          node scripts/configure-android.cjs
+
+      - name: Build ARM64 APK
+        working-directory: desktop
+        run: npx @tauri-apps/cli android build --apk --target aarch64
+
+      - name: Align and sign with the preview key
+        run: |
+          set -euo pipefail
+          mkdir -p preview-android
+          RAW_APK=$(find desktop/src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | head -n 1)
+          if [ -z "$RAW_APK" ]; then
+            echo "No built Android APK found!"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          ALIGNED_APK="$RUNNER_TEMP/preview-aligned.apk"
+          FINAL_NAME="Hamza-UI-Preview-arm64.apk"
+          FINAL_APK="preview-android/${FINAL_NAME}"
+          KEYSTORE_FILE="$RUNNER_TEMP/preview.keystore"
+
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
+          keytool -genkeypair -v -keystore "$KEYSTORE_FILE" -storepass android -keypass android \
+            -alias hamzapreview -keyalg RSA -keysize 2048 -validity 365 \
+            -dname "CN=Hamza UI Preview,O=Hamza,C=US"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-key-alias hamzapreview \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+          "$APKSIGNER" verify --verbose "$FINAL_APK"
+          (cd preview-android && sha256sum "${FINAL_NAME}" > "${FINAL_NAME}.sha256")
+          rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"
+
+      - name: Publish to the moving ui-preview prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES="UI preview build from ${GITHUB_SHA:0:7} ($(date -u +%Y-%m-%dT%H:%MZ)). Not a release."
+          gh release view ui-preview >/dev/null 2>&1 || \
+            gh release create ui-preview --prerelease --title "UI preview" --notes "$NOTES"
+          gh release edit ui-preview --prerelease --notes "$NOTES"
+          gh release upload ui-preview preview-android/* --clobber
+
+      - name: Keep the APK as a workflow artifact too
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamza-ui-preview-apk
+          path: preview-android/
