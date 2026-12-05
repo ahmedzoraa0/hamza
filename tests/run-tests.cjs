@@ -2508,6 +2508,21 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
 
+  await runTest('Theme catalog: retired skins migrate to the closest current world', async () => {
+    const catalog = await import(pathToFileURL(path.join(ROOT, 'js/modules/themes-catalog.js')).href);
+    assert.equal(catalog.sanitizeSkin('egyptian'), 'egyptian');
+    assert.equal(catalog.sanitizeSkin('arcade'), 'retro95');
+    assert.equal(catalog.sanitizeSkin('brutalist'), 'editorial');
+    assert.equal(catalog.sanitizeSkin('blueprint'), 'cyber');
+    assert.equal(catalog.sanitizeSkin('pebble'), 'clay');
+    assert.equal(catalog.sanitizeSkin(' ARCADE '), 'retro95');
+    assert.equal(catalog.sanitizeSkin('not-a-skin'), catalog.DEFAULT_SKIN);
+    assert.equal(catalog.sanitizeSkin(null), catalog.DEFAULT_SKIN);
+    for (const target of Object.values(catalog.LEGACY_SKIN_MAP)) {
+      assert.ok(catalog.SKIN_IDS.has(target), `legacy target ${target} must be a live skin`);
+    }
+  });
+
   await runTest('Theme worlds: every theme owns a scene, a pointer and music reaction', async () => {
     const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
     assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
