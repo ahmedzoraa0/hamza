@@ -608,18 +608,6 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return Promise.resolve(false);
     },
-    playerLoad: (mediaRef, startMs = 0) =>
-      invoke('aaz_android_player_load', { mediaRef, startMs: Math.max(0, Math.round(Number(startMs) || 0)) }),
-    playerPlay: () => invoke('aaz_android_player_play'),
-    playerPause: () => invoke('aaz_android_player_pause'),
-    playerSeek: (positionMs) =>
-      invoke('aaz_android_player_seek', { positionMs: Math.max(0, Math.round(Number(positionMs) || 0)) }),
-    playerSetRate: (rate) => invoke('aaz_android_player_set_rate', { rate: Number(rate) || 1 }),
-    playerSetVolume: (volume, systemStream = false) =>
-      invoke('aaz_android_player_set_volume', {
-        volume: Math.min(1, Math.max(0, Number(volume) || 0)),
-        systemStream: Boolean(systemStream),
-      }),
     // Typed native-player API (Android Media3 via window.AAZAndroid). null on desktop / web.
     native: isAndroid ? createNativePlayerApi(getAndroidNative, androidEventListeners) : null,
   };

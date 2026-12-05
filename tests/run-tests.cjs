@@ -1211,7 +1211,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(bridge.capabilities.safPicker, true);
     assert.equal(bridge.capabilities.touchGestures, true);
     assert.equal(bridge.capabilities.nativeMedia3, true);
-    assert.equal(typeof bridge.playerLoad, 'function');
+    assert.equal(typeof bridge.native.load, 'function', 'Android playback goes through the typed Media3 bridge');
+    assert.equal(bridge.playerLoad, undefined, 'the retired invoke-based player commands must not come back');
 
     const winCaps = desktopBridgeMod.buildPlatformCapabilities(false);
     assert.equal(winCaps.windowing, true);
