@@ -4,6 +4,29 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 
 ---
 
+## [1.16.0] - 2026-12-05
+
+### Added
+- Rebuilt the theme worlds as restrained line art: 17 inline-SVG scenes drawn with thin strokes in two or three of each theme's own colours on the near-black canvas, with one slow motion per world. The Egyptian world is temple columns on both sides with cartouches of drawn hieroglyphs (ankh, eye of Horus, water, bird, reed, scarab, sun disc, seated figure) and hieroglyph lintel bands, with no pyramids.
+- Every line world carries a soft glow of its own colour that lifts on hover and focus, plus a pointer spotlight that follows the mouse and, on phones, a finger drag across the stage.
+- Lyrics can now be found inside the app: the panel looks the current title and artist up on lrclib.net, prefers a time-synced `.LRC` version that matches the track length, and falls back to the existing browser search when nothing is found.
+- Lyrics lines take their own text direction, so Arabic lyrics read right-to-left inside an English interface, and the highlight still follows playback in both directions.
+
+### Changed
+- Retired theme styles (Arcade, Brutalist, Blueprint, Pebble) now migrate to the closest current world instead of silently resetting anyone to the default theme; their dead stylesheet rules are gone.
+- The lyrics button sits in the transport dock, follows the active theme and the interface language, and keeps working for video and for an empty queue.
+
+### Fixed
+- Turning Motion off, or a phone asking for reduced motion, no longer removes the theme artwork entirely: the world now stays on screen and freezes, with only the moving particles dropped.
+- Timestamped `.LRC` files no longer let an untimed header line take the highlight at the start of the track.
+- Removed six bridge methods that called Android player commands which no longer exist; Android playback goes through the native Media3 bridge only.
+- Winter hero text contrast, and duplicated lyrics labels in the settings panel.
+
+### Build
+- Preview APKs now install beside the stable app under their own application id with isolated data, and carry no production update feed on either engine.
+
+---
+
 ## [1.15.0] - 2026-12-04
 
 ### Added

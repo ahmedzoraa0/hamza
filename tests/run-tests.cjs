@@ -2599,6 +2599,32 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(app.includes("res?.status === 'preview'") && app.includes('updatePreviewHint'), 'the app must explain that preview updates are off');
   });
 
+  await runTest('Lyrics: online lookup picks the right version and the panel handles RTL', async () => {
+    const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/lyrics-panel.js')).href);
+    const { pickLyricsCandidate } = lyricsPanelMod;
+    const results = [
+      { trackName: 'Tamally Maak', duration: 269, syncedLyrics: '[00:40.41] Tamally maak\n[00:47.57] We law hata' },
+      { trackName: 'Tamally Maak', duration: 244, plainLyrics: 'تملي معاك\nفي قلبي هواك' },
+      { trackName: 'Tamally Maak', duration: 500, syncedLyrics: '[00:01.00] wrong length' },
+    ];
+    const near = pickLyricsCandidate(results, 268);
+    assert.ok(near && near.synced, 'a synced version that matches the track length must win');
+    assert.ok(near.text.includes('[00:40.41]'), 'the synced LRC text is what gets loaded');
+    const plainOnly = pickLyricsCandidate([results[1]], 244);
+    assert.equal(plainOnly.synced, false, 'plain lyrics are used when no synced version exists');
+    assert.ok(plainOnly.text.includes('تملي معاك'));
+    assert.equal(pickLyricsCandidate([], 200), null);
+    assert.equal(pickLyricsCandidate([{ duration: 10 }], 10), null, 'entries without lyrics are ignored');
+    const noDuration = pickLyricsCandidate(results, null);
+    assert.ok(noDuration && noDuration.synced, 'without a duration the synced version still wins');
+
+    const panel = fs.readFileSync(path.join(ROOT, 'js/modules/lyrics-panel.js'), 'utf8');
+    assert.ok(panel.includes("p.dir = 'auto'"), 'each lyric line must take its own direction so Arabic reads right-to-left');
+    assert.ok(panel.includes('https://lrclib.net/api/search'), 'the lookup must query a real lyrics service');
+    assert.ok(panel.includes('AbortController') && panel.includes('8000'), 'the lookup must time out instead of hanging');
+    assert.ok(panel.includes('openBrowserSearch(track)'), 'the browser search stays as the fallback when nothing is found');
+  });
+
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }
