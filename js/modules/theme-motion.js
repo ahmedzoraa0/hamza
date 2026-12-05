@@ -146,9 +146,20 @@ export function createThemeMotionController(root = typeof document !== 'undefine
     render();
   }
   function onPointerMove(event) {
-    if (!enabled || reduced || !finePointer) return;
+    if (!enabled || reduced) return;
     const x = Math.min(window.innerWidth, Math.max(0, event.clientX));
     const y = Math.min(window.innerHeight, Math.max(0, event.clientY));
+    // The line-art highlight follows the pointer (or a finger drag) over the stage,
+    // so it works on phones as well as with a mouse.
+    const host = mount || root;
+    const rect = host.getBoundingClientRect?.();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      const sx = ((x - rect.left) / rect.width) * 100;
+      const sy = ((y - rect.top) / rect.height) * 100;
+      root.style.setProperty('--stage-x', `${Math.max(-10, Math.min(110, sx)).toFixed(2)}%`);
+      root.style.setProperty('--stage-y', `${Math.max(-10, Math.min(110, sy)).toFixed(2)}%`);
+    }
+    if (!finePointer) return;
     root.style.setProperty('--pointer-x', `${(x / Math.max(1, window.innerWidth)) * 100}%`);
     root.style.setProperty('--pointer-y', `${(y / Math.max(1, window.innerHeight)) * 100}%`);
   }
