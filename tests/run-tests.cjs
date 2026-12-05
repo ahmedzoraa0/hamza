@@ -2509,6 +2509,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(themeCss.includes(':root[data-skin="winter"] .transport-dock{'), 'Winter transport surface must retain its static appearance');
     assert.ok(themeCss.includes(':root[data-skin="winter"] .range-input::-webkit-slider-thumb'), 'theme-specific range thumb styling must not depend on Motion');
     assert.ok(!stylesCss.includes('cursor: none !important;') && !themeCss.includes('cursor: none !important;'), 'theme and fullscreen rules must not hide the native pointer');
+    const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
+    assert.ok(!motionSource.includes('host.hidden'), 'turning Motion off must freeze the world, never remove the theme artwork');
+    assert.ok(motionSource.includes('fx.hidden = !active'), 'only the particles are dropped when Motion is off');
     assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
     assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
