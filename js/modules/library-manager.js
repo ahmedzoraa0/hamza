@@ -78,7 +78,9 @@ export function createLibraryManager({ getStore, persist }) {
       const cached = it.fullPath ? metadataMap.get(normalizeFsPath(it.fullPath)) : null;
       if (cached) {
         for (const key of ['duration','artist','album','genre','year','trackNumber','artworkPath','codec','bitrate','sampleRate']) {
-          if ((it[key] === null || it[key] === '') && cached[key] !== null && cached[key] !== '') it[key] = cached[key];
+          const known = cached[key];
+          const missing = it[key] === null || it[key] === undefined || it[key] === '';
+          if (missing && known !== null && known !== undefined && known !== '') it[key] = known;
         }
       }
       return it;

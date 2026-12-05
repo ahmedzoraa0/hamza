@@ -124,10 +124,12 @@ function roundRectPath(ctx, x, y, w, h, r) {
  */
 export function createVisualizer(opts) {
   const { canvas, hero = null, getSources, isPlaying } = opts;
+  const onLevel = typeof opts.onLevel === 'function' ? opts.onLevel : null;
   const isVisible = opts.isVisible || (() => true);
   const parseColor = createColorParser();
 
   let mode = DEFAULT_VIZ_MODE;
+  let lastLevelLive = false;
   let prefs = { ...DEFAULT_VIZ_PREFS };
   let rafId = null;
   let destroyed = false;
@@ -373,9 +375,24 @@ export function createVisualizer(opts) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
-    if (mode === 'off') return;
+    if (mode === 'off') {
+      // Visualiser off: release the theme so the world settles instead of freezing mid-pulse.
+      if (onLevel && lastLevelLive) {
+        lastLevelLive = false;
+        try { onLevel({ bass: 0, pulse: 0, playing: false, hasData: false, beat: false }); } catch { /* ignore */ }
+      }
+      return;
+    }
 
     const S = buildState(forceIdle);
+    lastLevelLive = true;
+    if (onLevel) {
+      try {
+        onLevel({ bass: S.bass, pulse: S.pulse, playing: S.playing, hasData: S.hasData, beat: S.beat });
+      } catch {
+        /* a listener must never break the visualizer loop */
+      }
+    }
     const areaH = Math.max(h * 0.42, h - heroInset * dpr);
     const c = { ctx, w, h, dpr, areaH, S, colors };
     ctx.save();
