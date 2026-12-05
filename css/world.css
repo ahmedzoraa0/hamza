@@ -1124,11 +1124,21 @@ html[data-motion="on"] .sidebar-tab-btn:hover {
 [data-world="winter"] .w-snow-ground {
   inset-inline: 0;
   bottom: 0;
-  height: 17%;
+  height: 12%;
   background: linear-gradient(to top, #ffffff, #e6f4ff 60%, rgba(230, 244, 255, 0));
   border-radius: 50% 50% 0 0 / 12% 12% 0 0;
 }
 :root:not([data-theme="light"]) [data-world="winter"] .w-snow-ground { background: linear-gradient(to top, #eaf6ff, #cfe6f7 55%, rgba(207, 230, 247, 0)); }
+/* keep the hero readable over the snow bank */
+[data-world="winter"] .w-snow-ground::after {
+  content: "";
+  position: absolute;
+  inset-inline: -10%;
+  bottom: 0;
+  height: 320%;
+  background: linear-gradient(to top, color-mix(in srgb, #0b1420 74%, transparent), transparent 82%);
+  pointer-events: none;
+}
 @keyframes winter-moon { from { transform: translateY(0); filter: brightness(1); } to { transform: translateY(-10px); filter: brightness(1.12); } }
 @keyframes winter-aurora { from { transform: translateX(-6%) skewY(-3deg); opacity: 0.65; } to { transform: translateX(6%) skewY(3deg); opacity: 1; } }
 @keyframes winter-pine { from { transform: translateY(0) scale(var(--s, 1)); } to { transform: translateY(-6px) scale(var(--s, 1)); } }

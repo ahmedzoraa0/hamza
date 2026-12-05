@@ -1389,6 +1389,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function applyLanguage(lang, persist = true, broadcast = true) {
         state.lang = lang === 'ar' ? 'ar' : 'en';
         const isAr = state.lang === 'ar';
+        document.dispatchEvent(new CustomEvent('aaz-lang-changed', { detail: { lang: state.lang } }));
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';
 

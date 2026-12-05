@@ -179,6 +179,7 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
   mediaEl.addEventListener('emptied', onEmptied);
   toggle.hidden = false;
   applyLabels();
+  doc.addEventListener('aaz-lang-changed', applyLabels);
   void loadTrack();
   const onTimeUpdate = () => { if (!panel.hidden) sync(mediaEl.currentTime || 0); };
   const onKeyDown = (event) => { if (event.key === 'Escape' && !panel.hidden) close(); };
@@ -191,5 +192,6 @@ export function createLyricsPanel({ document: doc = globalThis.document, window:
     mediaEl.removeEventListener('loadstart', loadTrack);
     mediaEl.removeEventListener('emptied', onEmptied);
     doc.removeEventListener('keydown', onKeyDown);
+    doc.removeEventListener('aaz-lang-changed', applyLabels);
   } };
 }
