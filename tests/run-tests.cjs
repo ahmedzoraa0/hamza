@@ -1211,7 +1211,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(bridge.capabilities.safPicker, true);
     assert.equal(bridge.capabilities.touchGestures, true);
     assert.equal(bridge.capabilities.nativeMedia3, true);
-    assert.equal(typeof bridge.playerLoad, 'function');
+    assert.equal(typeof bridge.native.load, 'function', 'Android playback goes through the typed Media3 bridge');
+    assert.equal(bridge.playerLoad, undefined, 'the retired invoke-based player commands must not come back');
 
     const winCaps = desktopBridgeMod.buildPlatformCapabilities(false);
     assert.equal(winCaps.windowing, true);
@@ -1952,6 +1953,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
       if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
       if (rel === '.github/workflows/ci.yml' && line.includes('O=AAZ')) return 'publisher/organization metadata in the preview signing certificate';
+      if (line.includes('AAZ_ANDROID_APP_ID') || line.includes('AAZ_APP_LABEL')) return 'build variable names for the side-by-side preview application id and launcher label';
+      if (rel === '.github/workflows/ui-preview.yml' && line.includes('com.aaz.player.preview')) return 'Android application id derived from the existing com.aaz.player package; renaming it would collide with the stable app';
       if (rel === 'desktop/android-native/AazCastHelper.kt' && line.includes('AAZPlayer/1.7')) return 'UPnP client User-Agent sent to local cast receivers';
       if (rel === 'desktop/android-native/AazPlaybackService.kt' && (line.includes('AAZPlayerServiceSession') || line.includes('AAZPlayer::PlaybackWakeLock'))) return 'internal Android MediaSession and wake-lock diagnostic identifiers';
       if (rel === 'desktop/android-native/AazUpdater.kt' && line.includes('AAZ-Player-Android')) return 'legacy Android updater HTTP User-Agent';
@@ -2478,6 +2481,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   await runTest('Lyrics: parses LRC timestamps, offsets, multi-time lines, and plain text', async () => {
+    const lyricsSource = fs.readFileSync(path.join(ROOT, 'js/modules/lyrics-panel.js'), 'utf8');
+    assert.ok(lyricsSource.includes('toggle.hidden = false'), 'lyrics entry point must remain available without an active audio track');
+    assert.ok(!lyricsSource.includes('if (!audioTrack && !panel.hidden) close()'), 'opening lyrics must not instantly close for empty or video selections');
     const parsed = lyricsPanelMod.parseLyricsText('[offset:-500]\n[00:01.00][00:02.50]First line\n[00:04.2]Second line');
     assert.equal(parsed.timed, true);
     assert.equal(parsed.lines.length, 3);
@@ -2490,16 +2496,81 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const malformed = lyricsPanelMod.parseLyricsText('[99:88]bad time\\n[ar:Arabic title]\\n[00:05.00]valid');
     assert.equal(malformed.lines.length, 1, 'invalid timestamps and LRC metadata must be ignored');
     assert.equal(malformed.lines[0].time, 5);
+    const mixed = lyricsPanelMod.parseLyricsText('stray header line\n[00:03.00]timed line');
+    assert.equal(mixed.timed, true);
+    assert.equal(mixed.lines.length, 1, 'untimed lines in a timestamped file must not join the timeline');
+    assert.equal(mixed.lines[0].time, 3);
   });
 
 
-  await runTest('Theme motion engine: optional animation and reduced-motion support', async () => {
+  await runTest('Theme visuals remain when Motion is disabled and fullscreen UI follows active theme', () => {
+    const themeCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    const stylesCss = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] #playPauseBtn'), 'Winter play control must have a static theme identity');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] .transport-dock{'), 'Winter transport surface must retain its static appearance');
+    assert.ok(themeCss.includes(':root[data-skin="winter"] .range-input::-webkit-slider-thumb'), 'theme-specific range thumb styling must not depend on Motion');
+    assert.ok(!stylesCss.includes('cursor: none !important;') && !themeCss.includes('cursor: none !important;'), 'theme and fullscreen rules must not hide the native pointer');
+    const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
+    assert.ok(!motionSource.includes('host.hidden'), 'turning Motion off must freeze the world, never remove the theme artwork');
+    assert.ok(motionSource.includes('fx.hidden = !active'), 'only the particles are dropped when Motion is off');
+    assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
+    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
+  });
+
+  await runTest('Theme catalog: retired skins migrate to the closest current world', async () => {
+    const catalog = await import(pathToFileURL(path.join(ROOT, 'js/modules/themes-catalog.js')).href);
+    assert.equal(catalog.sanitizeSkin('egyptian'), 'egyptian');
+    assert.equal(catalog.sanitizeSkin('arcade'), 'retro95');
+    assert.equal(catalog.sanitizeSkin('brutalist'), 'editorial');
+    assert.equal(catalog.sanitizeSkin('blueprint'), 'cyber');
+    assert.equal(catalog.sanitizeSkin('pebble'), 'clay');
+    assert.equal(catalog.sanitizeSkin(' ARCADE '), 'retro95');
+    assert.equal(catalog.sanitizeSkin('not-a-skin'), catalog.DEFAULT_SKIN);
+    assert.equal(catalog.sanitizeSkin(null), catalog.DEFAULT_SKIN);
+    for (const target of Object.values(catalog.LEGACY_SKIN_MAP)) {
+      assert.ok(catalog.SKIN_IDS.has(target), `legacy target ${target} must be a live skin`);
+    }
+  });
+
+  await runTest('Theme worlds: every theme owns a scene, a pointer and music reaction', async () => {
     const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
     assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
     assert.equal(motion.sanitizeThemeMotion('off'), false);
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
-    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), themesCatalog.SKINS.map((skin) => skin.id).sort(), 'every catalog theme must have a motion identity');
+    const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
+    const worldCss = fs.readFileSync(path.join(ROOT, 'css/world.css'), 'utf8');
+    const lineCss = fs.readFileSync(path.join(ROOT, 'css/world-line.css'), 'utf8');
+    const scenesSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-scenes.js'), 'utf8');
+    const cursorCss = fs.readFileSync(path.join(ROOT, 'css/cursors.css'), 'utf8');
+    const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const ids = themesCatalog.SKINS.map((skin) => skin.id).sort();
+    assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), ids, 'every catalog theme must have a motion identity');
+    assert.deepEqual([...motion.THEME_WORLDS].sort(), ids, 'every catalog theme must have a hand-built scene');
+    assert.ok(motionSource.includes('mount.insertBefore'), 'the world must mount inside the media stage');
+    assert.ok(appSource.includes("mount:document.querySelector('.media-stage')"), 'the player must hand the media stage to the world');
+    assert.ok(appSource.includes('onLevel:') && appSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
+    assert.ok(fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8').includes('onLevel({'), 'the visualizer must publish its level');
+    assert.ok(html.includes('./css/world-line.css'), 'the line-art layer must be linked');
+    assert.ok(/fill:\s*none/.test(lineCss), 'theme scenes must be stroke-only line art');
+    assert.ok(!/#[0-9a-f]{6}/i.test(scenesSource), 'scene markup must not hardcode its own colours');
+    assert.ok(!/\.w-(sun|palm|sky|temple|pyramids)\b/.test(worldCss), 'the old filled scenes must be gone from world.css');
+    for (const id of ids) {
+      assert.ok(new RegExp(`\\b${id},|${id}:`).test(scenesSource), `theme-scenes.js must draw the ${id} scene`);
+      const selector = id === 'foliage' ? ':root:not([data-skin]), :root[data-skin="foliage"]' : `:root[data-skin="${id}"]`;
+      assert.ok(cursorCss.includes(selector), `cursors.css must give ${id} its own pointer`);
+    }
+    assert.ok(!/cursor:\s*none/.test(worldCss + cursorCss), 'theme art must never hide the native pointer');
+    assert.ok(html.includes('id="lyricsToggleBtn"') && html.indexOf('id="lyricsToggleBtn"') > html.indexOf('class="dock-right"'), 'lyrics button must live in the transport dock');
+  });
+
+  await runTest('Library metadata: rescans keep known tags and never write undefined', () => {
+    const lib = fs.readFileSync(path.join(ROOT, 'js/modules/library-manager.js'), 'utf8');
+    assert.ok(lib.includes('known !== undefined'), 'metadata restore must skip unknown cached fields');
+    const phase3 = fs.readFileSync(path.join(ROOT, 'js/ui/phase3-controller.js'), 'utf8');
+    assert.ok(phase3.includes('const artworkSource = item.fullPath || item.artworkPath;'), 'embedded artwork must read the media file, not a sidecar image');
   });
 
   await runTest('Mini Player sizing: XL preset and bounded saved geometry', () => {
@@ -2507,6 +2578,51 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const layout = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
     assert.ok(phase3.includes("{ label: 'XL', width: 800, height: 450 }"));
     assert.ok(layout.includes('Math.min(960, Math.max(320'));
+  });
+
+  await runTest('Preview APK installs beside the stable app and cannot self-update', () => {
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/ui-preview.yml'), 'utf8');
+    assert.ok(workflow.includes('AAZ_ANDROID_APP_ID: com.aaz.player.preview'), 'the preview must install under its own application id');
+    assert.ok(workflow.includes('node desktop/scripts/prepare-preview.cjs'), 'the preview step must run before the Android project is generated');
+    assert.ok(workflow.includes('com.aaz.player.preview') && workflow.includes('must never share the stable application id'), 'the build must fail if the preview reuses the stable id');
+    const prepare = fs.readFileSync(path.join(ROOT, 'desktop/scripts/prepare-preview.cjs'), 'utf8');
+    assert.ok(prepare.includes("preview: true") && prepare.includes("repo: ''"), 'the preview compile-time updater config must carry no release repo');
+    const configure = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
+    assert.ok(configure.includes('aaz_preview_build'), 'the Android updater needs a preview flag');
+    assert.ok(configure.includes('AAZ_ANDROID_APP_ID') && configure.includes('applicationId'), 'the preview id must be applied to build.gradle.kts');
+    assert.ok(configure.includes('AAZ_APP_LABEL'), 'the preview needs its own launcher label');
+    const updater = fs.readFileSync(path.join(ROOT, 'desktop/android-native/AazUpdater.kt'), 'utf8');
+    assert.ok(updater.includes('isPreviewBuild()') && updater.includes('"preview"'), 'the Android updater must answer "preview" and refuse download/install');
+    const rust = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
+    assert.ok(rust.includes('fn is_preview_build()') && rust.includes('preview: bool'), 'the Rust updater must know it is a preview build');
+    const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    assert.ok(app.includes("res?.status === 'preview'") && app.includes('updatePreviewHint'), 'the app must explain that preview updates are off');
+  });
+
+  await runTest('Lyrics: online lookup picks the right version and the panel handles RTL', async () => {
+    const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/lyrics-panel.js')).href);
+    const { pickLyricsCandidate } = lyricsPanelMod;
+    const results = [
+      { trackName: 'Tamally Maak', duration: 269, syncedLyrics: '[00:40.41] Tamally maak\n[00:47.57] We law hata' },
+      { trackName: 'Tamally Maak', duration: 244, plainLyrics: 'تملي معاك\nفي قلبي هواك' },
+      { trackName: 'Tamally Maak', duration: 500, syncedLyrics: '[00:01.00] wrong length' },
+    ];
+    const near = pickLyricsCandidate(results, 268);
+    assert.ok(near && near.synced, 'a synced version that matches the track length must win');
+    assert.ok(near.text.includes('[00:40.41]'), 'the synced LRC text is what gets loaded');
+    const plainOnly = pickLyricsCandidate([results[1]], 244);
+    assert.equal(plainOnly.synced, false, 'plain lyrics are used when no synced version exists');
+    assert.ok(plainOnly.text.includes('تملي معاك'));
+    assert.equal(pickLyricsCandidate([], 200), null);
+    assert.equal(pickLyricsCandidate([{ duration: 10 }], 10), null, 'entries without lyrics are ignored');
+    const noDuration = pickLyricsCandidate(results, null);
+    assert.ok(noDuration && noDuration.synced, 'without a duration the synced version still wins');
+
+    const panel = fs.readFileSync(path.join(ROOT, 'js/modules/lyrics-panel.js'), 'utf8');
+    assert.ok(panel.includes("p.dir = 'auto'"), 'each lyric line must take its own direction so Arabic reads right-to-left');
+    assert.ok(panel.includes('https://lrclib.net/api/search'), 'the lookup must query a real lyrics service');
+    assert.ok(panel.includes('AbortController') && panel.includes('8000'), 'the lookup must time out instead of hanging');
+    assert.ok(panel.includes('openBrowserSearch(track)'), 'the browser search stays as the fallback when nothing is found');
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

@@ -1,0 +1,567 @@
+/* =============================================================================
+   HAMZA (همزة) — THEME WORLDS
+   One moving world per theme, floating surfaces, and the stage disc.
+   Everything here is offline CSS/SVG; no remote assets.
+   ============================================================================= */
+
+/* --- 1. Tokens -------------------------------------------------------------- */
+:root {
+  --world-radius: 18px;
+  --world-gap: 10px;
+  --world-panel: color-mix(in srgb, var(--bg-canvas) 72%, transparent);
+  --world-line: color-mix(in srgb, var(--border-hairline) 80%, transparent);
+  --world-shadow: 0 22px 60px -28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --world-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 14px 40px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+  --dock-clearance: 104px;
+  --pointer-x: 50%;
+  --pointer-y: 30%;
+}
+
+:root[data-skin="minecraft"], :root[data-skin="retro95"] { --world-radius: 0px; }
+:root[data-skin="terminal"] { --world-radius: 2px; }
+:root[data-skin="editorial"] { --world-radius: 4px; }
+:root[data-skin="cyber"] { --world-radius: 6px; }
+:root[data-skin="roblox"] { --world-radius: 8px; }
+:root[data-skin="egyptian"] { --world-radius: 10px; }
+:root[data-skin="mario"], :root[data-skin="hifi"] { --world-radius: 12px; }
+:root[data-skin="lego"] { --world-radius: 14px; }
+:root[data-skin="glass"] { --world-radius: 20px; }
+:root[data-skin="clay"] { --world-radius: 22px; }
+
+/* --- 2. Lit canvas --------------------------------------------------------- */
+body {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(120% 80% at var(--pointer-x) -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+    radial-gradient(90% 60% at 100% 110%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 65%);
+  background-attachment: fixed;
+}
+
+.app-shell,
+.workspace-shell {
+  background-color: transparent;
+  background-image: none;
+  position: relative;
+  z-index: 1;
+}
+
+/* --- 3. The world layer ---------------------------------------------------- */
+.theme-world {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background-color: var(--bg-canvas);
+}
+.theme-world[hidden] { display: none; }
+
+.theme-world__art,
+.theme-world__fx,
+.theme-world__grid,
+.theme-world__vignette {
+  position: absolute;
+  inset: 0;
+}
+.theme-world__fx { overflow: hidden; }
+.theme-world__art > * { position: absolute; }
+.theme-world { direction: ltr; }
+
+/* Wrapper layers that only hold their own absolutely positioned pieces. */
+.theme-world__art > .w-wind {
+  inset: 0;
+}
+
+.theme-world__grid {
+  opacity: 0.5;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text-primary) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 5%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 78%);
+}
+.theme-world__vignette {
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 46%, color-mix(in srgb, var(--bg-canvas) 58%, transparent) 100%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--bg-canvas) 22%, transparent), transparent 26%, transparent 74%, color-mix(in srgb, var(--bg-canvas) 38%, transparent));
+}
+
+/* Pause every world animation without unmounting the art. */
+.theme-world.is-static *,
+.theme-world.is-hidden * { animation-play-state: paused !important; }
+.theme-world.is-static .w-particle { opacity: 0.35; }
+
+/* --- 4. Floating surfaces -------------------------------------------------- */
+.topbar,
+.sidebar-pane,
+.transport-dock,
+.tabstrip {
+  background-color: var(--bg-canvas);
+  background-color: var(--world-panel);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2);
+  backdrop-filter: blur(26px) saturate(1.2);
+  border: 1px solid var(--world-line);
+  box-shadow: var(--world-shadow);
+}
+
+.topbar {
+  margin: calc(var(--world-gap) * 0.8) var(--world-gap) 0;
+  height: 50px;
+  border-radius: var(--world-radius);
+  border-bottom: 1px solid var(--world-line);
+}
+
+.workspace { padding: var(--world-gap) var(--world-gap) 0; gap: 0; }
+
+.sidebar-pane {
+  margin: 0 0 0 var(--world-gap);
+  border-radius: var(--world-radius);
+  border-left: 1px solid var(--world-line);
+  overflow: hidden;
+}
+html[dir="rtl"] .sidebar-pane { margin: 0 var(--world-gap) 0 0; }
+
+.media-stage {
+  border-radius: var(--world-radius);
+  overflow: hidden;
+  background-color: transparent;
+}
+
+.transport-dock {
+  margin: 0 var(--world-gap) var(--world-gap);
+  border-radius: var(--world-radius);
+  border-top: 1px solid var(--world-line);
+  padding: 10px 18px 12px;
+  box-shadow: var(--world-shadow), 0 -30px 60px -40px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Menus and popovers join the same material language. */
+.menu-dropdown,
+.viz-popover,
+.context-menu,
+.theme-gallery-modal,
+.settings-panel,
+.modal-card {
+  border-radius: calc(var(--world-radius) * 0.75);
+  background-color: var(--dropdown-bg);
+  background-color: color-mix(in srgb, var(--dropdown-bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.15);
+  backdrop-filter: blur(24px) saturate(1.15);
+  border: 1px solid var(--world-line);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* Primary button: one glowing action per surface. */
+.btn-primary,
+.btn-play {
+  box-shadow: var(--world-glow);
+}
+.btn-play {
+  border-radius: 50%;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease;
+}
+.btn-play:hover { transform: scale(1.06); }
+.btn-play:active { transform: scale(0.97); }
+
+.btn,
+.btn-icon,
+.lang-toggle-btn,
+.sidebar-tab-btn {
+  transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.2s ease;
+}
+html[data-motion="on"] .btn:hover,
+html[data-motion="on"] .btn-icon:hover,
+html[data-motion="on"] .sidebar-tab-btn:hover {
+  transform: translateY(-1px);
+}
+
+/* --- 5. Stage: hero type + disc ------------------------------------------- */
+.audio-stage {
+  padding: clamp(16px, 3vw, 40px) clamp(16px, 3vw, 40px) clamp(10px, 2vw, 22px);
+  gap: 10px;
+}
+.audio-stage .audio-hero-inner {
+  gap: 6px;
+  padding: 12px clamp(12px, 2vw, 26px) 14px;
+  border-radius: calc(var(--world-radius) * 0.8);
+  background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--bg-canvas) 62%, transparent) 0%, color-mix(in srgb, var(--bg-canvas) 34%, transparent) 55%, transparent 78%);
+}
+.audio-stage .audio-hero-inner .stage-kicker {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.audio-stage .audio-hero-inner .track-title {
+  font-size: clamp(26px, 4.2vw, 58px);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  font-weight: 800;
+  max-width: 20ch;
+  margin: 0 auto;
+  text-wrap: balance;
+}
+.audio-stage .audio-hero-inner .track-subpath {
+  font-size: clamp(11px, 1.05vw, 13px);
+  letter-spacing: 0.01em;
+  opacity: 0.7;
+}
+
+.stage-disc {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(40vh, 300px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  filter: saturate(1.05);
+}
+.stage-disc__platter,
+.stage-disc__ring,
+.stage-disc__label { position: absolute; border-radius: 50%; }
+.stage-disc__platter {
+  inset: 0;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 5px),
+    conic-gradient(from 210deg, color-mix(in srgb, var(--accent) 30%, #000) 0deg, #101014 70deg, color-mix(in srgb, var(--accent) 20%, #000) 150deg, #0b0b0e 250deg, color-mix(in srgb, var(--accent) 34%, #000) 360deg);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 60px rgba(0, 0, 0, 0.75), 0 30px 80px -30px #000;
+  animation: world-disc-spin 26s linear infinite;
+}
+.stage-disc__label {
+  inset: 33%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 88%, #fff), color-mix(in srgb, var(--accent) 60%, #000));
+  color: var(--accent-ink, #04120a);
+  font-size: clamp(18px, 2.4vw, 30px);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.22), 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.stage-disc__ring {
+  inset: -7%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: world-disc-ring 40s linear infinite;
+}
+.stage-disc__ring::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+.stage-disc.is-playing .stage-disc__platter { animation-duration: 9s; }
+.stage-disc.is-playing { opacity: 0.85; }
+.audio-stage[hidden] .stage-disc { display: none; }
+
+/* Idle screen belongs to the world: the flat idle spectrum would read as a fence. */
+.viz-bg-canvas { transition: opacity 420ms ease; }
+.audio-stage:not(.has-track) .viz-bg-canvas { opacity: 0; }
+
+@keyframes world-disc-spin { to { transform: rotate(360deg); } }
+@keyframes world-disc-ring { to { transform: rotate(-360deg); } }
+
+/* --- 6. Lyrics button and panel ------------------------------------------- */
+.lyrics-floating-toggle {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--world-line);
+  background-color: color-mix(in srgb, var(--bg-surface-elevated) 82%, transparent);
+  color: var(--text-secondary);
+  box-shadow: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lyrics-floating-toggle:hover { color: var(--text-primary); border-color: var(--accent-border); }
+.lyrics-floating-toggle[aria-expanded="true"] {
+  color: var(--accent-ink, #04120a);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 8px 24px -8px var(--accent);
+}
+.lyrics-floating-toggle[hidden] { display: none; }
+.dock-right .lyrics-floating-toggle { margin-inline-end: 2px; }
+
+.lyrics-panel {
+  position: fixed;
+  z-index: 10020;
+  inset-inline-end: calc(var(--world-gap) + 6px);
+  bottom: calc(var(--dock-clearance) + var(--world-gap));
+  width: min(430px, calc(100vw - 24px));
+  max-height: min(66vh, 560px);
+  border-radius: calc(var(--world-radius) * 0.9);
+  border: 1px solid var(--world-line);
+  background-color: var(--bg-surface-elevated);
+  background-color: color-mix(in srgb, var(--bg-surface-elevated) 94%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.2);
+  backdrop-filter: blur(28px) saturate(1.2);
+  box-shadow: 0 30px 90px -30px rgba(0, 0, 0, 0.9);
+}
+.lyrics-panel[hidden] { display: none; }
+.lyrics-panel-head { border-bottom: 1px solid var(--world-line); }
+.lyrics-tabs { padding: 0 12px; border-bottom: 1px solid var(--world-line); }
+.lyrics-content { padding: 14px 16px 18px; }
+.lyrics-line { font-size: 15px; line-height: 1.55; }
+.lyrics-line.is-active { color: var(--accent-text); font-weight: 700; }
+.lyrics-empty,
+.lyrics-static { font-size: 13px; line-height: 1.6; }
+.lyrics-empty { color: var(--text-muted); }
+.lyrics-actions { border-top: 1px solid var(--world-line); flex-wrap: wrap; }
+.lyrics-video-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 18px 8px;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 13px;
+}
+.lyrics-video-note strong { color: var(--text-primary); font-size: 14px; }
+
+@media (max-width: 700px) {
+  :root { --dock-clearance: 132px; }
+  .lyrics-panel { inset-inline: 8px; width: auto; bottom: calc(var(--dock-clearance) + 6px); max-height: 58vh; }
+  .lyrics-floating-toggle span { display: none; }
+  .lyrics-floating-toggle { padding: 0 10px; }
+}
+
+/* --- 7. World primitives -------------------------------------------------- */
+
+/* Shared particle shapes */
+.w-particle {
+  position: absolute;
+  top: -8vh;
+  display: block;
+  width: var(--p-size, 8px);
+  height: var(--p-size, 8px);
+  opacity: 0.75;
+  will-change: transform;
+  animation: world-fall var(--p-duration, 16s) linear var(--p-delay, 0s) infinite;
+}
+.w-particle.is-snow {
+  background: #eaf7ff;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(190, 235, 255, 0.9);
+}
+.w-particle.is-petal {
+  background: color-mix(in srgb, var(--accent) 45%, #fff);
+  border-radius: 60% 10% 60% 10%;
+  animation-name: world-petal;
+}
+.w-particle.is-leaf {
+  background: color-mix(in srgb, var(--accent) 70%, #2a1a0c);
+  border-radius: 70% 6% 70% 6%;
+  animation-name: world-petal;
+}
+.w-particle.is-spark {
+  background: color-mix(in srgb, var(--accent) 60%, #fff);
+  border-radius: 50%;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+  animation-name: world-rise;
+}
+.w-particle.is-dust {
+  background: color-mix(in srgb, var(--gold, var(--accent)) 75%, #fff);
+  border-radius: 50%;
+  opacity: 0.5;
+  animation-name: world-rise;
+  animation-duration: calc(var(--p-duration, 16s) * 1.6);
+}
+.w-particle.is-pixel {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--accent) 70%, #fff);
+  animation-name: world-block-fall;
+}
+.w-particle.is-stud {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 55%, #fff);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+  animation-name: world-block-fall;
+}
+.w-particle.is-shard {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.9), transparent);
+  clip-path: polygon(50% 0, 100% 70%, 40% 100%);
+  animation-name: world-drift-slow;
+}
+.w-particle.is-blob {
+  background: color-mix(in srgb, var(--accent) 40%, #fff);
+  border-radius: 42% 58% 55% 45%;
+  opacity: 0.4;
+  animation-name: world-drift-slow;
+}
+.w-particle.is-glyph {
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 2px;
+}
+
+@keyframes world-fall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0); }
+  100% { transform: translate3d(var(--p-drift, 20px), 112vh, 0) rotate(var(--p-spin, 240deg)); }
+}
+@keyframes world-petal {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0) scale(0.8); }
+  50% { transform: translate3d(calc(var(--p-drift, 20px) * 0.5), 52vh, 0) rotate(180deg) scale(1.05); }
+  100% { transform: translate3d(var(--p-drift, 20px), 112vh, 0) rotate(420deg) scale(0.85); }
+}
+@keyframes world-rise {
+  0% { transform: translate3d(0, 108vh, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translate3d(var(--p-drift, 20px), -6vh, 0) scale(1); opacity: 0; }
+}
+@keyframes world-block-fall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0); }
+  100% { transform: translate3d(var(--p-drift, 20px), 112vh, 0) rotate(90deg); }
+}
+@keyframes world-drift-slow {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+  15% { opacity: 0.7; }
+  100% { transform: translate3d(var(--p-drift, 40px), -40vh, 0) rotate(160deg); opacity: 0; }
+}
+
+/* =============================================================================
+   8. WORLDS
+   ============================================================================= */
+
+/* --- Foliage: forest canopy, light shafts, leaf litter ---------------------- */
+
+/* --- Minecraft: voxel sky, grass block, torch ------------------------------ */
+[data-world="minecraft"] .w-torch { right: 22%; bottom: 30%; width: 10px; height: 64px; background: linear-gradient(to right, #8b6a45, #5a4128); }
+[data-world="minecraft"] .w-torch i {
+  position: absolute;
+  top: -22px;
+  left: -6px;
+  width: 22px;
+  height: 26px;
+  background: radial-gradient(circle at 50% 70%, #ffd75e, #ff8a1e 55%, transparent 75%);
+  border-radius: 50% 50% 40% 40%;
+  animation: mc-torch 1.6s steps(3) infinite alternate;
+  filter: blur(0.4px);
+}
+@keyframes mc-torch { from { transform: scale(0.92) translateY(1px); opacity: 0.85; } to { transform: scale(1.08) translateY(-2px); opacity: 1; } }
+
+/* --- LEGO: stud wall, dropping bricks, baseplate --------------------------- */
+
+/* --- Super Arcade: hills, pipe, ? blocks, coins ---------------------------- */
+
+/* --- Classic OS 95: desktop, floating windows, pointer --------------------- */
+
+/* --- Phosphor CRT: code rain, scanlines, prompt --------------------------- */
+
+/* --- Cyber HUD: perspective grid, scan beam, hex pulses ------------------- */
+
+/* --- Hi-Fi: speakers, vinyl, VU meters ------------------------------------- */
+
+/* --- Aura Glass: drifting blobs, caustics, shards -------------------------- */
+
+/* --- Royal Forest Editorial: parchment, monogram, gold frame -------------- */
+[data-world="editorial"] .w-sweep {
+  inset: -20%;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 240, 200, 0.07) 50%, transparent 58%);
+  animation: editorial-sweep 12s ease-in-out infinite;
+}
+@keyframes editorial-sweep { 0% { transform: translateX(-30%); } 60%, 100% { transform: translateX(30%); } }
+
+/* --- Soft Toy Clay: puffy blobs, plush floor ------------------------------ */
+
+/* --- Winter: moon, aurora, pines, ice ------------------------------------- */
+/* keep the hero readable over the snow bank */
+
+/* --- Spring: blossom branch, butterflies, petals --------------------------- */
+[data-world="spring"] .branch-limb { fill: none; stroke: #6b4a2f; stroke-width: 7; stroke-linecap: round; }
+[data-world="spring"] .branch-limb.thin { stroke-width: 4; }
+[data-world="spring"] .branch-blooms circle { fill: #ffc3d8; stroke: #ff8fb8; stroke-width: 1.4; transform-origin: center; animation: spring-bloom 6s ease-in-out infinite alternate; }
+[data-world="spring"] .branch-blooms circle:nth-child(2n) { animation-delay: -1.5s; }
+[data-world="spring"] .branch-blooms circle:nth-child(3n) { animation-delay: -3s; }
+@keyframes spring-bloom { from { transform: scale(0.9); opacity: 0.8; } to { transform: scale(1.12); opacity: 1; } }
+
+/* --- Summer: sun, palm, sea ----------------------------------------------- */
+[data-world="summer"] .palm-trunk { fill: none; stroke: #6b4a2a; stroke-width: 16; stroke-linecap: round; }
+[data-world="summer"] .palm-fronds path { fill: #1f7a4d; }
+[data-world="summer"] .palm-fronds { transform-origin: 184px 128px; animation: summer-fronds 5.5s ease-in-out infinite alternate; }
+[data-world="summer"] .palm-coco { fill: #4a2f18; }
+@keyframes summer-fronds { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
+
+/* --- Autumn: low sun, bare branch, wind ----------------------------------- */
+[data-world="autumn"] .branch-limb { fill: none; stroke: #3a1f10; stroke-width: 8; stroke-linecap: round; }
+[data-world="autumn"] .branch-limb.thin { stroke-width: 4; }
+[data-world="autumn"] .branch-blooms circle { fill: #e05a1f; opacity: 0.9; animation: autumn-leaf-pulse 5s ease-in-out infinite alternate; }
+[data-world="autumn"] .branch-blooms circle:nth-child(2n) { fill: #f0913c; animation-delay: -1.6s; }
+[data-world="autumn"] .branch-blooms circle:nth-child(3n) { fill: #b03a12; animation-delay: -3.2s; }
+[data-world="autumn"] .w-wind i {
+  position: absolute;
+  height: 2px;
+  width: 30%;
+  background: linear-gradient(to right, transparent, rgba(255, 220, 180, 0.5), transparent);
+  border-radius: 2px;
+  animation: autumn-wind 8s ease-in-out infinite;
+}
+[data-world="autumn"] .w-wind i:nth-child(1) { top: 30%; left: -30%; }
+[data-world="autumn"] .w-wind i:nth-child(2) { top: 48%; left: -40%; animation-delay: -3s; animation-duration: 11s; }
+[data-world="autumn"] .w-wind i:nth-child(3) { top: 64%; left: -20%; animation-delay: -6s; animation-duration: 9s; }
+@keyframes autumn-leaf-pulse { from { transform: scale(0.92); opacity: 0.75; } to { transform: scale(1.1); opacity: 1; } }
+@keyframes autumn-wind { 0% { transform: translateX(0) scaleX(0.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(140vw) scaleX(1.4); opacity: 0; } }
+
+/* --- Roblox: blocky world, studs, ring ------------------------------------ */
+
+/* --- Ancient Egypt: temple, hieroglyphs, Nile ------------------------------ */
+
+/* --- 9. Music reaction ---------------------------------------------------- */
+.theme-world__art { transform: scale(calc(1 + var(--audio-bass, 0) * 0.02)); transition: transform 90ms linear; }
+.theme-world__vignette { opacity: calc(0.86 + var(--audio-bass, 0) * 0.14); }
+.stage-disc__ring { transform: scale(calc(1 + var(--audio-pulse, 0) * 0.05)); }
+.stage-disc__label { box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.22), 0 0 calc(20px + var(--audio-pulse, 0) * 60px) color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* --- 10. Reduced motion / phone tuning ------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .theme-world__art *,
+  .stage-disc__platter,
+  .stage-disc__ring { animation: none !important; }
+}
+
+@media (max-width: 520px) {
+  .topbar { padding-inline: 8px; gap: 6px; }
+  .topbar-right {
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .topbar-right::-webkit-scrollbar { display: none; }
+  .topbar-right > * { flex: 0 0 auto; }
+}
+
+@media (max-width: 700px) {
+  .theme-world__grid { background-size: 44px 44px; opacity: 0.35; }
+  .stage-disc { width: min(42vh, 260px); top: 44%; opacity: 0.5; }
+  .audio-stage .audio-hero-inner .track-title { font-size: clamp(22px, 7vw, 34px); }
+  .topbar { height: 46px; margin: 6px 6px 0; }
+  .workspace { padding: 6px 6px 0; }
+  .transport-dock { margin: 0 6px 6px; padding: 8px 12px 10px; }
+  .theme-world__vignette { background: radial-gradient(ellipse at 50% 42%, transparent 26%, color-mix(in srgb, var(--bg-canvas) 88%, transparent) 100%); }
+}
+
+/* The disc appears once a track is loaded; the idle screen belongs to the world. */
+.stage-disc { display: none; }
+.audio-stage.has-track .stage-disc { display: block; }

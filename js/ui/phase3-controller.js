@@ -1224,7 +1224,9 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
 
       frag.appendChild(row);
-      const artworkSource = item.artworkPath || item.fullPath;
+      // Embedded art comes from the media file itself. A sidecar image path is a
+      // picture, not a tag container, so it must not be sent to the tag reader.
+      const artworkSource = item.fullPath || item.artworkPath;
       if (item.kind === 'audio' && artworkSource && api.desktopBridge?.getEmbeddedArtwork) {
         const artworkKey = String(artworkSource) + "::" + String(item.mtimeMs || 0) + "::" + String(item.size || 0);
         artworkCache.get(artworkKey, artworkSource).then((dataUrl) => {

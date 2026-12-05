@@ -200,20 +200,25 @@ if (!githubRepoSlug && fs.existsSync(repoCfgPath)) {
 if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(githubRepoSlug)) {
   githubRepoSlug = '';
 }
+// A side-by-side preview carries no release repo and sets aapt_preview_build, so the
+// Android updater answers "preview" instead of reaching the production feed.
+const isPreviewBuild = Boolean(String(process.env.AAZ_ANDROID_APP_ID || '').trim());
 const aazConfigXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="aaz_github_repo" translatable="false">${githubRepoSlug}</string>
+    <string name="aaz_github_repo" translatable="false">${isPreviewBuild ? '' : githubRepoSlug}</string>${isPreviewBuild ? '\n    <bool name="aaz_preview_build">true</bool>' : ''}
 </resources>
 `;
 writeFileEnsureDir(path.join(resDir, 'values', 'aaz_config.xml'), aazConfigXml);
 
-// 3D. Launcher / app label: show the Arabic product name (productName stays ASCII for installer & file names)
+// 3D. Launcher / app label: show the Arabic product name (productName stays ASCII for installer & file names).
+// A preview build sets AAZ_APP_LABEL so it can sit next to the installed app and stay tellable apart.
+const appLabel = (process.env.AAZ_APP_LABEL || 'همزة').trim() || 'همزة';
 const stringsXmlPath = path.join(resDir, 'values', 'strings.xml');
 if (fs.existsSync(stringsXmlPath)) {
   let stringsXml = fs.readFileSync(stringsXmlPath, 'utf8');
-  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, '$1همزة$2');
+  stringsXml = stringsXml.replace(/(<string name="(?:app_name|main_activity_title)">)[^<]*(<\/string>)/g, (m, open, close) => `${open}${appLabel}${close}`);
   fs.writeFileSync(stringsXmlPath, stringsXml, 'utf8');
-  console.log('[configure-android] Set app label to همزة.');
+  console.log(`[configure-android] Set app label to ${appLabel}.`);
 }
 
 // 4. Patch res/values/themes.xml dark background so startup has zero white flash
@@ -401,6 +406,27 @@ if (media3Enabled && fs.existsSync(buildGradlePath)) {
     fs.writeFileSync(buildGradlePath, gradleMedia, 'utf8');
     console.log(`[configure-android] AAZ_MEDIA3=1: added Media3 ${v} dependencies${ffmpeg === 'none' ? ' (no FFmpeg decoder)' : ` + ${ffmpeg}`} to app/build.gradle.kts.`);
   }
+}
+
+// Application id override: a side-by-side preview installs as its own app, with its own
+// data directory, while the Kotlin namespace stays com.aaz.player.
+const previewAppId = (process.env.AAZ_ANDROID_APP_ID || '').trim();
+if (previewAppId) {
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(previewAppId)) {
+    console.error(`[configure-android] AAZ_ANDROID_APP_ID is not a valid application id: ${previewAppId}`);
+    process.exit(1);
+  }
+  if (!fs.existsSync(buildGradlePath)) {
+    console.error('[configure-android] app/build.gradle.kts not found; cannot set the preview application id.');
+    process.exit(1);
+  }
+  const gradleId = fs.readFileSync(buildGradlePath, 'utf8');
+  if (!/applicationId\s+"[^"]*"/.test(gradleId)) {
+    console.error('[configure-android] No applicationId in app/build.gradle.kts; cannot set the preview application id.');
+    process.exit(1);
+  }
+  fs.writeFileSync(buildGradlePath, gradleId.replace(/applicationId\s+"[^"]*"/, `applicationId "${previewAppId}"`), 'utf8');
+  console.log(`[configure-android] Application id set to ${previewAppId} (installs beside the stable app).`);
 }
 
 if (fs.existsSync(buildGradlePath)) {

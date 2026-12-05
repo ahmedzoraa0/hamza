@@ -694,6 +694,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateDownloaded: 'Update v{v} downloaded — restart to install.',
           updateLatest: 'You are already using the latest version of همزة.',
           updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
+          updatePreviewHint: 'This is a side-by-side preview build: updates are disabled, so it can never replace your installed همزة.',
           updateBtnDownload: 'Download',
           updateBtnLater: 'Later',
           updateLaterLabel: 'Hide this update until the next version',
@@ -1001,6 +1002,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
           updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
           updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
+          updatePreviewHint: 'دي نسخة معاينة جنب النسخة الأساسية: التحديثات مقفولة، فمش ممكن تستبدل همزة المثبتة عندك.',
           updateBtnDownload: 'تحميل التحديث',
           updateBtnLater: 'لاحقاً',
           updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
@@ -1192,7 +1194,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       let themeMotionController = null;
       function syncThemeMotionButton(){if(!el.themeMotionToggleBtn)return;const on=state.themeMotionEnabled!==false;el.themeMotionToggleBtn.textContent=state.lang==='ar'?(on?'الحركة: مفعلة':'الحركة: متوقفة'):(on?'Motion: On':'Motion: Off');el.themeMotionToggleBtn.setAttribute('aria-pressed',String(on))}
-      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement);themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
+      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement,{mount:document.querySelector('.media-stage')||document.querySelector('#mediaStage')});themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
+      function syncStageMotion(){const playing=Boolean(el.media&&!el.media.paused&&!el.media.ended);themeMotionController?.setPlaying?.(playing);const disc=document.getElementById('stageDisc');if(disc)disc.classList.toggle('is-playing',playing)}
       function syncActiveSkinReadout() {
         const meta = getSkinMeta(state.skin);
         const label = state.lang === 'ar' ? meta.nameAr : meta.nameEn;
@@ -1388,6 +1391,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function applyLanguage(lang, persist = true, broadcast = true) {
         state.lang = lang === 'ar' ? 'ar' : 'en';
         const isAr = state.lang === 'ar';
+        document.dispatchEvent(new CustomEvent('aaz-lang-changed', { detail: { lang: state.lang } }));
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';
 
@@ -1768,6 +1772,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             isPlaying: () => !el.media.paused && !el.media.ended,
             isVisible: () => Boolean(el.audioStage) && !el.audioStage.hidden,
             logoUrl: './brand/hamza-icon.svg',
+            onLevel: (level) => {
+              const root = document.documentElement;
+              const bass = Math.round(Math.max(0, Math.min(1, Number(level && level.bass) || 0)) * 100) / 100;
+              const pulse = Math.round(Math.max(0, Math.min(1, Number(level && level.pulse) || 0)) * 100) / 100;
+              if (root.style.getPropertyValue('--audio-bass') !== String(bass)) root.style.setProperty('--audio-bass', String(bass));
+              if (root.style.getPropertyValue('--audio-pulse') !== String(pulse)) root.style.setProperty('--audio-pulse', String(pulse));
+              const live = level && level.playing && level.hasData ? 'live' : 'idle';
+              if (root.dataset.audio !== live) root.dataset.audio = live;
+            },
           });
           this.viz.setPrefs(state.vizPrefs);
           this.viz.setMode(state.vizMode);
@@ -3194,6 +3207,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       el.videoFrame.addEventListener('mousemove', wakeFullscreenHud);
+      el.videoFrame.addEventListener('pointermove', wakeFullscreenHud, { passive: true });
       el.videoFrame.addEventListener('mousedown', wakeFullscreenHud);
       el.videoFrame.addEventListener('mouseleave', () => {
         if (!isFullscreenActive()) {
@@ -3227,6 +3241,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             requestAnimationFrame(() => AudioStudio.renderIdleFrame());
           }
         }
+        document.dispatchEvent(new Event('aaz-fullscreen-state'));
       };
       document.addEventListener('fullscreenchange', onFullscreenChange);
       document.addEventListener('webkitfullscreenchange', onFullscreenChange);
@@ -3279,6 +3294,32 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         notify: (message) => showInfo(message),
       });
       void lyricsPanel;
+
+      // Keep lyrics controls in the active fullscreen top layer instead of behind it.
+      const lyricsToggle = document.getElementById('lyricsToggleBtn');
+      const lyricsDialog = document.getElementById('lyricsPanel');
+      const lyricsHome = [lyricsToggle, lyricsDialog].map((node) => ({ node, parent: node?.parentNode || null, next: node?.nextSibling || null }));
+      let lyricsOverlayHost = null;
+      function syncLyricsFullscreenPlacement() {
+        const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
+          (state.electronFsFallback ? el.mediaStage : null);
+        if (fullscreenHost) {
+          if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
+          fullscreenHost.append(lyricsToggle, lyricsDialog);
+          fullscreenHost.classList.add('has-lyrics-overlay');
+          lyricsOverlayHost = fullscreenHost;
+          return;
+        }
+        if (lyricsOverlayHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
+        lyricsOverlayHost = null;
+        for (const entry of lyricsHome) {
+          if (entry.node && entry.parent) entry.parent.insertBefore(entry.node, entry.next?.parentNode === entry.parent ? entry.next : null);
+        }
+      }
+      document.addEventListener('fullscreenchange', syncLyricsFullscreenPlacement);
+      document.addEventListener('webkitfullscreenchange', syncLyricsFullscreenPlacement);
+      document.addEventListener('aaz-fullscreen-state', syncLyricsFullscreenPlacement);
+      syncLyricsFullscreenPlacement();
 
       function getCurrentQueuePosition() {
         const queue = getModeQueue();
@@ -5388,6 +5429,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.nowPlayingKicker.textContent = 'همزة';
           el.trackTitle.textContent = t(isAndroid ? 'stageEmptyTitleMobile' : 'stageEmptyTitle');
           el.trackTitle.classList.add('is-empty');
+          if (el.audioStage) el.audioStage.classList.remove('has-track');
           el.trackSubpath.textContent = t(isAndroid ? 'stageEmptySubMobile' : 'stageEmptySub');
           el.dockNowTitle.textContent = t('nothingPlaying');
           el.dockNowMeta.textContent = t('idle');
@@ -5412,6 +5454,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.nowPlayingKicker.textContent = `${pos} · ${kindLabel} · ${track.ext}`;
         el.trackTitle.textContent = track.displayName;
         el.trackTitle.classList.remove('is-empty');
+        if (el.audioStage) el.audioStage.classList.add('has-track');
         el.trackSubpath.textContent = track.folderPath
           ? `${state.folderName} / ${track.folderPath} · ${track.name}`
           : `${state.folderName} · ${track.name}`;
@@ -7127,7 +7170,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.updateSilent = true;
         try {
           const res = await desktopBridge.checkForUpdates();
-          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode') {
+          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode' && res.status !== 'preview') {
             try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); } catch { /* ignore */ }
           }
         } catch (err) {
@@ -7145,7 +7188,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         showInfo(t('updateChecking'));
         const res = await desktopBridge.checkForUpdates();
-        if (res?.status === 'dev-mode') {
+        if (res?.status === 'preview') {
+          showInfo(t('updatePreviewHint'));
+        } else if (res?.status === 'dev-mode') {
           showInfo(t('updateDevHint'));
         } else if (res?.status === 'error') {
           errorHandler.notify(ErrorCategory.UPDATE, res.message || t('updateError'));
@@ -7608,6 +7653,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         applyEffectivePlaybackRate(speedBoost.active ? speedBoost.boostedRate : (state.playbackRate || 1));
         updatePlayButtonUI();
         startAutosaveTimer();
+        syncStageMotion();
         if (!el.audioStage.hidden) AudioStudio.startVisualizer();
       });
 
@@ -7615,6 +7661,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (AudioStudio.initialized && AudioStudio.ctx && AudioStudio.ctx.state === 'suspended') {
           AudioStudio.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlaying', err));
         }
+        syncStageMotion();
       });
 
       el.media.addEventListener('pause', () => {
@@ -7623,6 +7670,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updatePlayButtonUI();
         stopAutosaveTimer();
         AudioStudio.stopVisualizer();
+        syncStageMotion();
         if (state.currentKey) persistPlaybackState();
       });
 

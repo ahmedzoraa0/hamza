@@ -64,6 +64,19 @@ class AazUpdater(
         }
     }
 
+    /**
+     * Side-by-side preview builds are cut off from the production update feed:
+     * they install as their own app and must never pull the stable APK in.
+     */
+    private fun isPreviewBuild(): Boolean {
+        return try {
+            val resId = activity.resources.getIdentifier("aaz_preview_build", "bool", activity.packageName)
+            resId != 0 && activity.resources.getBoolean(resId)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun getConfiguredRepo(): String {
         return try {
             val resId = activity.resources.getIdentifier("aaz_github_repo", "string", activity.packageName)
@@ -75,6 +88,9 @@ class AazUpdater(
     }
 
     fun checkForUpdates(): JSONObject {
+        if (isPreviewBuild()) {
+            return JSONObject().put("status", "preview").put("version", getAppVersion())
+        }
         val repo = getConfiguredRepo()
         if (!Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) {
             return JSONObject().put("status", "dev-mode")
@@ -164,6 +180,9 @@ class AazUpdater(
     }
 
     fun downloadUpdate(): JSONObject {
+        if (isPreviewBuild()) {
+            return JSONObject().put("status", "error").put("message", "Updates are disabled in this preview build.")
+        }
         val target = pending
             ?: return JSONObject().put("status", "error").put("message", "No pending update to download.")
 
@@ -240,6 +259,9 @@ class AazUpdater(
     }
 
     fun installUpdate(): JSONObject {
+        if (isPreviewBuild()) {
+            return JSONObject().put("status", "error").put("message", "Updates are disabled in this preview build.")
+        }
         val target = pending
         val apkFile = File(File(activity.cacheDir, "updates"), "aaz-update.apk")
         if (target == null || target.verifiedSha256.isNullOrBlank() || !apkFile.exists()) {
