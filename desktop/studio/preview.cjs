@@ -46,6 +46,22 @@ server.listen(0,'127.0.0.1',async()=>{
     const assert=require('node:assert/strict');
     const drawer=key=>ui.locator('.studioRail [data-drawer="'+key+'"]');
     await capture('Home');
+    for(const opener of ['.studioSearch','.studioMore','[data-drawer=themes]','[data-drawer=customize]','#openSettingsBtn']){
+      await ui.locator(opener).click({timeout:4000});
+      const settings=opener==='#openSettingsBtn';
+      const modal=ui.locator(settings?'#settingsModal':'#studioDialog');
+      const x=ui.locator(settings?'#closeSettingsBtn':'.studioClose');
+      await modal.waitFor({state:'visible'});
+      const y=(await x.boundingBox()).y;
+      await ui.locator(settings?'.settings-body':'.studioBody').evaluate(e=>e.scrollTop=e.scrollHeight);
+      await page.waitForTimeout(100);
+      assert.equal((await x.boundingBox()).y,y);
+      await ui.locator(settings?'#settingsModalTitle':'#studioDialog header strong').click();
+      assert.ok(await modal.isVisible());
+      await page.mouse.click(12,108);
+      await modal.waitFor({state:'hidden',timeout:2500});
+      console.log('OutsideClose',opener);
+    }
     const stage=ui.locator('#mediaStage');
     const full=await stage.boundingBox();
     for(const key of ['queue','saved','library','favorites']){
@@ -80,6 +96,17 @@ server.listen(0,'127.0.0.1',async()=>{
     await ui.locator('#lyricsCloseBtn').click({timeout:3500});
     await page.setViewportSize({width:1280,height:800});
     await ui.locator('#langToggleBtn').click();
+    await ui.locator('body').evaluate(async()=>{
+      const rate=16000,n=rate*26;
+      const buf=new ArrayBuffer(44+2*n),v=new DataView(buf);
+      const str=(p,s)=>[...s].forEach((x,i)=>v.setUint8(p+i,x.charCodeAt(0)));
+      const u=(p,x)=>v.setUint32(p,x,true);
+      str(0,'RIFF');u(4,36+2*n);str(8,'WAVEfmt ');u(16,16);u(20,65537);u(24,rate);u(28,2*rate);u(32,1048578);str(36,'data');u(40,n*2);
+      for(let i=0;i<n;i++)v.setInt16(44+i*2,3600*Math.sin(i*(.11+.01*Math.sin(i/rate)))+1700*Math.sin(i*.77),true);
+      const fileUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+      await window.studioTestOpen([{fileUrl,kind:'audio',name:'Morning light.wav',artist:'Hamza Studio',album:'Sound tests',ext:'WAV',size:buf.byteLength,fullPath:'',key:'wav'}]);
+    });
+    await ui.locator('[data-choice=viz]').click();
     for(const i of [0,1,2,3,4,5,6,7,8,9,10,11]){
       await drawer('themes').click();
       await ui.locator('.studioGrid button').nth(i).click();
@@ -88,6 +115,17 @@ server.listen(0,'127.0.0.1',async()=>{
       await page.screenshot({path:'captures/Theme-'+key+'.png'});
       console.log('Skin',key);
       if(['egyptian','winter'].includes(key))await thumbnail(key);
+      const drawn=await ui.locator('#visualizerCanvas').evaluate(c=>{
+        const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        return pixels.some((v,i)=>i%4===3&&v>50)
+      });
+      assert.ok(drawn,'No visualization for '+key);
+      if(['egyptian','winter','summer','islamic'].includes(key)){
+        await ui.locator('[data-choice=ambient]').click();
+        await page.waitForTimeout(200);
+        await page.screenshot({path:'captures/Scene-'+key+'.png'});
+        await ui.locator('[data-choice=viz]').click();
+      }
     }
     await drawer('themes').click();
     await ui.locator('.studioGrid button').first().click();

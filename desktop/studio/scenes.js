@@ -6,6 +6,7 @@ const at=(x,y,s,shape)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+sh
 const rectangle=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>';
 const sky=(a,b,c)=>'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset=".67" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient></defs>'+rectangle(0,0,1200,720,'url(#sky)');
 const stars=()=>repeat(75,i=>dot((i*337)%1200,(i*i*87+43)%360,.6+i%3*.5,'#fff8ce',.25+(i%5)*.11));
+const wings=s=>s+'<g transform="scale(-1 1)">'+s+'</g>';
 const mirror=s=>s+'<g transform="translate(1200 0) scale(-1 1)">'+s+'</g>';
 const leaf=path('M0 0 Q-14 -42 18 -66 Q46 -17 0 0','currentColor')+path('M0 0L17 -50','none','stroke="#fff6" stroke-width="1.5"');
 const snow=repeat(6,i=>path('M0 0V-13M-4 -9L0 -5L4 -9','none','stroke="#f2ffff" stroke-width="1.5" transform="rotate('+i*60+')"'));
@@ -25,7 +26,7 @@ function temple(){
     repeat(40,i=>rectangle((107*i)%1200,486+(i*29)%222,30+(i*23)%92,2,i%3?'#206872':'#c69e65'))+
     mirror(at(205,189,.63,column)+at(65,112,1.05,column))+rectangle(0,0,1200,49,'#102f3c')+
     repeat(36,i=>at(i*34,45,.7,lotus))+rectangle(0,48,1200,4,'#dbb369')+
-    mirror(repeat(6,i=>at(i*44,710-i%2*32,1.44,lotus)))+at(600,44,.9,dot(0,0,28,'#d89741')+mirror(repeat(6,i=>path('M-30 '+(i*6-20)+'L'+(-170+i*20)+' '+(i*10-30)+'L-30 '+(i*6-14)+'Z',i%2?'#caa75e':'#2e9eaa'))));
+    mirror(repeat(6,i=>at(i*44,710-i%2*32,1.44,lotus)))+at(600,44,.9,dot(0,0,28,'#d89741')+wings(repeat(6,i=>path('M-30 '+(i*6-20)+'L'+(-170+i*20)+' '+(i*10-30)+'L-30 '+(i*6-14)+'Z',i%2?'#caa75e':'#2e9eaa'))));
 }
 function winter(){
  const pine=path('M0 0L-35 84H-16L-50 138H-31L-65 196H65L31 138H50L16 84H35Z','#154463')+
