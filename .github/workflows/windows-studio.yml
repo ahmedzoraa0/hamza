@@ -1,0 +1,51 @@
+name: Hamza 2 Windows Studio
+on:
+  push:
+    branches: [windows/hamza-2-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: desktop/src-tauri -> target
+      - name: Prepare Windows assets
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --ignore-scripts @fontsource/ibm-plex-sans-arabic @fontsource/alexandria @fontsource/readex-pro @fontsource/noto-naskh-arabic
+          npx tauri icon assets/icon.png
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($name in 'ffmpeg.exe','ffprobe.exe') {
+            $exe = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter $name | Select-Object -First 1
+            Copy-Item -LiteralPath $exe.FullName -Destination .
+          }
+          node studio/prepare.cjs
+      - name: Capture Windows interface
+        working-directory: desktop
+        run: |
+          npm install --prefix studio --ignore-scripts --no-save playwright-core@1.51.1
+          node studio/preview.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Windows-UI
+          path: desktop/captures/
+      - name: Build Windows
+        working-directory: desktop
+        run: npx tauri build --bundles nsis
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Hamza-2-Windows-Preview
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
