@@ -1,0 +1,47 @@
+// Windows-only hooks. The shared Android source tree is never rewritten.
+module.exports=function windows(edit,fs){
+  const file='app/js/app/player-app.js';
+  edit(file,[
+    [/function normalizeFsPath\(p\) \{[\s\S]*?\n      \}/,'function normalizeFsPath(p){ return pathKey(p); }'],
+    ["if (state.sortMode === 'custom') {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);","if (state.sortMode === 'custom' && state.incompleteList!==pl.id) {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);"],
+    [/if \(desktopBridge && exactFilePaths\.length > 0\) \{[\s\S]*?(?=\/\/ 2\. PRIORITY 2)/,`if(desktopBridge && (exactFilePaths.length || pl.trackMeta?.length)){
+          try{
+            const {rows,missing}=await resolveSaved(pl,desktopBridge,n=>seq===savedPlaylistOpenSeq&&confirm(state.lang==='ar'?
+              'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?'));
+            if(seq!==savedPlaylistOpenSeq)return;
+            if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
+            const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
+            const used=new Set();
+            for(const item of tracks){
+              if(item.savedKey&&!used.has(item.savedKey))item.key=item.savedKey;
+              used.add(item.key);
+            }
+            const match=tracks.find(x=>x.key===targetTrackKey)||tracks.find(x=>x.name===targetTrackName);
+            state.sortMode='custom';updateSortButtonUI();
+            state.incompleteList=missing?pl.id:null;
+            state.activeSavedPlaylistId=pl.id;state.playlistMode='all';updateModeTabsUI();
+            await applyLoadedTracks(tracks,subMap,pl.name,'electron',{
+              restoreSavedPosition:false,autoPlay:true,keepActiveSavedPlaylist:true,
+              preferredKey:match?.key,startTime:match?targetTime:0
+            });
+            if(seq!==savedPlaylistOpenSeq)return;
+            switchSidebarTab('queue');renderSavedPlaylists();
+            if(missing)showInfo(state.lang==='ar'?'ملفات غير متاحة مؤقتاً: '+missing+'. القائمة محفوظة بالكامل.':missing+' files unavailable. The saved list is intact.');
+          }catch(e){
+            errorHandler.log('savedPlaylist.reopen',e);
+            showInfo(state.lang==='ar'?'تعذّر فتح القائمة. تأكد من اتصال القرص وإتاحة الملفات.':'Unable to reopen the playlist. Check the drive and file access.');
+          }
+          return;
+        }
+
+        `],
+    ["const first = getModeQueue()[0] || tracks[0];\n          const explicitStart", "const first = tracks.find(x=>x.key===options.preferredKey) || getModeQueue()[0] || tracks[0];\n          const explicitStart"],
+    ['fullscreenHost.append(lyricsToggle, lyricsDialog);','fullscreenHost.append(lyricsDialog);'],
+    ['if (fullscreenHost) {\n          if (lyricsOverlayHost', "if (fullscreenHost) {\n          if(!document.documentElement.classList.contains('allowFsLyrics')&&!lyricsDialog.hidden)document.getElementById('lyricsCloseBtn').click();\n          if (lyricsOverlayHost"],
+  ]);
+  fs.appendFileSync(file,"\nimport {pathKey,resolveSaved} from '../../restore.js';\n");
+  edit('src-tauri/src/lib.rs',[
+    ['for raw in &initial_files {','studio::remember(initial_files.iter().map(String::as_str).collect());\n        $&'],
+    ['for raw in &files {\n                let p = Path::new(raw);','studio::remember(files.iter().map(String::as_str).collect());\n            $&']
+  ]);
+};

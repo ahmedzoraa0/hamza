@@ -8,7 +8,14 @@ const server=require('node:http').createServer((req,res)=>{
   res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(dest)]||'application/octet-stream');
   // Fixture access is injected only in memory on this loopback test server.
   if(url.pathname==='/js/app/player-app.js'){
-    return res.end(fs.readFileSync(dest,'utf8').replace('      init().then(()=>studio(',`
+    return res.end(fs.readFileSync(dest,'utf8').replace('const desktopBridge =','let desktopBridge =').replace('      init().then(()=>studio(',`
+      window.savedFixture={
+        connect:bridge=>{desktopBridge=bridge},
+        save:saveCurrentQueueToLibrary,
+        inspect:()=>({active:getCurrentTrack()?.name, tracks:state.allTracks.map(t=>t.name),saved:StateStore.loadSavedPlaylists().map(p=>p.nativeFilePaths)}),
+        flush:()=>persistPlaybackState(),
+        full:active=>{state.electronFsFallback=active;el.mediaStage.classList.toggle('is-pseudo-fullscreen',active);onFullscreenChange()}
+      };
       window.studioTestOpen=rows=>{
         const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
         state.videoDisplayMode='audio';
@@ -68,7 +75,7 @@ server.listen(0,'127.0.0.1',async()=>{
     for(const key of ['queue','saved','library','favorites']){
       await drawer(key).click();
       const pane=await ui.locator('#sidebarPane').boundingBox();
-      assert.ok(pane&&pane.x<120&&(await stage.boundingBox()).x>pane.x);
+      assert.ok(pane&&pane.x>full.width/2&&(await stage.boundingBox()).x<pane.x);
       assert.equal(await ui.locator('.sidebar-top-tabs').isVisible(),false);
       assert.equal(await ui.locator('#sidebarPane').getAttribute('data-drawer'),key);
       assert.equal(await ui.locator('.sidebar-panel:visible').count(),1);
@@ -83,14 +90,14 @@ server.listen(0,'127.0.0.1',async()=>{
     await ui.locator('#studioDialog input').fill('customize');
     await page.keyboard.press('Escape');
     await ui.locator('#langToggleBtn').click({timeout:5000});
-    await capture('Language');
+    await capture('Language');await thumbnail('language');
     await ui.locator('.studioRail button').last().click({timeout:5000});
-    await capture('Interface');
+    await capture('Interface');await thumbnail('interface');
     await page.keyboard.press('Escape');
-    await ui.locator('.studioRail button').nth(5).click({timeout:5000});
-    await capture('Themes');
+    await drawer('themes').click({timeout:5000});
+    await capture('Themes');await thumbnail('themes');
     await page.keyboard.press('Escape');
-    await ui.locator('.studioRail button').nth(4).click({timeout:5000});
+    await ui.locator('#lyricsToggleBtn').click({timeout:5000});
     await capture('Lyrics');
     await page.setViewportSize({width:800,height:580});
     await capture('Small');
@@ -111,7 +118,7 @@ server.listen(0,'127.0.0.1',async()=>{
     await page.waitForTimeout(400);
     assert.equal(await ui.locator('#showVideoBtn').isVisible(),false);
     console.log('Audio-only display passed');
-    for(const i of [0,1,2,3,4,5,6,7,8,9,10,11]){
+    for(const i of [0,1,2,3,4,5,6,7,8,9,10]){
       await drawer('themes').click();
       await ui.locator('.studioGrid button').nth(i).click();
       await page.waitForTimeout(230);
@@ -133,7 +140,10 @@ server.listen(0,'127.0.0.1',async()=>{
     }
     await drawer('themes').click();
     await ui.locator('.studioGrid button').first().click();
+    const checks=require('./layout-check.cjs');
+    await checks.layout(page,ui,thumbnail);
     await require('./media-check.cjs')(page,ui);
+    await checks.saved(page,ui,thumbnail);
     if(errors.length)throw errors[0];
   }catch(err){console.error('StudioError',err.stack);process.exitCode=1}
   finally{await browser?.close();server.close()}

@@ -1,3 +1,5 @@
+import {preferences} from './preferences.js';
+import {controls} from './controls.js';
 import {worlds} from './worlds.js';
 const $=id=>document.getElementById(id);
 const q=s=>document.querySelector(s);
@@ -61,7 +63,7 @@ function paint(){
   function apply(){
     const w=worlds.find(w=>w.id===root.dataset.skin)||worlds[0];
     root.style.setProperty('--tone',w.color);
-    root.style.setProperty('--round',['minecraft','retro95','roblox'].includes(w.id)?'3px':w.id==='lego'?'10px':'22px');
+    root.style.setProperty('--round',['minecraft','roblox'].includes(w.id)?'3px':w.id==='lego'?'10px':'22px');
     const art=$('ornament');
     if(art)drawWorld(art,w.id);
   }
@@ -105,10 +107,12 @@ export function studio(api){
   });
   function action(parent,label,fn){return button(parent,label,()=>{dialog.close();fn()})}
   const options=read('layout',{});
+  if(!options.font)options.font='ibm-plex-sans-arabic';
   const groups={
     Main:['shuffleBtn','abLoopBtn','prevBtn','skipBackBtn','playPauseBtn','skipForwardBtn','nextBtn','repeatBtn','lyricsToggleBtn','speedCycleBtn','eqToggleBtn','addBookmarkBtn','audioOutputBtn','dockFullscreenBtn'],
     Mini:['miniPrevBtn','miniPlayBtn','miniNextBtn','miniMuteBtn','miniPinBtn','miniSizeBtn'],
-    Fullscreen:['fsPlayBtn','fsPrevFrameBtn','fsNextFrameBtn','fsTimeLabel','fsTitleLabel','fsSnapshotBtn']
+    Video:['prevFrameBtn','nextFrameBtn','snapshotBtn','audioOnlyViewBtn','subtitleBtn','rotateVideoBtn','pipBtn','videoCastBtn'],
+    Fullscreen:['fsPlayBtn','fsPrevFrameBtn','fsNextFrameBtn','fsTimeLabel','fsTitleLabel','fsSnapshotBtn','fsLyricsBtn']
   };
   const presets={
     Essential:'prev playPause next dockFullscreen',
@@ -118,19 +122,19 @@ export function studio(api){
     Music:'shuffle prev playPause next repeat lyricsToggle eqToggle',
     Study:'abLoop skipBack playPause skipForward addBookmark speedCycle lyricsToggle dockFullscreen'
   };
-  const label=id=>$(id)?.getAttribute('aria-label')||$(id)?.title||id.replace(/Btn$/,'').replace(/[A-Z]/g,c=>' '+c);
-  let page='Main';
+
   const essential=['playPauseBtn','miniPlayBtn','fsPlayBtn'];
   function preset(name){options.Main=presets[name].split(' ').map(x=>x+'Btn');options.preset=name}
   if(!options.Main)preset('Standard');
   function refresh(){
     for(const [key,ids] of Object.entries(groups)){
-      const order=options[key]||ids;
+      const order=options[key]||ids.filter(id=>id!=='fsLyricsBtn');
       for(const id of ids){
         const item=$(id);
         if(!item)continue;
         item.classList.toggle('studioHidden',!order.includes(id)&&!essential.includes(id));
-        item.style.order=order.indexOf(id);
+        const slot=id==='audioOutputBtn'?item.parentElement:item;
+        slot.style.order=order.indexOf(id);
       }
     }
     for(const key of ['mode','density','lyrics','mini'])root.dataset[key]=options[key]||({mode:'art',lyrics:'side'})[key]||'';
@@ -140,6 +144,9 @@ export function studio(api){
     root.classList.toggle('focusMode',!!options.focus);
     root.classList.toggle('cinemaMode',!!options.cinema);
     root.style.setProperty('--font-ar',options.font||'ibm-plex-sans-arabic,Segoe UI');
+    root.classList.toggle('allowFsLyrics',!!options.Fullscreen?.includes('fsLyricsBtn'));
+    for(const el of all('.menu-trigger'))el.parentElement.classList.toggle('studioHidden',el.dataset.i18n!=='menuView'&&options[el.dataset.i18n]===false);
+    for(const id of ['miniPlayerBtn','pinWindowBtn','themeToggleBtn','langToggleBtn'])$(id)?.classList.toggle('studioHidden',options[id]===false);
     write('layout',options);
   }
   const modes=node('div',stage,null,'studioModes');
@@ -158,67 +165,21 @@ export function studio(api){
   new MutationObserver(modesUI).observe(root,{attributes:true,attributeFilter:['lang']});
   const lyricsModes=node('div',null,null,'studioRow');
   $('lyricsContent').before(lyricsModes);
-  for(const [key,ar,en] of [['side','جانبي','Side'],['full','كامل','Full'],['float','عائم','Float']])
-    button(lyricsModes,tr(ar,en),()=>setLyrics(key));
-  function customize(){
-    const box=open(tr('تخصيص الواجهة','Customize Interface'));
-    const row=node('div',box,null,'studioRow');
-    for(const name in presets)button(row,name,()=>{preset(name);page='Main';refresh();customize()}).classList.toggle('chosen',options.preset===name);
-    const tabs=node('div',box,null,'studioRow');
-    for(const key in groups)button(tabs,key,()=>{page=key;customize()}).classList.toggle('chosen',page===key);
-    const list=node('div',box,null,'studioRow');
-    const selected=options[page]||[...groups[page]];
-    function saveOrder(order){options[page]=order;options.preset='Custom';refresh();customize()}
-    for(const id of new Set([...selected,...groups[page]])){
-      const b=button(list,label(id),()=>{
-        if(!essential.includes(id))saveOrder(selected.includes(id)?selected.filter(x=>x!==id):[...selected,id])
-      });
-      b.classList.toggle('chosen',selected.includes(id));
-      b.draggable=true;
-      b.ondragstart=e=>e.dataTransfer.setData('text/plain',id);
-      b.ondragover=e=>e.preventDefault();
-      b.ondrop=e=>{
-        e.preventDefault();
-        const moved=e.dataTransfer.getData('text/plain');
-        if(!groups[page].includes(moved)||moved===id)return;
-        const order=selected.filter(x=>x!==moved);
-        order.splice(order.includes(id)?order.indexOf(id):order.length,0,moved);saveOrder(order)
-      };
-    }
-    function select(key,title,values){
-      const line=node('label',box,title);
-      const input=node('select',line);
-      for(const v of values)input.add(new Option(v,v));
-      input.value=options[key]||values[0];
-      input.onchange=()=>{options[key]=input.value;refresh()};
-    }
-    select('density',tr('القائمة','Queue'),['comfortable','compact','detailed']);
-    select('mini',tr('المصغر','Mini'),['standard','slim','large']);
-    select('font',tr('الخط','Type'),['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']);
-    for(const [key,title,min,max,base,unit] of [['size','Icons',14,26,18,'px'],['gap','Spacing',2,16,6,'px'],['type','Title',16,40,28,'px'],['glow','Light',0,100,35,'%'],['opacity','Scene',0,100,90,'%']]){
-      const input=node('input',node('label',box,title));
-      Object.assign(input,{type:'range',min,max,value:parseInt(options[key]??base)});
-      input.oninput=()=>{options[key]=input.value+unit;refresh()};
-    }
-    for(const [key,title] of [['adaptive',tr('ألوان الغلاف','Dynamic colors')],['quiet',tr('تقليل الحركة','Reduce motion')],['tray',tr('الإغلاق إلى جوار الساعة','Close to tray')]]){
-      const input=node('input',node('label',box,title));input.type='checkbox';
-      input.checked=key==='tray'?read('tray',false):!!options[key];
-      input.onchange=()=>{options[key]=input.checked;write(key,input.checked);refresh();update()};
-    }
-    const saved=read('profiles',[]);
-    const profiles=node('div',box,null,'studioRow');
-    const name=node('input',profiles);name.placeholder=tr('اسم التصميم','Layout name');
-    button(profiles,tr('حفظ','Save'),()=>{if(name.value.trim()){write('profiles',[...saved,{name:name.value,layout:options}]);customize()}});
-    function reset(value){for(const k in options)delete options[k];Object.assign(options,value);if(!options.Main)preset('Standard');refresh();customize()}
-    button(profiles,tr('استعادة الافتراضي','Reset'),()=>reset({}));
-    for(const p of saved)button(profiles,p.name,()=>reset(p.layout));
+  function lyricsLabels(){
+    lyricsModes.replaceChildren();
+    for(const [key,ar,en] of [['side','جانبي','Side'],['full','كامل','Full'],['float','عائم','Float']])
+      button(lyricsModes,tr(ar,en),()=>setLyrics(key));
   }
+  lyricsLabels();
+  new MutationObserver(lyricsLabels).observe(root,{attributes:true,attributeFilter:['lang']});
+  function customize(){prefs.customize()}
   async function details(){
     const t=current();if(!t)return;
     const box=open(t.displayName);
     function line(key,value){
       if(value==null||value==='')return;
-      const row=node('label',box,key);node('span',row,key==='size'? (Number(value)/1048576).toFixed(2)+' MiB':key==='duration'?Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0'):String(value));
+      const ar={title:'العنوان',artist:'الفنان',album:'الألبوم',year:'السنة',genre:'التصنيف',trackNumber:'رقم المقطع',duration:'المدة',bitrate:'معدل البت',sampleRate:'معدل العينة',name:'اسم الملف',ext:'الامتداد',size:'الحجم',fullPath:'المسار',Modified:'آخر تعديل',album_artist:'فنان الألبوم',composer:'الملحن',date:'التاريخ',comment:'تعليق'};
+      const row=node('label',box,tr(ar[key]||key,key));node('span',row,key==='size'? (Number(value)/1048576).toFixed(2)+' MiB':key==='duration'?Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0'):String(value));
     }
     for(const key of ['title','artist','album','year','genre','trackNumber','duration','bitrate','sampleRate','name','ext','size','fullPath'])line(key,t[key]);
     if(t.mtimeMs)line('Modified',new Date(t.mtimeMs).toLocaleString());
@@ -238,11 +199,21 @@ export function studio(api){
   function toggle(key){options[key]=!options[key];refresh()}
   function themes(){
     const box=open(tr('عوالم همزة','Theme studio'));
+    const modes=node('div',box,null,'studioRow');
+    for(const [id,ar,en] of [['dark','داكن','Dark'],['light','فاتح','Light']]){
+      const b=button(modes,tr(ar,en),()=>{
+        api.applyTheme(id);
+        for(const item of modes.children)item.setAttribute('aria-pressed',String(item===b));
+      });
+      b.dataset.scheme=id;b.setAttribute('aria-pressed',String(state.theme===id));
+    }
     const grid=node('div',box,null,'studioGrid');
     const original=state.skin;
     for(const w of worlds){
       const b=action(grid,tr(w.nameAr,w.nameEn),()=>{applySkin(w.id);if(options.mode==='viz')api.setVizMode('spectrum')});
-      b.style.color=w.color;
+      b.dataset.world=w.id;
+      b.setAttribute('aria-pressed',String(state.skin===w.id));
+      b.style.setProperty('--swatch',w.color);
       const badge=node('span',null);
       badge.innerHTML='<svg viewBox="0 0 100 100"><path d="'+w.path+'"/></svg>';
       b.prepend(badge);
@@ -252,7 +223,7 @@ export function studio(api){
     dialog.addEventListener('close',()=>{root.dataset.skin=state.skin||original},{once:true});
   }
   for(const id of ['openThemesQuickBtn','setOpenThemesBtn']){
-    $(id)?.addEventListener('click',e=>{e.stopImmediatePropagation();themes()},true)
+    $(id)?.addEventListener('click',e=>{e.stopImmediatePropagation();if(id==='setOpenThemesBtn')$('closeSettingsBtn').click();themes()},true)
   }
   function palette(){
     const box=open(tr('بحث','Search'));
@@ -452,12 +423,11 @@ export function studio(api){
     ['M5 3H19V21L12 16L5 21Z','المحفوظات','Saved',()=>panel('saved')],
     ['M3 4V20M8 4V20M13 4V20M17 4L21 20','المكتبة','Library',()=>panel('library')],
     ['M12 2L15 9L22 9L17 14L19 21L12 17L5 21L7 14L2 9L9 9Z','المفضلة','Favorites',()=>panel('favorites')],
-    ['M4 4H20V16H11L6 21V16H4ZM8 9H16M8 12H13','الكلمات','Lyrics',()=>$('lyricsToggleBtn').click()],
     ['M3 12A9 9 0 1 1 12 21Q7 21 10 16Q12 12 3 12ZM8 8H9M13 6H14M17 10H18','السمات','Themes',themes],
     ['M3 6H7M11 6H21M3 17H13M17 17H21M7 3H11V9H7ZM13 14H17V20H13Z','تخصيص','Customize',customize]
   ];
   const pane=$('sidebarPane');
-  const drawerKeys=['queue','saved','library','favorites','lyrics','themes','customize'];
+  const drawerKeys=['queue','saved','library','favorites','themes','customize'];
   const activeDrawer=()=>state.sidebarHidden?'':state.studioFavorites?'favorites':state.sidebarTab;
   function syncDrawer(){
     if(state.studioFavorites&&(state.sidebarHidden||state.sidebarTab!=='queue')){
@@ -529,5 +499,7 @@ export function studio(api){
   player.addEventListener('loadedmetadata',wave);
   player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});
   waveform.hidden=true;
+  controls({api,button,node,tr});
+  const prefs=preferences({api,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
   refresh();update();
 }
