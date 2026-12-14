@@ -1,3 +1,4 @@
+import {videoEdges} from './ambient.js';
 import {preferences} from './preferences.js';
 import {controls} from './controls.js';
 import {worlds} from './worlds.js';
@@ -162,8 +163,6 @@ export function studio(api){
     modes.replaceChildren();
     for(const [key,ar,en] of [['art','الغلاف','Artwork'],['viz','الموجات','Visualizer'],['ambient','المشهد','Ambient']])
       button(modes,tr(ar,en),()=>display(key)).dataset.choice=key;
-    const info=button(modes,'ⓘ',details);
-    info.setAttribute('aria-label',info.title=tr('تفاصيل الملف','File information'));
   }
   modesUI();
   new MutationObserver(modesUI).observe(root,{attributes:true,attributeFilter:['lang']});
@@ -300,7 +299,19 @@ export function studio(api){
   const extra=viewItems.map(([ar,en,fn])=>{
     const b=button(null,tr(ar,en),()=>{api.closeAllMenus();fn()},'menu-action');b.dataset.studio=en;return b
   });
-  view.prepend(...extra);
+  // Preserve the original command nodes and shortcuts. Only the core View actions
+  // are shown in the dropdown. Settings and search reuse the others.
+  const mediaMenu=q('#menuBar [data-i18n="menuMedia"]').nextElementSibling;
+  mediaMenu.querySelector('[data-cmd="open-files"]').after(extra[1]);
+  const themesItem=view.querySelector('[data-cmd="open-themes"]');
+  const settingsItem=view.querySelector('[data-cmd="open-settings"]');
+  view.prepend(themesItem,extra[0],settingsItem,...extra.slice(2));
+  view.classList.add('studioView');
+  themesItem.dataset.appearance='themes';
+  extra[0].dataset.appearance='customize';
+  for(const item of view.children){
+    if(!item.dataset.appearance&&item!==settingsItem)item.classList.add('settingsOnly');
+  }
   q('#menuBar [data-cmd="open-themes"]').addEventListener('click',e=>{e.stopImmediatePropagation();api.closeAllMenus();themes()},true);
   const lookup=button(q('.topbar-right'),'',palette,'btn-icon studioSearch');
   lookup.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg>';
@@ -319,6 +330,8 @@ export function studio(api){
   },'btn-icon studioMore');
   function labels(){
     extra.forEach((b,i)=>{b.title=b.textContent=tr(...viewItems[i])});
+    themesItem.querySelector('.menu-action-label').textContent=tr('السمات','Themes');
+    extra[1].disabled=!current();
     lookup.title=tr('بحث','Search');more.title=tr('أدوات التشغيل','Playback controls');
     for(const b of [lookup,more])b.setAttribute('aria-label',b.title);
   }
@@ -379,6 +392,7 @@ export function studio(api){
   let last;
   async function update(){
     const t=current();
+    extra[1].disabled=!t;
     queueMarquee();
     if(last===t&&cover.src)return;
     last=t;root.style.removeProperty('--artTone');
@@ -427,11 +441,9 @@ export function studio(api){
     ['M5 3H19V21L12 16L5 21Z','المحفوظات','Saved',()=>panel('saved')],
     ['M3 4V20M8 4V20M13 4V20M17 4L21 20','المكتبة','Library',()=>panel('library')],
     ['M12 2L15 9L22 9L17 14L19 21L12 17L5 21L7 14L2 9L9 9Z','المفضلة','Favorites',()=>panel('favorites')],
-    ['M3 12A9 9 0 1 1 12 21Q7 21 10 16Q12 12 3 12ZM8 8H9M13 6H14M17 10H18','السمات','Themes',themes],
-    ['M3 6H7M11 6H21M3 17H13M17 17H21M7 3H11V9H7ZM13 14H17V20H13Z','تخصيص','Customize',customize]
   ];
   const pane=$('sidebarPane');
-  const drawerKeys=['queue','saved','library','favorites','themes','customize'];
+  const drawerKeys=['queue','saved','library','favorites'];
   const activeDrawer=()=>state.sidebarHidden?'':state.studioFavorites?'favorites':state.sidebarTab;
   function syncDrawer(){
     if(state.studioFavorites&&(state.sidebarHidden||state.sidebarTab!=='queue')){
@@ -506,6 +518,7 @@ export function studio(api){
   player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});
   waveform.hidden=true;
   controls({api,button,node,tr});
+  videoEdges({api,button,node,tr,read,write});
   const prefs=preferences({api,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
   refresh();update();
 }

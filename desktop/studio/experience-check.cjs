@@ -1,0 +1,100 @@
+const assert=require('node:assert/strict');
+const view='[data-i18n=menuView].menu-trigger';
+const openView=exports.openView=async(ui,key)=>{
+  await ui.locator(view).click({timeout:4000});
+  await ui.locator('.studioView [data-appearance='+key+']').click({timeout:4000});
+};
+exports.verifyMenus=async(page,ui,thumbnail)=>{
+  assert.equal(await ui.locator('.studioRail button').count(),4);
+  await ui.locator(view).click();
+  assert.equal(await ui.locator('.studioView .menu-action:visible').count(),3);
+  await thumbnail('view');
+  await page.screenshot({path:'captures/View-menu.png'});
+  await ui.locator(view).click();
+  const gear=ui.locator('#openSettingsBtn');
+  const tab=k=>ui.locator('#settingsModal [data-tab='+k+']');
+  const settings=ui.locator('#settingsModal');
+  await gear.click();
+  let total=0;
+  for(const key of ['Media','Audio','Playback','Subtitles','View','Help','Video']){
+    await tab(key).click();
+    const result=await settings.evaluate((modal,key)=>{
+      const menu=document.querySelector('#menuBar [data-i18n="menu'+key+'"]').nextElementSibling;
+      const expected=[...menu.querySelectorAll('.menu-action:not(.menu-sub-trigger)')].filter(e=>!e.hidden&&e.dataset.cmd!=='open-settings')
+        .map(e=>e.dataset.cmd||e.dataset.studio||e.id||Object.entries(e.dataset).map(([k,v])=>k+'='+v).join());
+      const actual=[...modal.querySelectorAll('.prefsPanel:not([hidden]) [data-uses]')].map(e=>e.dataset.uses);
+      return {count:expected.length,missing:expected.filter(k=>!actual.includes(k)),duplicate:actual.filter((k,i)=>actual.indexOf(k)!==i)};
+    },key);
+    assert.deepEqual(result.missing,[],key+' missing '+result.missing);
+    assert.deepEqual(result.duplicate,[],key+' duplicated '+result.duplicate);
+    total+=result.count;
+  }
+  assert.ok(total>=64);
+  await page.screenshot({path:'captures/Video-settings.png'});
+  await thumbnail('videoSettings');
+  const action=cmd=>settings.locator('[data-uses="'+cmd+'"]');
+  assert.ok(await action('toggle-pip').isVisible());
+  await action('open-cast').click();
+  await ui.locator('#castModal').waitFor({state:'visible',timeout:3000});
+  assert.equal(await settings.isVisible(),false);
+  await ui.locator('#closeCastModalBtn').click();
+  await gear.click();await tab('Video').click();
+  const ratio=action('aspect=4:3');
+  await ratio.evaluate(b=>b.closest('details').open=true);await ratio.click();
+  assert.ok(await ui.locator('#menuBar [data-aspect="4:3"]').evaluate(b=>b.classList.contains('is-checked')));
+  await ui.locator('#menuBar [data-aspect=default]').evaluate(b=>b.click());
+  await gear.click();await tab('View').click();
+  await action('Customize Interface').click();
+  assert.ok(await ui.locator('#studioDialog [data-tab=Profiles]').isVisible());
+  await page.keyboard.press('Escape');
+  console.log('Menu parity and Cast, aspect, Customize navigation passed',total);
+  const tray=await page.evaluate(async()=>{
+    const calls=[];
+    const old=window.__TAURI__;
+    window.__TAURI__={core:{invoke:async command=>calls.push(command)}};
+    const b=document.getElementById('studioTrayBtn');
+    b.click();
+    window.__TAURI__=old;
+    return calls;
+  });
+  assert.deepEqual(tray,['studio_hide']);
+  console.log('Explicit minimize to tray dispatch passed');
+};
+exports.edges=async(page,ui,thumbnail)=>{
+  const video=ui.locator('#mediaEngine');
+  const ambient=ui.locator('#videoEdges');
+  await video.evaluate(el=>el.pause());
+  const old=page.viewportSize();
+  await page.setViewportSize({width:880,height:880});
+  await ambient.waitFor({state:'visible',timeout:4000});
+  await page.waitForTimeout(220);
+  const measure=()=>ambient.evaluate(c=>{
+    const colors=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const frame=document.getElementById('videoFrame');
+    const el=document.getElementById('mediaEngine');
+    return {rgb:[...colors].filter((_,i)=>i%4!==3),w:frame.clientWidth,h:frame.clientHeight,fit:getComputedStyle(el).objectFit};
+  });
+  const top=await measure();
+  assert.equal(top.fit,'contain');assert.ok(top.h>top.w*9/16+25);
+  assert.ok(Math.max(...top.rgb)>90);
+  await page.screenshot({path:'captures/Video-edges.png'});
+  await thumbnail('edges');
+  await video.evaluate(el=>{el.currentTime=1.6});
+  await page.waitForTimeout(420);
+  const next=await measure();
+  assert.ok(next.rgb.some((v,i)=>Math.abs(v-top.rgb[i])>1));
+  await ui.locator('#openSettingsBtn').click();
+  await ui.locator('#settingsModal [data-tab=Video]').click();
+  await ui.locator('#settingsModal [data-uses="Ambient video edges"]').click();
+  assert.equal(await ambient.isVisible(),false);
+  assert.deepEqual((await measure()).w,top.w);
+  await ui.locator('#menuBar [data-i18n=menuVideo]').click();
+  await ui.locator('#menuBar [data-studio="Ambient video edges"]').click();
+  await ambient.waitFor({state:'visible',timeout:2500});
+  await page.setViewportSize({width:1340,height:610});
+  await page.waitForTimeout(200);
+  const side=await measure();assert.ok(side.w>side.h*16/9+40);
+  await page.screenshot({path:'captures/Video-sides.png'});
+  await page.setViewportSize(old);
+  console.log('Ambient colors, top/bottom and side bars, toggle and original proportions passed');
+};

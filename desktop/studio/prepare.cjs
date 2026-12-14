@@ -37,7 +37,7 @@ edit('src-tauri/src/lib.rs',[
  ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
 ]);
 edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
-for(const name of ['studio.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css']) fs.copyFileSync('studio/'+name,'app/'+name);
+for(const name of ['studio.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
  const file=font+'-arabic-400-normal.woff2';

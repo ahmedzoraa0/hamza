@@ -53,9 +53,11 @@ server.listen(0,'127.0.0.1',async()=>{
     }
     const assert=require('node:assert/strict');
     const drawer=key=>ui.locator('.studioRail [data-drawer="'+key+'"]');
+    const {openView,verifyMenus}=require('./experience-check.cjs');
     await capture('Home');
-    for(const opener of ['.studioSearch','.studioMore','[data-drawer=themes]','[data-drawer=customize]','#openSettingsBtn']){
-      await ui.locator(opener).click({timeout:4000});
+    for(const opener of ['.studioSearch','.studioMore','themes','customize','#openSettingsBtn']){
+      if(['themes','customize'].includes(opener))await openView(ui,opener);
+      else await ui.locator(opener).click({timeout:4000});
       const settings=opener==='#openSettingsBtn';
       const modal=ui.locator(settings?'#settingsModal':'#studioDialog');
       const x=ui.locator(settings?'#closeSettingsBtn':'.studioClose');
@@ -92,10 +94,10 @@ server.listen(0,'127.0.0.1',async()=>{
     await page.keyboard.press('Escape');
     await ui.locator('#langToggleBtn').click({timeout:5000});
     await capture('Language');await thumbnail('language');
-    await ui.locator('.studioRail button').last().click({timeout:5000});
+    await openView(ui,'customize');
     await capture('Interface');await thumbnail('interface');
     await page.keyboard.press('Escape');
-    await drawer('themes').click({timeout:5000});
+    await openView(ui,'themes');
     await capture('Themes');await thumbnail('themes');
     await page.keyboard.press('Escape');
     await ui.locator('#lyricsToggleBtn').click({timeout:5000});
@@ -120,7 +122,7 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(await ui.locator('#showVideoBtn').isVisible(),false);
     console.log('Audio-only display passed');
     for(const i of [0,1,2,3,4,5,6,7,8,9,10]){
-      await drawer('themes').click();
+      await openView(ui,'themes');
       await ui.locator('.studioGrid button').nth(i).click();
       await page.waitForTimeout(230);
       const key=await ui.locator('html').getAttribute('data-skin')||'foliage';
@@ -139,8 +141,9 @@ server.listen(0,'127.0.0.1',async()=>{
         await ui.locator('[data-choice=viz]').click();
       }
     }
-    await drawer('themes').click();
+    await openView(ui,'themes');
     await ui.locator('.studioGrid button').first().click();
+    await verifyMenus(page,ui,thumbnail);
     const checks=require('./layout-check.cjs');
     await checks.layout(page,ui,thumbnail);
     await require('./media-check.cjs')(page,ui);
