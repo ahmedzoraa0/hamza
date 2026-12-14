@@ -1,0 +1,130 @@
+/* The reading direction is independent of the physical placement of the drawer. */
+html:root:not([data-theme=light]){
+ --text-muted:#b3c2cd;--range-track:color-mix(in srgb,var(--night) 72%,white);
+ --accent-ink:#101d23;--bg-surface-hover:color-mix(in srgb,var(--night) 86%,white)
+}
+html:root[data-theme=light]{
+ --accent:color-mix(in srgb,var(--tone) 40%,#081626);--accent-ink:#fff;
+ --bg-surface-hover:color-mix(in srgb,var(--light) 85%,var(--rim));
+ --range-track:color-mix(in srgb,var(--light) 76%,#102436)
+}
+html:root.adaptive:not([data-theme=light]){--accent:color-mix(in srgb,var(--artTone,var(--tone)) 36%,white)}
+html:root.adaptive[data-theme=light]{--accent:color-mix(in srgb,var(--artTone,var(--tone)) 34%,#071421)}
+html .studioRail button:hover{color:var(--accent)}
+#appShell #audioStage{color:var(--text-primary)}
+#appShell #trackSubpath{color:var(--text-secondary)}
+#appShell .studioHome h1{text-align:center;color:var(--text-primary)}
+#appShell #trackTitle,.studioHome h1{font-family:"El Messiri",var(--font-sans);line-height:1.48}
+html[lang=ar] #appShell .studioHome h1,html[lang=ar] :is(#studioDialog>header strong,.modal-title){
+  font-family:"Free Palestine","El Messiri",var(--font-ar),sans-serif;
+  font-weight:400;font-synthesis:none;line-height:1.65;letter-spacing:normal
+}
+html[lang=ar] :is(#studioDialog>header strong,.modal-title){font-size:23px}
+html[lang=ar] :is(#trackTitle,.settings-group-title,.playlist-title,.presetGrid button,.lyrics-panel-head strong){
+ font-family:"El Messiri",var(--font-ar),sans-serif;font-weight:700;letter-spacing:normal
+}
+html[lang=ar] .studioRail button{font-family:"El Messiri",var(--font-ar);font-size:13px}
+html[lang=ar] .studioHome small{letter-spacing:.3em}
+html[lang=ar] :is(.menu-trigger,.stage-kicker){letter-spacing:normal}
+#studioDialog .studioGrid{direction:rtl;grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
+#studioDialog .studioGrid button{
+ background:linear-gradient(150deg,color-mix(in srgb,var(--swatch) 14%,transparent),transparent),var(--bg-surface);
+ color:var(--text-primary);border:1px solid var(--border-hairline);padding:14px 8px;align-content:start
+}
+#studioDialog .studioGrid button:is(:hover,[aria-pressed=true]){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#studioDialog .studioGrid span{color:var(--swatch);width:46px;height:46px}
+html[data-theme=light] #studioDialog .studioGrid span{color:color-mix(in srgb,var(--swatch) 54%,black)}
+#studioDialog .studioGrid svg{stroke-width:3.5;overflow:visible}
+html[lang=en] .studioGrid button{direction:ltr}
+#studioDialog:has(.prefTabs),#settingsModal .settings-modal-card{width:min(760px,94vw);max-width:94vw}
+#settingsModal .settings-modal-card{overflow:hidden;padding:0;gap:0}
+#settingsModal .settings-body{padding:16px 20px;min-height:min(260px,36vh)}
+#settingsModal .settings-row{gap:10px;flex-wrap:wrap}
+#settingsModal .settings-control{max-width:100%}
+#settingsModal .settings-label-col{flex:1 1 174px;min-width:0}
+#settingsModal .settings-backup-actions{flex-wrap:wrap}
+#settingsModal .prefsPanel[hidden]{display:none!important}
+.prefsPanel,.settingsExtras,.prefList{display:grid;gap:8px;min-width:0;align-content:start}
+.settingsExtras:empty{display:none}
+.settingsExtras button{text-align:start;padding:12px 14px}
+.prefTabs{display:flex;flex-wrap:wrap;gap:4px;flex:none;padding:10px 14px;border-bottom:1px solid var(--border-strong);background:var(--bg-surface)}
+.prefTabs .studioBtn{background:transparent;color:var(--text-secondary);font-size:13px;padding:7px 10px;border-radius:9px}
+.prefTabs .studioBtn:hover{background:var(--accent-soft);color:var(--accent)}
+.prefTabs [aria-pressed=true],#studioDialog [data-scheme][aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+#studioDialog:has(.prefTabs) .studioBody{height:min(390px,55vh);align-content:start;overflow-x:hidden}
+.prefNote{color:var(--text-secondary);font-size:13px;margin:0 0 4px;line-height:1.6}
+.presetGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.presetGrid button{display:grid;gap:3px;text-align:start;border:1px solid var(--border-hairline);font-size:15px;padding:14px}
+.presetGrid button small{font:12px/1.55 var(--font-sans);color:var(--text-secondary)}
+.presetGrid button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.profileLine,.prefLine,.prefLine label{display:flex;gap:9px;align-items:center;min-width:0}
+.prefLine{min-height:40px;padding:5px 3px;border-bottom:1px solid var(--border-hairline);justify-content:space-between;font-size:14px}
+#studioDialog .prefLine label{flex:auto;justify-content:flex-start;cursor:pointer}
+.prefLine input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:var(--accent)}
+.prefLine input[type=range]{width:38%;margin-inline-start:auto;accent-color:var(--accent)}
+.prefLine output{font:13px var(--font-mono);width:5ch;direction:ltr;text-align:end}
+.prefLine button{width:34px;height:32px;padding:0}
+.prefLine button:disabled{opacity:.32}
+.profileLine{flex-wrap:wrap;margin-block-start:8px}
+.profileLine input{flex:1;min-width:120px}
+@media(max-width:600px){.presetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.prefTabs .studioBtn{padding:5px 7px}.prefTabs{padding:8px}}
+/* Each control owns its hit area. Let a group wrap before shrinking a single button. */
+#appShell .transport-dock{flex:none;max-width:100%;padding:7px 14px 10px;gap:6px}
+#appShell .dock-controls,#appShell .dock-controls :is(.dock-center,.dock-right){
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ width:auto;min-width:0;max-width:100%;height:auto;gap:var(--studio-gap,6px)
+}
+#appShell .dock-controls{width:100%;column-gap:16px;row-gap:6px}
+#appShell .dock-controls .dock-now{flex:1 1 120px;min-width:0;max-width:340px;overflow:hidden}
+#appShell .dock-controls :is(.dock-center,.dock-right){flex:0 0 auto}
+#appShell .dock-controls :is(.dock-center,.dock-right)>*{flex:none;max-width:100%;margin:0}
+#appShell .dock-controls :is(.dock-center,.dock-right)>button:not(#playPauseBtn),#appShell #audioOutputBtn{
+ min-width:max(36px,calc(var(--studio-size,18px) + 14px));height:36px;width:auto;min-height:36px;
+ padding-inline:7px;white-space:nowrap;justify-content:center;align-items:center;box-sizing:border-box
+}
+#appShell .dock-controls #lyricsToggleBtn{border-radius:var(--shape);box-shadow:none;color:var(--accent);background:var(--accent-soft)}
+#appShell .dock-controls #playPauseBtn{flex:none;min-width:46px;min-height:46px;margin-inline:5px}
+#appShell .output-picker-wrap:has(#audioOutputBtn.studioHidden):has(#audioOutputPopover[hidden]){display:none}
+#appShell .dock-right .volume-group{order:50;display:flex;align-items:center;gap:5px}
+#appShell .dock-right .studioMore{order:51}
+#appShell #volumeSlider{width:clamp(72px,9vw,136px);min-width:68px}
+#appShell .dock-controls button.studioHidden,#appShell .video-tool-btn.studioHidden,#appShell .mini-hud-btn.studioHidden{display:none!important}
+#appShell .dock-controls .volume-group>*{flex:none}
+#appShell .dock-controls button svg{max-width:none;flex:none}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider]){direction:ltr}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider])::-webkit-slider-runnable-track{
+ background:linear-gradient(90deg,var(--accent) var(--progress,0%),var(--range-track) var(--progress,0%));height:6px
+}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider])::-webkit-slider-thumb{outline:1px solid var(--accent);outline-offset:1px}
+#appShell .studioWave{opacity:.18}
+@media(max-width:1090px){#appShell .dock-controls .dock-now{display:none}}
+@media(max-width:670px){
+ #appShell .transport-dock{padding-inline:7px}
+ #appShell .dock-controls :is(.dock-right,.dock-center){column-gap:min(var(--studio-gap,6px),6px)}
+ #appShell .dock-controls .volume-readout{display:none}
+}
+#appShell #videoToolbar{
+ position:static;display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:center;
+ width:auto;max-width:100%;gap:4px;padding:0;opacity:1;visibility:inherit;pointer-events:inherit;
+ transform:none;border:0;box-shadow:none;background:none;backdrop-filter:none;color:var(--text-primary)
+}
+#appShell #videoToolbar .video-tool-btn{flex:none;min-width:36px;height:32px;white-space:nowrap;justify-content:center;border-radius:var(--shape);padding-inline:8px}
+#appShell #videoToolbar .video-tool-btn[hidden],#appShell #fsBottomHud #videoToolbar :is(#prevFrameBtn,#nextFrameBtn,#snapshotBtn),
+html:not(.is-video-playing) #appShell :is(#videoToolbar,.miniTools),
+#miniPlayerHud .mini-hud-bottom:not(:has(.miniTools[aria-expanded=true])) #videoToolbar{display:none!important}
+html:not(.allowFsLyrics) #appShell #fsLyricsBtn{display:none!important}
+#appShell #fsBottomHud :is(.fs-hud-row,.fs-hud-left,.fs-hud-right){flex-wrap:wrap;justify-content:center;max-width:100%;gap:6px}
+#appShell #fsBottomHud .fs-hud-left{flex:1 1 290px}
+#appShell #fsBottomHud .fs-hud-left :is(#fsPrevFrameBtn,#fsNextFrameBtn):not(.studioHidden){display:inline-flex}
+#appShell #fsBottomHud :is(.fs-hud-left,.fs-hud-right)>:not(#fsTitleLabel){flex:none}
+#appShell #fsBottomHud,#appShell .mini-hud-bottom{--text-primary:#fff;--text-secondary:#e0e7eb;--accent:var(--tone);--range-track:#566472}
+#appShell #fsBottomHud :is(button,#videoToolbar){color:white}
+#appShell #fsBottomHud .fs-hud-row{justify-content:space-between}
+#appShell #fsBottomHud{background:linear-gradient(transparent,#060e19cf 28%,#060e19ed)}
+#appShell #fsBottomHud #fsPlayBtn,#appShell #miniPlayBtn{background:var(--button);color:var(--ink);border-radius:var(--hand)}
+html #appShell #mediaStage:has(#videoFrame.is-fs-idle),html #appShell #mediaStage:has(#videoFrame.is-fs-idle) *{cursor:none!important}
+#appShell #videoFrame.is-fs-idle #fsBottomHud,#appShell #videoFrame.is-fs-idle #fsBottomHud *{visibility:hidden!important;pointer-events:none!important}
+#appShell .mini-hud-transport{display:flex;flex-wrap:wrap;gap:3px}
+#appShell .mini-hud-controls-row{flex-wrap:wrap;justify-content:center;gap:5px}
+#appShell #miniPlayerHud #videoToolbar{background:#07151fe6;padding:3px}
+#appShell .mini-hud-btn{flex:none}
