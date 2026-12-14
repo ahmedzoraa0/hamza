@@ -1,30 +1,30 @@
-name: CI — Lint, Security & Automated Tests
+name: UI Preview — Android APK (no release path)
+
+# Preview builds for the new UI, kept completely separate from the normal
+# release workflow: no version bump, no tag on main, no touch to release.yml.
+# The APK is signed with an ephemeral preview key and attached to a single
+# moving prerelease named "ui-preview" so it can be downloaded without a
+# GitHub login (the repository is public).
+#
+# It installs as com.aaz.player.preview, so it sits beside the stable app with
+# its own data instead of forcing an uninstall, and its updater is compiled out
+# of the production feed.
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
-      - master
-      - 'security/**'
-      - 'refactor/**'
-      - 'features/**'
-      - 'bugfix/**'
-      - 'fix/**'
-      - 'chore/**'
-      - 'release/**'
-  pull_request:
-    branches:
-      - main
-      - master
-      - 'release/**'
+      - 'feat/theme-worlds-ui'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: ui-preview-apk
+  cancel-in-progress: true
 
 jobs:
-  frontend-tests:
-    name: Frontend Syntax, Security & Module Tests
+  preview-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,239 +35,159 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install frontend dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install --no-audit --no-fund
-          fi
-
-      - name: TypeScript lint check
-        run: npm run lint
-
-      - name: Build production frontend bundle
-        run: npm run build
-
-      - name: Sync frontend assets into desktop/app
-        run: node desktop/scripts/prepare-ci.cjs
-
-      - name: Run automated JavaScript test suite
-        run: node tests/run-tests.cjs
-
-  rust-checks:
-    name: Rust Format, Clippy & Unit Tests
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 20
-
-      - name: Setup Rust stable toolchain
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          workspaces: "desktop/src-tauri -> target"
-
-      - name: Sync frontend assets
-        run: node desktop/scripts/prepare-ci.cjs
-
-      - name: Check Rust formatting
-        working-directory: desktop/src-tauri
-        run: cargo fmt -- --check
-
-      - name: Run Clippy lints
-        working-directory: desktop/src-tauri
-        run: cargo clippy --all-targets -- -W clippy::all -D clippy::correctness -D clippy::suspicious
-
-      - name: Run Rust unit & security tests
-        working-directory: desktop/src-tauri
-        run: cargo test -- --nocapture
-
-  android-debug-build:
-    name: Android Debug APK Build (R4)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 20
-
-      - name: Setup Java 17
+      - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-        with:
-          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
-
-      - name: Export NDK_HOME
-        run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Setup Rust stable toolchain with Android target
+      - name: Setup Rust stable with Android ARM64 target
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           toolchain: stable
           targets: aarch64-linux-android
 
-      - name: Cache Rust dependencies
+      - name: Cache Rust Android dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: "desktop/src-tauri -> target"
-          key: android-debug
+          key: android-preview
 
-      - name: Install desktop Tauri CLI dependencies
-        working-directory: desktop
-        run: npm install --no-audit --no-fund
+      - name: Configure Android SDK & NDK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
-      - name: Sync frontend assets & versionCode
+      - name: Prepare frontend, version & GitHub repo config
         run: node desktop/scripts/prepare-ci.cjs
 
-      - name: Initialize & configure Android project
+      - name: Make this a side-by-side preview app (own id, updater off)
+        env:
+          AAZ_ANDROID_APP_ID: com.aaz.player.preview
+          AAZ_APP_LABEL: همزة Preview
+        run: node desktop/scripts/prepare-preview.cjs
+
+      - name: Install Tauri CLI
         working-directory: desktop
+        run: npm install
+
+      - name: Initialize Tauri Android project, adaptive icons & native bridge
+        working-directory: desktop
+        env:
+          AAZ_MEDIA3: '1'
         run: |
-          if [ ! -d "src-tauri/gen/android" ]; then
-            npx tauri android init --ci
-          fi
-          npx tauri icon assets/icon.png
+          npx @tauri-apps/cli android init --skip-targets-install
+          npx @tauri-apps/cli icon assets/icon.png
           node scripts/configure-android.cjs
-          node scripts/prepare-ci.cjs
 
-      - name: Build lightweight Android APK (aarch64 Release + R8 shrink)
+      - name: Build ARM64 APK
         working-directory: desktop
-        run: npx tauri android build --apk --target aarch64
+        run: npx @tauri-apps/cli android build --apk --target aarch64
 
-      - name: Sign preview APK for direct phone testing (ephemeral debug keystore)
-        working-directory: desktop
+      - name: Align and sign with the preview key
         run: |
-          mkdir -p android-out
-          UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          if [ -z "$UNSIGNED_APK" ]; then
-            echo "No built APK found!" >&2
+          set -euo pipefail
+          mkdir -p preview-android
+          RAW_APK=$(find desktop/src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | head -n 1)
+          if [ -z "$RAW_APK" ]; then
+            echo "No built Android APK found!"
             exit 1
           fi
-          echo "Built raw APK: $UNSIGNED_APK ($(du -h "$UNSIGNED_APK" | cut -f1))"
-          KEYSTORE="$RUNNER_TEMP/aaz-preview-debug.keystore"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE" \
-            -storepass android \
-            -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 3650 \
-            -dname "CN=Hamza Preview,O=AAZ,C=US"
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          echo "Using Android build-tools: $BUILD_TOOLS"
-          ALIGNED_APK="$RUNNER_TEMP/aaz-aligned.apk"
-          SIGNED_APK="android-out/Hamza-Android-Preview.apk"
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$KEYSTORE" \
-            --ks-key-alias androiddebugkey \
+
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          ALIGNED_APK="$RUNNER_TEMP/preview-aligned.apk"
+          FINAL_NAME="Hamza-UI-Preview-arm64.apk"
+          FINAL_APK="preview-android/${FINAL_NAME}"
+          KEYSTORE_FILE="$RUNNER_TEMP/preview.keystore"
+
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
+          keytool -genkeypair -v -keystore "$KEYSTORE_FILE" -storepass android -keypass android \
+            -alias hamzapreview -keyalg RSA -keysize 2048 -validity 365 \
+            -dname "CN=Hamza UI Preview,O=Hamza,C=US"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-key-alias hamzapreview \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --out "$SIGNED_APK" \
+            --out "$FINAL_APK" \
             "$ALIGNED_APK"
-          "$BUILD_TOOLS/apksigner" verify "$SIGNED_APK"
-          ls -lh "$SIGNED_APK"
+          "$APKSIGNER" verify --verbose "$FINAL_APK"
+          (cd preview-android && sha256sum "${FINAL_NAME}" > "${FINAL_NAME}.sha256")
+          rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"
 
-      - name: Upload lightweight Android Preview APK artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: aaz-player-android-preview-apk
-          path: desktop/android-out/Hamza-Android-Preview.apk
-          if-no-files-found: error
-
-  # Opt-in compile check for the Media3 native player (Kotlin + FFmpeg decoder). Manual only: Actions -> CI -> Run workflow.
-  # Never blocks pushes. Uploads an UNSIGNED preview APK and prints its size (compare with the default build).
-  android-media3-build:
-    name: Android Media3 build (manual, opt-in)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    env:
-      AAZ_MEDIA3: '1'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 20
-
-      - name: Setup Java 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-        with:
-          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
-
-      - name: Export NDK_HOME
-        run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Setup Rust stable toolchain with Android target
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
-        with:
-          toolchain: stable
-          targets: aarch64-linux-android
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          workspaces: "desktop/src-tauri -> target"
-          key: android-media3
-
-      - name: Install desktop Tauri CLI dependencies
-        working-directory: desktop
-        run: npm install --no-audit --no-fund
-
-      - name: Sync frontend assets & versionCode
-        run: node desktop/scripts/prepare-ci.cjs
-
-      - name: Initialize & configure Android project (Media3 enabled)
-        working-directory: desktop
+      - name: Verify it installs beside the stable app and cannot update itself
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ ! -d "src-tauri/gen/android" ]; then
-            npx tauri android init --ci
+          set -euo pipefail
+          APK="preview-android/Hamza-UI-Preview-arm64.apk"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/aapt2
+          BADGING=$("$AAPT2" dump badging "$APK")
+          PACKAGE=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          echo "Installed package id: $PACKAGE"
+          if [ "$PACKAGE" != "com.aaz.player.preview" ]; then
+            echo "::error::Preview must install as com.aaz.player.preview (got '$PACKAGE')"
+            exit 1
           fi
-          npx tauri icon assets/icon.png
-          node scripts/configure-android.cjs
-          node scripts/prepare-ci.cjs
+          if [ "$PACKAGE" = "com.aaz.player" ]; then
+            echo "::error::Preview must never share the stable application id"
+            exit 1
+          fi
+          # Co-install proof: compare against the package id of the published stable APK.
+          STABLE_URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+            --jq '.assets[] | select(.name | test("Android-arm64.*\\.apk$")) | .browser_download_url' | head -n 1)
+          if [ -n "$STABLE_URL" ]; then
+            curl -sSL -o "$RUNNER_TEMP/stable.apk" "$STABLE_URL"
+            STABLE_PKG=$("$AAPT2" dump badging "$RUNNER_TEMP/stable.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            echo "Stable package id: $STABLE_PKG"
+            if [ "$STABLE_PKG" = "$PACKAGE" ]; then
+              echo "::error::Preview shares the stable package id; it would replace the installed app"
+              exit 1
+            fi
+          else
+            echo "::warning::No stable Android APK found to compare against"
+          fi
 
-      - name: Build Android APK with Media3 (aarch64)
-        working-directory: desktop
-        run: npx tauri android build --apk --target aarch64
+          LIB=$(unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/lib.*\.so$' | head -n 1)
+          unzip -p "$APK" "$LIB" > "$RUNNER_TEMP/lib.so"
+          if ! strings -a "$RUNNER_TEMP/lib.so" | grep -q '"preview": true'; then
+            echo "::error::Preview build is missing the updater-off flag"
+            exit 1
+          fi
+          if ! strings -a "$RUNNER_TEMP/lib.so" | grep -q '"repo": ""'; then
+            echo "::error::Preview build still points at a release repo; the updater must be dead"
+            exit 1
+          fi
+          if strings -a "$RUNNER_TEMP/lib.so" | grep -q 'ahmedzoraa0/hamza'; then
+            echo "::error::Preview build still embeds the production repo slug"
+            exit 1
+          fi
+          if ! "$AAPT2" dump resources "$APK" | grep -q aaz_preview_build; then
+            echo "::error::Preview build is missing the Android updater-off flag"
+            exit 1
+          fi
+          echo "OK: side-by-side id, updater disabled on both engines."
 
-      - name: Report APK size
-        working-directory: desktop
+      - name: Publish to the moving ui-preview prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          test -n "$APK" || { echo "No APK produced" >&2; exit 1; }
-          echo "Media3 APK: $APK ($(du -h "$APK" | cut -f1))" | tee -a "$GITHUB_STEP_SUMMARY"
-          mkdir -p android-out && cp "$APK" android-out/Hamza-Android-Media3-Preview-unsigned.apk
+          set -euo pipefail
+          NOTES="UI preview build from ${GITHUB_SHA:0:7} ($(date -u +%Y-%m-%dT%H:%MZ)). Not a release."
+          gh release view ui-preview >/dev/null 2>&1 || \
+            gh release create ui-preview --prerelease --title "UI preview" --notes "$NOTES"
+          gh release edit ui-preview --prerelease --notes "$NOTES"
+          gh release upload ui-preview preview-android/* --clobber
 
-      - name: Upload unsigned Media3 preview APK
+      - name: Keep the APK as a workflow artifact too
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hamza-android-media3-preview-unsigned-apk
-          path: desktop/android-out/Hamza-Android-Media3-Preview-unsigned.apk
+          name: hamza-ui-preview-apk
+          path: preview-android/
