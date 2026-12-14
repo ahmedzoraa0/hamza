@@ -19,9 +19,14 @@ server.listen(0,'127.0.0.1',async()=>{
     await ui.locator('.studioRail button').first().waitFor({timeout:15000});
     async function capture(name){
       await page.waitForTimeout(400);
-      const metrics=await ui.locator('body').evaluate(el=>[...el.querySelectorAll('.studioHome,.studioRail,#appShell,.dock-controls,#studioDialog,.studioGrid,.studioModes')].map(e=>[e.id||e.className,...['x','y','width','height'].map(k=>Math.round(e.getBoundingClientRect()[k])),e.scrollWidth]));
+      const metrics=await ui.locator('body').evaluate(el=>[...el.querySelectorAll('#audioStage,#mediaStage,.workspace,.stage-banners,.studioHome,.studioRail,#appShell,.dock-controls,#studioDialog,.studioGrid,.studioModes')].map(e=>[e.id||e.className,...['x','y','width','height'].map(k=>Math.round(e.getBoundingClientRect()[k])),e.scrollWidth]));
       console.log('StudioLayout',name,JSON.stringify(metrics));
       await page.screenshot({path:'captures/'+name+'.png'});
+      const bounds=Object.fromEntries(metrics.map(([key,x,y,w,h])=>[key,{x,y,w,h}]));
+      for(const key of ['studioHome','studioModes']){
+        const b=bounds[key];
+        if(b.y<0||b.h<16||b.y+b.h>bounds['dock-controls'].y)throw Error('Stage outside viewport: '+key);
+      }
     }
     await capture('Home');
     await ui.locator('#langToggleBtn').click({timeout:5000});

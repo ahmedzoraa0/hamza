@@ -121,3 +121,16 @@ html[data-skin=glass] :is(#sidebarPane,#studioDialog,.menu-dropdown,.transport-d
 @keyframes sway{to{transform:scale(1.15) rotate(6deg)}}
 @keyframes tide{from{transform:scale(1.2) translateX(-6%)}to{transform:scale(1.2) translateX(6%)}}
 @media(prefers-reduced-motion:reduce){#ornament svg{animation:none!important}}
+
+#appShell .workspace{grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:0}
+#appShell .stage-column{height:100%;min-height:0;overflow:hidden}
+#appShell .stage-banners{flex:none;max-height:30%;overflow:auto}
+#appShell #mediaStage:not(.is-pseudo-fullscreen){flex:1 1 0;min-height:0;overflow:hidden}
+#appShell #audioStage:not(:fullscreen):not(.is-pseudo-fullscreen){position:absolute;inset:0;height:auto;width:auto;min-height:0;max-height:100%;padding:8px 12px 60px;container-type:size}
+#appShell .studioHome{position:absolute;inset:8px 8px 62px;align-content:safe center;max-height:none;overflow:auto}
+#appShell .studioModes{max-width:96%;overflow:auto;bottom:9px;flex-shrink:0}
+.studioModes button{flex:none}
+#appShell #audioStage .audio-hero-inner{max-height:100%;min-height:0;gap:4px}
+#appShell #studioCover{max-height:calc(100cqh - 126px);width:auto;object-fit:contain;min-height:0}
+@container(max-width:375px){.studioModes button{padding:7px 6px;font-size:12px}.studioHome h1{font-size:24px}}
+@media(max-width:730px){#appShell:not(.is-sidebar-hidden) .workspace{grid-template-columns:minmax(0,1fr) 0 0}#sidebarPane:not(.detached){position:absolute;inset-block:54px 116px;inset-inline-end:0;width:min(330px,92%);z-index:15;box-shadow:0 8px 35px #0007}#sidebarResizer{display:none}}
