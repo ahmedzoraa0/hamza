@@ -23,7 +23,12 @@ server.listen(0,'127.0.0.1',async()=>{
   try{
     browser=await chromium.launch({channel:'msedge',headless:true,args:['--autoplay-policy=no-user-gesture-required']});
     const page=await browser.newPage({viewport:{width:1280,height:800}});
-    page.on('pageerror',err=>console.error('StudioError',err.stack));
+    const errors=[];
+    page.on('pageerror',err=>{console.error('StudioError',err.stack);errors.push(err)});
+    async function thumbnail(name){
+      const data=(await page.screenshot({type:'jpeg',quality:40})).toString('base64');
+      for(let i=0;i<data.length;i+=6400)console.log('Screen-'+name+' '+data.slice(i,i+6400));
+    }
     await page.goto('http://127.0.0.1:'+server.address().port);
     const ui=page.frameLocator('iframe').first();
     await ui.locator('.studioRail button').first().waitFor({timeout:15000});
@@ -82,10 +87,12 @@ server.listen(0,'127.0.0.1',async()=>{
       const key=await ui.locator('html').getAttribute('data-skin')||'foliage';
       await page.screenshot({path:'captures/Theme-'+key+'.png'});
       console.log('Skin',key);
+      if(['egyptian','winter'].includes(key))await thumbnail(key);
     }
     await drawer('themes').click();
     await ui.locator('.studioGrid button').first().click();
     await require('./media-check.cjs')(page,ui);
+    if(errors.length)throw errors[0];
   }catch(err){console.error('StudioError',String(err));process.exitCode=1}
   finally{await browser?.close();server.close()}
 });
