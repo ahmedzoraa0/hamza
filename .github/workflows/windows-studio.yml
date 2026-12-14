@@ -31,6 +31,16 @@ jobs:
             Copy-Item -LiteralPath $exe.FullName -Destination .
           }
           node studio/prepare.cjs
+      - name: Capture Windows interface
+        working-directory: desktop
+        run: |
+          npm install --prefix studio --ignore-scripts --no-save playwright-core@1.51.1
+          node studio/preview.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Windows-UI
+          path: desktop/captures/
       - name: Build Windows
         working-directory: desktop
         run: npx tauri build --bundles nsis

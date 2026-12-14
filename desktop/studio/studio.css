@@ -99,3 +99,25 @@ html.quiet *,html[data-motion=off] #ornament svg{animation:none!important;transi
 #appShell .detached{position:fixed;inset:12% auto auto 12%;width:360px;height:60vh;max-width:92vw;max-height:85vh;resize:both;overflow:auto;z-index:300;background:var(--bg-surface);border-radius:16px;box-shadow:0 12px 48px #0006}
 .looseQueue #appShell .workspace{grid-template-columns:1fr}
 .looseQueue #sidebarResizer{display:none}
+
+html.is-mini-player .studioRail,.studioGridView .lib-track-row-flat :is(.track-index,.track-right){display:none}
+html.is-mini-player #appShell .workspace{margin-inline-start:0}
+#appShell .track-row:not(.is-active) .track-name{overflow:hidden;text-overflow:ellipsis}
+#appShell .track-row.is-active .track-name{flex-shrink:1}
+[data-lyrics=float] #lyricsPanel:not(.detached){right:auto;left:50%;transform:translateX(-50%);width:min(540px,92vw)}
+.moveHandle{cursor:grab;display:flex;align-items:center;justify-content:space-between;padding:8px;touch-action:none}
+html[dir=rtl] :is(body,button,input,select,.studioBtn){font-family:var(--font-ar),sans-serif}
+html[data-skin=glass] :is(#sidebarPane,#studioDialog,.menu-dropdown,.transport-dock){backdrop-filter:blur(24px);background:color-mix(in srgb,var(--bg-surface) 75%,transparent);border:1px solid #ffffff30}
+[data-skin=retro95] :is(.studioBtn,#sidebarPane,.menu-dropdown){border:2px outset #8a9ba3;box-shadow:3px 3px #0005;border-radius:0}
+[data-skin=minecraft] :is(#studioCover,.studioBtn){box-shadow:4px 4px 0 #0006;border-radius:0;border-bottom:4px solid var(--tone)}
+[data-skin=lego] .studioBtn{border-radius:10px;box-shadow:0 3px 0 #0006,inset 0 2px #fff2}
+[data-skin=roblox] .studioRail button:hover svg{transform:rotate(12deg)}
+[data-skin=egyptian] :is(#sidebarPane,#studioDialog){border-block:3px double var(--accent);background:linear-gradient(125deg,#bd913015,transparent 60%),var(--bg-surface)}
+[data-skin=islamic] #studioCover{border-radius:50% 50% 16px 16px;outline:1px solid var(--accent);outline-offset:5px}
+[data-skin=winter] #ornament svg{animation-name:snow}
+[data-skin=spring] #ornament svg,[data-skin=autumn] #ornament svg{animation-name:sway}
+[data-skin=summer] #ornament svg{animation-name:tide}
+@keyframes snow{from{transform:scale(1.3) translateY(-9%)}to{transform:scale(1.3) translateY(9%)}}
+@keyframes sway{to{transform:scale(1.15) rotate(6deg)}}
+@keyframes tide{from{transform:scale(1.2) translateX(-6%)}to{transform:scale(1.2) translateX(6%)}}
+@media(prefers-reduced-motion:reduce){#ornament svg{animation:none!important}}

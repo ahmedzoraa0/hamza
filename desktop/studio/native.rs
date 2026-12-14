@@ -12,6 +12,17 @@ fn reveal(app: &AppHandle) {
 }
 
 pub fn setup(app: &tauri::App) -> tauri::Result<()> {
+    if let Ok(root) = app.path().app_cache_dir() {
+        if let Ok(entries) = fs::read_dir(root.join("studio")) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.strip_prefix("transcode-").and_then(|s|s.strip_suffix(".mp4")).is_some_and(|key|key.len()==32 && key.bytes().all(|b|b.is_ascii_hexdigit())) && entry.file_type().is_ok_and(|t|t.is_file()) {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
     let mut items = Vec::new();
     for (id,label) in [("show","فتح همزة · Open"),("previous","السابق · Previous"),("toggle","تشغيل / إيقاف · Play / Pause"),("next","التالي · Next"),("quit","خروج · Quit")] {
         items.push(MenuItem::with_id(app,id,label,true,None::<&str>)?);
@@ -39,7 +50,7 @@ pub fn studio_hide(window: WebviewWindow) -> Result<(),String> {
 
 // Store only native picker grants, never accept a list of grants from web storage.
 fn registry() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("com.aaz.player").join("studio-choices.jsonl"))
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("com.aaz.player.studio").join("studio-choices.jsonl"))
 }
 static LOCK: Mutex<()> = Mutex::new(());
 pub fn remember(paths: Vec<&str>) {
@@ -69,6 +80,7 @@ pub fn restore(state: &AppState) {
 
 #[tauri::command]
 pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,action:String) -> Result<String,String> {
+    if !matches!(action.as_str(),"info"|"convert"|"reveal") {return Err("Unsupported action".into())}
     let source = {
         let files = state.authorized_files.lock().map_err(|e|e.to_string())?;
         let dirs = state.authorized_dirs.lock().map_err(|e|e.to_string())?;
@@ -91,7 +103,7 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
         fs::create_dir_all(&folder).map_err(|e|e.to_string())?;
         let mut nonce=[0u8;16];
         getrandom::getrandom(&mut nonce).map_err(|e|e.to_string())?;
-        let dest=folder.join(format!("{nonce:x?}.mp4"));
+        let dest=folder.join(format!("transcode-{:032x}.mp4",u128::from_le_bytes(nonce)));
         let status=cmd.args(["-nostdin","-n","-i"]).arg(source)
             .args(["-map","0:V:0?","-map","0:a:0?","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k"])
             .arg(&dest).status().map_err(|e|e.to_string())?;

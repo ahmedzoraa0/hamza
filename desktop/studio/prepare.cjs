@@ -12,6 +12,10 @@ function edit(file, changes) {
 }
 const conf=require('../src-tauri/tauri.conf.json');
 conf.version='2.0.0';
+conf.identifier='com.aaz.player.studio';
+conf.productName='Hamza Studio Preview';
+delete conf.bundle.fileAssociations;
+delete conf.bundle.windows.nsis.installerHooks;
 conf.bundle.resources={'../ffmpeg.exe':'ffmpeg.exe','../ffprobe.exe':'ffprobe.exe'};
 conf.app.security.csp=conf.app.security.csp.replace('connect-src ', 'connect-src https://lrclib.net ');
 fs.writeFileSync('src-tauri/tauri.conf.json',JSON.stringify(conf,null,2));
@@ -27,7 +31,7 @@ edit('src-tauri/src/lib.rs',[
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','let _ = win.show(); $&']
 ]);
-edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['</head>','<link rel="stylesheet" href="./studio.css"></head>']]);
+edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (12)'],['</head>','<link rel="stylesheet" href="./studio.css"></head>']]);
 for(const name of ['studio.js','studio.css','worlds.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
@@ -43,7 +47,7 @@ edit('app/js/ui/workspace-shell.js',[
  ['let activeTabId = null;',"$&\n  import('../../studio.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));"]
 ]);
 edit('app/js/app/player-app.js',[
- ['displayName: stripExtension(item.name),','...item, key, displayName: item.title || stripExtension(item.name),'],
+ [/key,\s*name: item.name,\s*displayName: stripExtension\(item.name\),/,'...item, key, name:item.name, displayName: item.title || stripExtension(item.name),'],
  ['size: item.size || null, duration: null','size: item.size || null, duration: item.duration || null'],
  ['displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,','displayName: found.title || meta?.displayName || found.displayName,'],
  [/el\.trackSubpath\.textContent = track\.folderPath[\s\S]*?;/,'el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;'],
@@ -53,6 +57,7 @@ edit('app/js/app/player-app.js',[
  ['desktopBridge.inspectPaths(exactFilePaths)','restoreChoices(desktopBridge,exactFilePaths)'],
  ['desktopBridge.inspectPaths(candidatePaths)','restoreChoices(desktopBridge,candidatePaths)'],
  ['if (await mediaEngine.fallbackAfterElementFailure','if (track.fullPath && await convert(track,el.media,getCurrentTrack,showInfo)) return;\n            $&'],
+ [/\(17\)/g,'(12)'],
  [/17 (Styles|curated|شكلاً|عالماً)/g,'12 $1'],
  ['async function handleExternalOpenPaths(paths, options = {}) {', 'state.studioOpen = handleExternalOpenPaths;\n        $&'],
  ['      init();',"      init().then(()=>studio({reopen:state.studioOpen,library:()=>phase3, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
