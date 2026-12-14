@@ -38,7 +38,19 @@ html[data-theme=light] #studioDialog .studioGrid span{color:color-mix(in srgb,va
 html[lang=en] .studioGrid button{direction:ltr}
 #studioDialog:has(.prefTabs),#settingsModal .settings-modal-card{width:min(760px,94vw);max-width:94vw}
 #settingsModal .settings-modal-card{overflow:hidden;padding:0;gap:0}
-#settingsModal .settings-body{padding:16px 20px;min-height:min(260px,36vh)}
+#settingsModal .settings-body{padding:16px 20px;max-width:none;margin:0;height:min(335px,50vh)}
+#settingsModal .modal-header{justify-content:space-between;padding-inline:18px}
+#settingsModal .modal-title{text-align:start}
+#settingsModal #closeSettingsBtn{position:static;transform:none;width:34px;height:34px;background:var(--accent-soft);color:var(--text-primary)}
+#settingsModal .settings-row-stack{flex-direction:row;align-items:center}
+#settingsModal .settings-row-stack .settings-label-col{align-items:flex-start;text-align:start}
+#settingsModal .settings-row-stack .settings-control{width:auto;min-width:0}
+#settingsModal .settings-row-stack .btn{width:auto;padding-inline:14px}
+#settingsModal .settings-label{font-size:14px}
+#settingsModal .settings-sub{font-size:12px}
+#settingsModal .settingsExtras button{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-hairline)}
+#settingsModal .settingsExtras button:after{content:'›';color:var(--accent);font:18px/1 sans-serif}
+html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
 #settingsModal .settings-row{gap:10px;flex-wrap:wrap}
 #settingsModal .settings-control{max-width:100%}
 #settingsModal .settings-label-col{flex:1 1 174px;min-width:0}
@@ -112,7 +124,7 @@ html[lang=en] .studioGrid button{direction:ltr}
 #appShell #videoToolbar .video-tool-btn[hidden],#appShell #fsBottomHud #videoToolbar :is(#prevFrameBtn,#nextFrameBtn,#snapshotBtn),
 html:not(.is-video-playing) #appShell :is(#videoToolbar,.miniTools),
 #miniPlayerHud .mini-hud-bottom:not(:has(.miniTools[aria-expanded=true])) #videoToolbar{display:none!important}
-html:not(.allowFsLyrics) #appShell #fsLyricsBtn{display:none!important}
+html:not(.allowFsLyrics) #appShell #fsLyricsBtn,#appShell #fsOrientLockBtn[hidden]{display:none!important}
 #appShell #fsBottomHud :is(.fs-hud-row,.fs-hud-left,.fs-hud-right){flex-wrap:wrap;justify-content:center;max-width:100%;gap:6px}
 #appShell #fsBottomHud .fs-hud-left{flex:1 1 290px}
 #appShell #fsBottomHud .fs-hud-left :is(#fsPrevFrameBtn,#fsNextFrameBtn):not(.studioHidden){display:inline-flex}
@@ -127,6 +139,15 @@ html #appShell #mediaStage:has(#videoFrame.is-fs-idle),html #appShell #mediaStag
 #appShell .mini-hud-transport{display:flex;flex-wrap:wrap;gap:3px}
 #appShell .mini-hud-controls-row{flex-wrap:wrap;justify-content:center;gap:5px}
 #appShell #miniPlayerHud #videoToolbar{background:#07151fe6;padding:3px}
+html.is-video-playing.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom:has(.miniTools[aria-expanded=true]) #videoToolbar{
+ display:flex!important;max-height:36vh;overflow:auto
+}
+html.is-mini-player #appShell #miniPlayerHud #videoToolbar .video-tool-btn{height:28px;min-width:30px;padding-inline:6px}
+html.is-mini-player #appShell .studioModes{display:none}
+html.is-mini-player #appShell #miniPlayerHud{--accent:var(--tone);--text-primary:#fff;--text-secondary:#e1eae6}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom{min-height:0;overflow-y:auto}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom>*{flex:none}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
 #appShell .mini-hud-btn{flex:none}
 
 #studioDialog .prefLine .choiceButton{
