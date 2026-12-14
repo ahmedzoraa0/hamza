@@ -134,3 +134,16 @@ html[data-skin=glass] :is(#sidebarPane,#studioDialog,.menu-dropdown,.transport-d
 #appShell #studioCover{max-height:calc(100cqh - 126px);width:auto;object-fit:contain;min-height:0}
 @container(max-width:375px){.studioModes button{padding:7px 6px;font-size:12px}.studioHome h1{font-size:24px}}
 @media(max-width:730px){#appShell:not(.is-sidebar-hidden) .workspace{grid-template-columns:minmax(0,1fr) 0 0}#sidebarPane:not(.detached){position:absolute;inset-block:54px 116px;inset-inline-end:0;width:min(330px,92%);z-index:15;box-shadow:0 8px 35px #0007}#sidebarResizer{display:none}}
+
+@media(min-width:731px) and (max-width:860px){
+html:not(.focusMode):not(.cinemaMode):not(.looseQueue):not(.is-mini-player) #appShell:not(.is-sidebar-hidden) .workspace{grid-template-columns:minmax(0,1fr) minmax(275px,38%)}
+}
+@media(max-width:860px){
+#appShell .stage-column{grid-row:1;grid-column:1}
+#appShell .workspace{grid-auto-rows:0}
+#appShell .studioModes button{padding:6px 7px;font-size:12px}
+}
+@media(max-width:730px){
+#appShell .workspace{position:relative}
+#appShell #sidebarPane:not(.detached){inset-block:0;inset-inline-end:0}
+}
