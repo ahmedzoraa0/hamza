@@ -19,7 +19,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -275,33 +275,13 @@ jobs:
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$ver.md"
           Set-Content -Path $notesFile -Value $notes -Encoding UTF8
 
-          $isPreview = ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.allow_unsigned_preview }}" -eq "true")
-          if ($isPreview) {
-            Write-Host "::notice::Unsigned preview build: skipping ALL GitHub Release operations (fail-closed separation). Artifacts are published as workflow artifacts only, never on any release."
-          } else {
-            $ErrorActionPreference = "Continue"
-            gh release view $tag *> $null
-            $exists = ($LASTEXITCODE -eq 0)
-            $global:LASTEXITCODE = 0
+          Copy-Item $notesFile release-out/notes.md
 
-            if ($exists) {
-              Write-Host "::error::Release $tag already exists at publish time. Refusing to modify an existing release (fail-closed)."
-              exit 1
-            } else {
-            $createArgs = @("release", "create", $tag) + $uploadFiles + @("--title", "همزة $tag", "--notes-file", $notesFile)
-            if ($env:IS_PRERELEASE -eq "true") {
-              $createArgs += "--prerelease"
-            }
-            & gh @createArgs
-            }
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
-      - name: Upload unsigned preview as workflow artifacts (never a release)
-        if: steps.version_check.outputs.should_release == 'true' && github.event_name == 'workflow_dispatch' && inputs.allow_unsigned_preview == true
+      - name: Stage Windows files
+        if: steps.version_check.outputs.should_release == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Hamza-unsigned-preview-windows
+          name: Hamza-stage-windows
           path: release-out/
 
   build-android:
@@ -442,22 +422,34 @@ jobs:
           ls -lh "release-android/${FINAL_NAME}"
           cat "release-android/${FINAL_NAME}.sha256"
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.allow_unsigned_preview }}" = "true" ]; then
-            echo "::notice::Unsigned preview build: skipping GitHub Release upload (fail-closed separation). APK is published as a workflow artifact only."
-          else
-            gh release upload "$REL_TAG" \
-              "release-android/${FINAL_NAME}" \
-              "release-android/${FINAL_NAME}.sha256" \
-              --clobber
-          fi
-
-      - name: Upload unsigned preview APK as workflow artifact (never a release)
-        if: github.event_name == 'workflow_dispatch' && inputs.allow_unsigned_preview == true
+      - name: Stage Android files
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Hamza-unsigned-preview-android
+          name: Hamza-stage-android
           path: release-android/
 
       - name: Clean temporary Android signing keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/aaz-release.keystore" "$RUNNER_TEMP/aaz-aligned.apk"
+
+  publish:
+    needs: [build-windows, build-android]
+    if: needs.build-windows.outputs.should_release == 'true' && inputs.allow_unsigned_preview != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: Hamza-stage-*
+          path: stage
+          merge-multiple: true
+      - name: Create a new signed release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build-windows.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mv stage/notes.md notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "همزة $TAG" --notes-file notes.md stage/*

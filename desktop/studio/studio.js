@@ -4,7 +4,7 @@ const q=s=>document.querySelector(s);
 const all=s=>[...document.querySelectorAll(s)];
 const root=document.documentElement;
 const tr=(ar,en)=>root.lang==='ar'?ar:en;
-const invoke=(cmd,args)=>window.__TAURI__.core.invoke(cmd,args);
+const invoke=(cmd,args)=>(window.__TAURI__||window.parent.__TAURI__).core.invoke(cmd,args);
 const media=(path,action)=>invoke('studio_media',{path,action});
 function node(tag,parent,text,cls=''){
   const el=document.createElement(tag);
@@ -212,7 +212,7 @@ export function studio(api){
     const box=open(t.displayName);
     function line(key,value){
       if(value==null||value==='')return;
-      const row=node('label',box,key);node('span',row,String(value));
+      const row=node('label',box,key);node('span',row,key==='size'? (Number(value)/1048576).toFixed(2)+' MiB':key==='duration'?Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0'):String(value));
     }
     for(const key of ['title','artist','album','year','genre','trackNumber','duration','bitrate','sampleRate','name','ext','size','fullPath'])line(key,t[key]);
     if(t.mtimeMs)line('Modified',new Date(t.mtimeMs).toLocaleString());
@@ -221,7 +221,9 @@ export function studio(api){
     button(box,tr('موقع الملف','Show in Explorer'),()=>media(t.fullPath,'reveal'));
     try{
       const info=JSON.parse(await media(t.fullPath,'info'));
-      for(const data of [info.format,...info.streams,...(info.chapters||[])]){
+      const tags=info.format?.tags||{};
+      for(const [key,val] of Object.entries(tags))if(!['title','artist','album'].includes(key.toLowerCase())||!t[key.toLowerCase()])line(key,val);
+      for(const data of [info.format,...(info.streams||[]),...(info.chapters||[])].filter(Boolean)){
         const block=node('details',box);node('summary',block,data.codec_type||data.format_long_name||'Chapter');
         node('pre',block,JSON.stringify(data,null,2));
       }
@@ -377,7 +379,7 @@ export function studio(api){
   wrap.onpointerleave=()=>{clearTimeout(hoverTimer);preview.hidden=true};
   player.addEventListener('emptied',()=>{preview.removeAttribute('src');preview.load();preview.hidden=true});
   stage.onpointermove=e=>{
-    if(options.quiet)return;
+    if(options.quiet||state.themeMotionEnabled===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const rect=stage.getBoundingClientRect();
     stage.style.setProperty('--x',e.clientX-rect.left+'px');stage.style.setProperty('--y',e.clientY-rect.top+'px');
   };
@@ -434,6 +436,16 @@ export function studio(api){
       waveform.hidden=false;
     }catch{}
   }
+  const checked=new WeakSet();
+  player.addEventListener('timeupdate',async()=>{
+    if(!player.videoWidth||player.currentTime<3||player.webkitAudioDecodedByteCount!==0||player.muted||player.paused)return;
+    const t=current();if(!t?.fullPath||checked.has(t)||attempts.has(t))return;
+    checked.add(t);
+    try{
+      const info=JSON.parse(await media(t.fullPath,'info'));
+      if(t===current()&&player.webkitAudioDecodedByteCount===0&&info.streams?.some(s=>s.codec_type==='audio')&&confirm(tr('تعذر فك الصوت. تجهيز نسخة متوافقة؟','No decoded audio. Prepare compatible playback?')))await convert(t,player,current,showInfo);
+    }catch{}
+  });
   player.addEventListener('loadedmetadata',wave);
   player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});
   waveform.hidden=true;
