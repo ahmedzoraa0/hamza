@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
 exports.layout=async(page,ui,thumbnail)=>{
-  const command=key=>ui.locator('.studioRail [data-drawer='+key+']');
+  const command=key=>require('./experience-check.cjs').openView(ui,key);
   const tab=k=>ui.locator('#studioDialog [data-tab='+k+']');
   await ui.locator('#openSettingsBtn').click();
-  for(const key of ['Media','Audio','Playback','Video','Subtitles','Keys','System','View']){
+  for(const key of ['Media','Audio','Playback','Video','Subtitles','Help','System','View']){
     await ui.locator('#settingsModal [data-tab='+key+']').click();
     assert.equal(await ui.locator('#settingsModal .prefsPanel:visible').count(),1);
   }
@@ -12,7 +12,7 @@ exports.layout=async(page,ui,thumbnail)=>{
   await page.screenshot({path:'captures/Settings.png'});
   await thumbnail('settings');
   await ui.locator('#closeSettingsBtn').click();
-  await command('customize').click();
+  await command('customize');
   await ui.locator('[data-preset=Professional]').click();
   for(const key of ['Main','Video','Mini','Menu','Style','Fullscreen'])await tab(key).click();
   await tab('Style').click();
@@ -26,7 +26,7 @@ exports.layout=async(page,ui,thumbnail)=>{
   await page.screenshot({path:'captures/Queue-density.png'});
   await thumbnail('density');
   await option('compact').click();
-  await page.keyboard.press('Escape');await command('customize').click();await tab('Style').click();
+  await page.keyboard.press('Escape');await command('customize');await tab('Style').click();
   assert.equal(await density.getAttribute('data-value'),'compact');
   await density.click();await page.keyboard.press('End');await page.keyboard.press('Enter');
   assert.equal(await ui.locator('html').getAttribute('data-density'),'detailed');
@@ -65,10 +65,10 @@ exports.layout=async(page,ui,thumbnail)=>{
     await page.screenshot({path:'captures/Professional-'+width+'.png'});
   }
   await page.setViewportSize({width:1280,height:800});
-  await command('customize').click();
+  await command('customize');
   await ui.locator('[data-preset=Standard]').click();
   await page.keyboard.press('Escape');
-  await command('themes').click();
+  await command('themes');
   await ui.locator('[data-scheme=light]').click();
   const cards=ui.locator('.studioGrid button');
   assert.equal(await cards.count(),11);
@@ -81,7 +81,7 @@ exports.layout=async(page,ui,thumbnail)=>{
     const key=await ui.locator('html').getAttribute('data-skin')||'foliage';
     await page.screenshot({path:'captures/Light-'+key+'.png'});
     if(i===0)await thumbnail('light');
-    await command('themes').click();
+    await command('themes');
   }
   await ui.locator('[data-scheme=dark]').click();
   await cards.first().click();
@@ -130,6 +130,7 @@ exports.saved=async(page,ui,thumbnail)=>{
   await ui.locator('.studioRail [data-drawer=queue]').click();
   assert.ok(await ui.locator('.transport-dock #videoToolbar #subtitleBtn').isVisible());
   await ui.locator('#mediaEngine').evaluate(media=>media.pause());
+  await require('./experience-check.cjs').edges(page,ui,thumbnail);
   await page.mouse.move(400,360);
   await body.evaluate(()=>window.savedFixture.full(true));
   await page.mouse.move(470,310);
@@ -147,7 +148,7 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.notEqual(await ui.locator('#mediaEngine').evaluate(el=>getComputedStyle(el).cursor),'none');
   await body.evaluate(()=>window.savedFixture.full(false));
   console.log('Fullscreen idle cursor, video tools and wake passed');
-  await ui.locator('.studioRail [data-drawer=customize]').click();
+  await require('./experience-check.cjs').openView(ui,'customize');
   await ui.locator('#studioDialog [data-tab=Fullscreen]').click();
   await ui.locator('[data-control=fsLyricsBtn]').check();
   await page.keyboard.press('Escape');

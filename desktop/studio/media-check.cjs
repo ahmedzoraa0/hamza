@@ -32,6 +32,22 @@ fn main(){
 module.exports=async function verify(page,ui){
  const exts=fixtures();
  const out=path.join(dir,'converted.mp4');
+ // Test the exact offline toolchain even for containers Edge plays natively.
+ const compactProbe=path.resolve('codecs','ffprobe.exe');
+ for(const name of exts){
+   const target=path.join(dir,'encoded-'+name+'.mp4');
+   execFileSync(exe,[path.join(dir,'sample.'+name),target,'encode'],{timeout:40000});
+   const streams=JSON.parse(execFileSync(compactProbe,['-v','error','-show_streams','-of','json',target],{encoding:'utf8'})).streams;
+   assert.ok(streams.some(s=>s.codec_name==='h264'&&s.width===320&&s.height===180),name+' missing video');
+   assert.ok(streams.some(s=>s.codec_name==='aac'),name+' missing audio');
+ }
+ for(const [ext,codec] of [['ac3','ac3'],['dts','dca'],['flac','flac'],['opus','libopus']]){
+   const input=path.join(dir,'نغمة.'+ext),target=path.join(dir,'audio-'+ext+'.mp4');
+   execFileSync(path.resolve('ffmpeg.exe'),['-v','error','-f','lavfi','-i','sine=frequency=550:sample_rate=48000','-t','1','-ac','2','-strict','-2','-c:a',codec,input]);
+   execFileSync(exe,[input,target,'audio'],{timeout:30000});
+   assert.equal(JSON.parse(execFileSync(compactProbe,['-v','error','-show_streams','-of','json',target],{encoding:'utf8'})).streams[0].codec_name,'aac');
+ }
+ console.log('Offline encode and probe passed',exts.length,'video samples and 4 audio samples');
  await page.exposeFunction('prepareMedia',({path:name,action})=>{
    assert.ok(exts.includes(name));
    const input=path.join(dir,'sample.'+name);

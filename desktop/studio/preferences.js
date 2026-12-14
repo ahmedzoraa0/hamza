@@ -1,3 +1,4 @@
+import {menuCommands} from './commands.js';
 const $=id=>document.getElementById(id);
 const q=s=>document.querySelector(s);
 const root=document.documentElement;
@@ -5,7 +6,7 @@ const captions={
   Main:['شريط التشغيل','Playback bar'],Mini:['المشغل المصغر','Mini player'],Fullscreen:['ملء الشاشة','Fullscreen'],
   Profiles:['التصميمات','Layouts'],Menu:['القوائم','Menus'],Style:['المظهر','Appearance'],
   Media:['الوسائط','Media'],Playback:['التشغيل','Playback'],Audio:['الصوت','Audio'],Video:['الفيديو','Video'],
-  Subtitles:['الترجمة','Subtitles'],View:['العرض','View'],System:['النظام','System'],Keys:['الاختصارات','Shortcuts'],
+  Subtitles:['الترجمة','Subtitles'],View:['العرض','View'],System:['النظام','System'],Help:['المساعدة','Help'],
   Essential:['الأساسي','Essential'],Standard:['القياسي','Standard'],Professional:['الاحترافي','Professional'],
   Cinema:['السينما','Cinema'],Music:['الموسيقى','Music'],Study:['الدراسة','Study']
 };
@@ -248,7 +249,7 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
   const rows={
     Media:['setHistoryRecToggle'],Playback:['setDefaultSpeed','setResumeToggle'],Audio:['setDefaultVolume','setAudioDevice'],
     Video:['setDefaultAspect','setHwBadge'],Subtitles:['setSubtitleLang','setOpenSubStyleBtn'],View:['setOpenThemesBtn'],
-    Keys:[],System:['setAppVersionLabel']
+    Help:['setAppVersionLabel'],System:[]
   };
   const panels={};
   for(const [k,ids] of Object.entries(rows)){
@@ -258,38 +259,29 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
   panels.System.append($('setExportBackupBtn').closest('.settings-group'));
   for(const group of body.querySelectorAll(':scope > .settings-group'))group.remove();
   const close=()=>$('closeSettingsBtn').click();
-  const command=id=>()=>q('#menuBar [data-cmd="'+id+'"]')?.click();
-  function update(){
-    localize();
-    for(const k of Object.keys(rows)){
-      const panel=panels[k];panel.querySelector('.settingsExtras')?.remove();
+  // Re-read live menu state when the dialog opens and each time its tab changes.
+  function render(key){
+    for(const [k,panel] of Object.entries(panels)){
+      panel.hidden=k!==key;
+      if(panel.hidden)continue;
+      panel.querySelector('.settingsExtras')?.remove();
       const extra=node('div',panel,null,'settingsExtras');
-      const link=(ar,en,fn)=>button(extra,tr(ar,en),()=>{close();fn()});
-      switch(k){
-        case 'Media':
-          link('استيراد قائمة تشغيل','Import playlist',command('import-playlist'));
-          link('القوائم المحفوظة','Saved playlists',command('open-saved-tab'));
-          link('مكتبة الوسائط','Media library',command('open-library-tab'));break;
-        case 'Audio':link('معادل الصوت','Equalizer',command('toggle-eq'));break;
-        case 'Subtitles':break;
-        case 'View':
-          link('تخصيص الواجهة','Customize Interface',customize);
-          link('لغة الواجهة · English','Interface language · العربية',()=>$('langToggleBtn').click());
-          break;
-        case 'Keys':link('تعديل اختصارات لوحة المفاتيح','Edit keyboard shortcuts',command('show-shortcuts'));break;
-        case 'System':toggle(extra,tr('عند الإغلاق، استمر في التشغيل بجوار الساعة','Keep playing in the tray on close'),'tray');break;
+      if(k==='System'){
+        toggle(extra,tr('عند الإغلاق، استمر في التشغيل بجوار الساعة','Keep playing in the tray on close'),'tray');
+        continue;
       }
+      menuCommands({api,node,button,tr,panel,key:k,extra,close});
     }
-    const active=nav.querySelector('[aria-pressed=true]')?.dataset.tab||'Media';
-    nav.remove();nav=makeNav(active);
   }
-  function makeNav(initial){
-    return tabs(body,Object.keys(rows),initial,k=>{
-      for(const [id,panel] of Object.entries(panels))panel.hidden=k!==id;
-    });
-  }
+  const active=()=>nav.querySelector('[aria-pressed=true]')?.dataset.tab||'Media';
+  const makeNav=initial=>tabs(body,Object.keys(rows),initial,render);
   let nav=makeNav('Media');
-  update();
-  new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['lang']});
+  new MutationObserver(()=>{
+    localize();
+    const k=active();nav.remove();nav=makeNav(k);
+  }).observe(root,{attributes:true,attributeFilter:['lang']});
+  new MutationObserver(()=>{
+    if(!$('settingsModal').hidden){body.scrollTop=0;render(active())}
+  }).observe($('settingsModal'),{attributes:true,attributeFilter:['hidden']});
   return {customize};
 }
