@@ -27,6 +27,11 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
     langToggleBtn:'Language',themeToggleBtn:'Light / dark mode',rotateVideoBtn:'Rotate video',openSettingsBtn:'Settings',
     skipBackBtn:'Skip back',skipForwardBtn:'Skip forward',speedCycleBtn:'Playback speed',audioOnlyViewBtn:'Audio only'};
   const original={};
+  const settingsTrigger=$('openSettingsBtn');
+  settingsTrigger.addEventListener('click',()=>{
+    const checkbox=body.querySelector('[data-setting=tray]');
+    if(checkbox)checkbox.checked=read('tray',false);
+  });
   function localize(){
     for(const [id,ar] of Object.entries(labels)){
       const el=$(id);if(!el||id.endsWith('Label'))continue;
@@ -57,18 +62,95 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
       refresh();
     };
   }
+  // Keep the list in the modal's top layer instead of asking WebView2 to open a native popup.
+  let closeChoices=()=>{};
+  function showChoices(trigger,values,key,choose,initialKey){
+    const wasOpen=trigger.getAttribute('aria-expanded')==='true';
+    closeChoices();
+    if(wasOpen)return;
+    const dialog=$('studioDialog'),body=dialog.querySelector('.studioBody');
+    const popup=node('div',dialog,null,'choiceList');
+    popup.id='studioChoices';popup.setAttribute('role','listbox');
+    popup.setAttribute('aria-labelledby','choiceLabel-'+key);
+    trigger.setAttribute('aria-controls',popup.id);
+    trigger.setAttribute('aria-expanded','true');
+    const events=new AbortController();
+    const signal=events.signal;
+    const close=closeChoices=(restore=false)=>{
+      events.abort();popup.remove();trigger.setAttribute('aria-expanded','false');
+      trigger.removeAttribute('aria-controls');closeChoices=()=>{};
+      if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});
+    };
+    let index=Math.max(0,values.findIndex(row=>row[0]===trigger.dataset.value));
+    const items=values.map((row,i)=>{
+      const b=button(popup,tr(row[1],row[2]||row[0]),()=>{choose(row);close(true)});
+      b.dataset.value=row[0];b.tabIndex=-1;b.setAttribute('role','option');
+      b.setAttribute('aria-selected',String(index===i));
+      if(key==='font')b.style.fontFamily='"'+row[0]+'",sans-serif';
+      return b;
+    });
+    function focus(i){
+      index=(i+items.length)%items.length;
+      items[index].focus({preventScroll:true});
+      const y=items[index].offsetTop;
+      if(y<popup.scrollTop)popup.scrollTop=y;
+      if(y+items[index].offsetHeight>popup.scrollTop+popup.clientHeight)popup.scrollTop=y+items[index].offsetHeight-popup.clientHeight;
+    }
+    function place(){
+      const r=trigger.getBoundingClientRect(),d=dialog.getBoundingClientRect();
+      const left=r.left-d.left-dialog.clientLeft,top=r.top-d.top-dialog.clientTop;
+      const w=Math.min(dialog.clientWidth-20,Math.max(194,r.width));
+      const below=dialog.clientHeight-top-r.height-12,above=top-12;
+      popup.style.width=w+'px';
+      popup.style.left=Math.max(10,Math.min(dialog.clientWidth-w-10,root.dir==='rtl'?left+r.width-w:left))+'px';
+      const up=below<popup.scrollHeight+3&&above>below;
+      popup.style.maxHeight=Math.max(40,up?above:below)+'px';
+      popup.style.top=(up?top-popup.offsetHeight-4:top+r.height+4)+'px';
+      popup.dataset.side=up?'up':'down';
+    }
+    place();
+    focus(initialKey==='Home'?0:initialKey==='End'?items.length-1:index);
+    popup.onkeydown=e=>{
+      e.stopPropagation();
+      if(e.key==='Tab'){close(true);return}
+      if(e.key==='Escape'){e.preventDefault();close(true);return}
+      const pos={ArrowDown:index+1,ArrowUp:index-1,Home:0,End:items.length-1}[e.key];
+      if(Number.isInteger(pos)){e.preventDefault();focus(pos)}
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();items[index].click()}
+    };
+    dialog.addEventListener('pointerdown',e=>{if(!trigger.contains(e.target)&&!popup.contains(e.target))close()},{capture:true,signal});
+    dialog.addEventListener('close',()=>close(),{signal});
+    body.addEventListener('scroll',place,{passive:true,signal});
+    window.addEventListener('resize',place,{signal});
+  }
   function customize(){
     const box=open(tr('تخصيص الواجهة','Customize Interface'));
     const note=s=>node('p',box,s,'prefNote');
-    const commit=()=>{refresh();};
+    const commit=()=>refresh();
     function select(key,title,values){
-      const line=node('label',box,title,'prefLine');
-      const input=node('select',line);
-      for(const [v,ar,eng] of values)input.add(new Option(tr(ar,eng||v),v));
-      input.value=options[key]||values[0][0];
-      input.onchange=()=>{options[key]=input.value;commit()};
+      const line=node('div',box,null,'prefLine');
+      const titleEl=node('span',line,title);titleEl.id='choiceLabel-'+key;
+      const input=button(line,'',()=>showChoices(input,values,key,choose),'studioBtn choiceButton');
+      input.dataset.choiceKey=key;
+      input.setAttribute('aria-haspopup','listbox');
+      input.setAttribute('aria-expanded','false');
+      input.setAttribute('aria-labelledby',titleEl.id+' choiceValue-'+key);
+      const value=node('span',input);value.id='choiceValue-'+key;
+      node('span',input,'⌄','choiceArrow').setAttribute('aria-hidden','true');
+      function choose(row,save=true){
+        input.dataset.value=row[0];value.textContent=tr(row[1],row[2]||row[0]);
+        input.title=title+' · '+value.textContent;
+        if(save){options[key]=row[0];commit()}
+      }
+      choose(values.find(v=>v[0]===options[key])||values[0],false);
+      input.onkeydown=e=>{
+        if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+          e.preventDefault();e.stopPropagation();showChoices(input,values,key,choose,e.key);
+        }
+      };
     }
     function render(key){
+      closeChoices();
       box.replaceChildren();
       if(key==='Profiles'){
         note(tr('اختر توزيعاً جاهزاً لشريط التشغيل، ثم عدّل الأزرار من التبويبات الأخرى.','Choose a playback layout. Use the other tabs to adjust individual controls.'));

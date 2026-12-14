@@ -128,3 +128,24 @@ html #appShell #mediaStage:has(#videoFrame.is-fs-idle),html #appShell #mediaStag
 #appShell .mini-hud-controls-row{flex-wrap:wrap;justify-content:center;gap:5px}
 #appShell #miniPlayerHud #videoToolbar{background:#07151fe6;padding:3px}
 #appShell .mini-hud-btn{flex:none}
+
+#studioDialog .prefLine .choiceButton{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ width:clamp(156px,40%,248px);height:38px;max-width:60%;padding-inline:13px;
+ border:1px solid var(--border-strong);color:var(--text-primary);text-align:start
+}
+#studioDialog .choiceButton[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.choiceArrow{color:var(--accent);font:18px/1 sans-serif;transform:translateY(-2px)}
+.choiceButton[aria-expanded=true] .choiceArrow{transform:rotate(180deg)}
+#studioDialog .choiceList{
+ position:absolute;z-index:50;flex:none;box-sizing:border-box;display:grid;gap:2px;
+ padding:5px;background:var(--bg-surface-elevated);border:1px solid var(--accent-border);border-radius:13px;
+ box-shadow:0 9px 30px #0004;overflow-y:auto;overscroll-behavior:contain
+}
+#studioDialog .choiceList [role=option]{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;
+ text-align:start;border-radius:8px;min-height:37px;background:transparent;color:var(--text-primary)
+}
+#studioDialog .choiceList [aria-selected=true]{color:var(--accent)}
+#studioDialog .choiceList [aria-selected=true]:after{content:'✓'}
+#studioDialog .choiceList [role=option]:is(:hover,:focus){background:var(--accent-soft);outline:1px solid var(--accent-border)}
