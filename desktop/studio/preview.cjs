@@ -52,6 +52,7 @@ server.listen(0,'127.0.0.1',async()=>{
       const modal=ui.locator(settings?'#settingsModal':'#studioDialog');
       const x=ui.locator(settings?'#closeSettingsBtn':'.studioClose');
       await modal.waitFor({state:'visible'});
+      await modal.evaluate(async el=>await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.animationName==='enter').map(a=>a.finished)));
       const y=(await x.boundingBox()).y;
       await ui.locator(settings?'.settings-body':'.studioBody').evaluate(e=>e.scrollTop=e.scrollHeight);
       await page.waitForTimeout(100);
@@ -107,6 +108,7 @@ server.listen(0,'127.0.0.1',async()=>{
       await window.studioTestOpen([{fileUrl,kind:'audio',name:'Morning light.wav',artist:'Hamza Studio',album:'Sound tests',ext:'WAV',size:buf.byteLength,fullPath:'',key:'wav'}]);
     });
     await ui.locator('[data-choice=viz]').click();
+    await page.waitForTimeout(400);
     for(const i of [0,1,2,3,4,5,6,7,8,9,10,11]){
       await drawer('themes').click();
       await ui.locator('.studioGrid button').nth(i).click();
@@ -131,6 +133,6 @@ server.listen(0,'127.0.0.1',async()=>{
     await ui.locator('.studioGrid button').first().click();
     await require('./media-check.cjs')(page,ui);
     if(errors.length)throw errors[0];
-  }catch(err){console.error('StudioError',String(err));process.exitCode=1}
+  }catch(err){console.error('StudioError',err.stack);process.exitCode=1}
   finally{await browser?.close();server.close()}
 });
