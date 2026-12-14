@@ -80,7 +80,10 @@ export function studio(api){
     const body=node('div',dialog,null,'studioBody');
     return body;
   }
-  dialog.addEventListener('keydown',e=>e.stopPropagation());
+  dialog.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){e.preventDefault();dialog.close()}
+  });
   function action(parent,label,fn){return button(parent,label,()=>{dialog.close();fn()})}
   const options=read('layout',{});
   const groups={
@@ -349,7 +352,7 @@ export function studio(api){
   const watched=new Map();
   let frame=0;
   function queueMarquee(){
-    if(!frame)frame=queueMarquee();
+    if(!frame)frame=requestAnimationFrame(marquee);
   }
   const sizeObserver=new ResizeObserver(queueMarquee);
   function marquee(){
@@ -382,7 +385,7 @@ export function studio(api){
   let last;
   async function update(){
     const t=current();
-    requestAnimationFrame(marquee);
+    queueMarquee();
     if(last===t&&cover.src)return;
     last=t;root.style.removeProperty('--artTone');
     cover.src='./brand/hamza-icon.svg';
