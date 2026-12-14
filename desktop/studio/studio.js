@@ -26,6 +26,11 @@ function read(key,fallback){
 function write(key,value){localStorage.setItem('studio.'+key,JSON.stringify(value))}
 export function shell(active){
   const hide=()=>invoke('studio_hide');
+  document.addEventListener('pointerdown',()=>{
+    const doc=active()?.document;
+    doc?.querySelector('#studioDialog[open]')?.close();
+    doc?.querySelector('.modal-backdrop:not([hidden]) [id^="close"]')?.click();
+  },true);
   const b=button(null,'⇲',hide,'win-ctrl-btn');
   b.title='إخفاء بجوار الساعة · Minimize to tray';
   b.setAttribute('aria-label',b.title);
@@ -71,11 +76,25 @@ export function studio(api){
   const cover=node('img',null);cover.id='studioCover';cover.alt='';
   hero.prepend(cover);
   const dialog=node('dialog',document.body);dialog.id='studioDialog';
+  let outsidePress=false;
+  function isBackdrop(e){
+    if(e.target!==dialog)return false;
+    const r=dialog.getBoundingClientRect();
+    return e.clientX<r.left || e.clientX>=r.right || e.clientY<r.top || e.clientY>=r.bottom;
+  }
+  dialog.addEventListener('pointerdown',e=>{outsidePress=e.button===0&&isBackdrop(e)});
+  dialog.addEventListener('pointercancel',()=>{outsidePress=false});
+  dialog.addEventListener('click',e=>{
+    if(outsidePress&&isBackdrop(e)){e.stopPropagation();dialog.close()}
+    outsidePress=false;
+  });
   function open(title){
     dialog.replaceChildren();
     const bar=node('header',dialog);
     node('strong',bar,title);
-    button(bar,'×',()=>dialog.close());
+    dialog.setAttribute('aria-label',title);
+    const close=button(bar,'×',()=>dialog.close(),'btn-icon studioClose');
+    close.setAttribute('aria-label',close.title=tr('إغلاق','Close'));
     if(!dialog.open)dialog.showModal();
     const body=node('div',dialog,null,'studioBody');
     return body;
@@ -176,7 +195,7 @@ export function studio(api){
     select('density',tr('القائمة','Queue'),['comfortable','compact','detailed']);
     select('mini',tr('المصغر','Mini'),['standard','slim','large']);
     select('font',tr('الخط','Type'),['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']);
-    for(const [key,title,min,max,base,unit] of [['size','Icons',14,26,18,'px'],['gap','Spacing',2,16,6,'px'],['type','Title',16,40,28,'px'],['glow','Light',0,100,35,'%'],['opacity','Scene',0,100,18,'%']]){
+    for(const [key,title,min,max,base,unit] of [['size','Icons',14,26,18,'px'],['gap','Spacing',2,16,6,'px'],['type','Title',16,40,28,'px'],['glow','Light',0,100,35,'%'],['opacity','Scene',0,100,90,'%']]){
       const input=node('input',node('label',box,title));
       Object.assign(input,{type:'range',min,max,value:parseInt(options[key]??base)});
       input.oninput=()=>{options[key]=input.value+unit;refresh()};

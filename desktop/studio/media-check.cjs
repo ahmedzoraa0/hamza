@@ -61,18 +61,22 @@ module.exports=async function verify(page,ui){
      const name='This is a long track title for queue scrolling without any jumping or reverse motion.'+ext;
      const row={fileUrl:raw,name,fullPath:ext,kind:'video',ext,size:500000,folderPath:'test',key:name};
      await window.studioTestOpen([row,{...row,key:'z',name:'z.'+ext,fullPath:'z'}]);
-     let valid=false;
-     for(let i=0;i<100;i++){
-       await new Promise(r=>setTimeout(r,100));
-       if(p.videoWidth===320&&p.videoHeight===180&&p.currentTime>.12&&p.getVideoPlaybackQuality().totalVideoFrames>0){valid=true;break}
+     let valid=false,visible=false,painted=0,rect=p.getBoundingClientRect(),previous=-1;
+     const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+     for(let i=0;i<110;i++){
+       await new Promise(r=>setTimeout(r,95));
+       if(p.readyState<2||p.seeking||p.videoWidth!==320||p.videoHeight!==180||p.getVideoPlaybackQuality().totalVideoFrames===0)continue;
+       valid=true;
+       rect=p.getBoundingClientRect();
+       const hits=document.elementsFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+       ctx.drawImage(p,0,0,12,12);
+       const pixels=ctx.getImageData(0,0,12,12).data;
+       if(rect.width>100&&rect.height>100&&hits.includes(p)&&pixels.some((v,k)=>k%4!==3&&v>48)&&p.currentTime>previous+.04){
+         previous=p.currentTime;
+         if(++painted>=2){visible=true;break}
+       }
      }
-     const rect=p.getBoundingClientRect();
-     const hits=document.elementsFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
-     const ctx=document.createElement('canvas').getContext('2d');
-     if(valid)ctx.drawImage(p,0,0,12,12);
-     const pixels=ctx.getImageData(0,0,12,12).data;
-     const visible=rect.width>100&&rect.height>100&&hits.includes(p)&&pixels.some((v,k)=>k%4!==3&&v>48);
-     return {valid,visible,direct:p.currentSrc===raw,width:Math.round(rect.width),height:Math.round(rect.height),error:p.error?.message};
+     return {valid,visible,painted,direct:p.currentSrc===raw,width:Math.round(rect.width),height:Math.round(rect.height),error:p.error?.message};
    },{ext,mime:mime[ext]||'video/mp2t'});
    console.log('Frames',ext,JSON.stringify(result));
    if(result.valid&&result.visible)count++;
@@ -82,6 +86,10 @@ module.exports=async function verify(page,ui){
      await ui.locator('.track-row.is-active .studioTicker[data-repeat]').first().waitFor({timeout:4000});
      assert.equal(await ui.locator('.track-row:not(.is-active) .studioTicker[data-repeat]').count(),0);
      await page.screenshot({path:'captures/Queue.png'});
+     const timing=await ui.locator('.track-row.is-active .studioTicker').evaluate(t=>{
+       const css=getComputedStyle(t);return [css.animationDirection,css.animationTimingFunction,css.animationIterationCount,parseFloat(css.animationDuration)]});
+     assert.deepEqual(timing.slice(0,3),['normal','linear','infinite']);assert.ok(timing[3]>8);
+     console.log('Continuous title',timing);
      await ui.locator('[data-drawer="queue"].studioBtn').click();
      await ui.locator('#langToggleBtn').click();
      assert.equal(await ui.locator('#resumeBanner').isVisible(),false);
@@ -89,5 +97,16 @@ module.exports=async function verify(page,ui){
  }
  console.log('DecodedVideo',count,'of',exts.length);
  assert.equal(count,exts.length);
- assert.ok(count>=15);
+ assert.equal(count,16);
+ await page.reload();
+ await ui.locator('.studioRail').waitFor();
+ const resume=ui.locator('#resumeBanner');
+ await resume.waitFor({state:'visible',timeout:5000});
+ const before=await ui.locator('#mediaStage').boundingBox();
+ await ui.locator('#dismissResumeBtn').click();
+ await ui.locator('#langToggleBtn').click();
+ await body.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))});
+ assert.equal(await resume.isVisible(),false);
+ assert.deepEqual(await ui.locator('#mediaStage').boundingBox(),before);
+ console.log('Resume once and overlay size passed');
 };

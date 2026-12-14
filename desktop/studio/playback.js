@@ -19,9 +19,10 @@ export function beginPlayback(track,player,source,autoPlay,startTime,current,not
     stop();
     if(!owns(session)||session.busy||player.paused||player.ended||player.seeking||document.hidden)return;
     const quality=player.getVideoPlaybackQuality?.();
-    const decoded=quality?.totalVideoFrames??player.webkitDecodedFrameCount;
+    const decoded=quality?quality.totalVideoFrames-quality.droppedVideoFrames:player.webkitDecodedFrameCount;
     if(player.videoWidth>0 && player.videoHeight>0 && (decoded===undefined||decoded>0))session.firstFrame=true;
-    if(!session.firstFrame && (player.readyState>=2||session.elapsed>=8000)){
+    if(!session.firstFrame && ((!player.videoWidth&&player.readyState>=2)||(player.readyState>=2&&session.elapsed>=2000)||session.elapsed>=8000)){
+      if(session.level>=2){notify(msg('تعذّر عرض الصورة لهذا الملف','No video frames available for this file'));return}
       void recoverPlayback(track,'picture');return;
     }
     if(!session.verifiedAudio && session.firstFrame && player.webkitAudioDecodedByteCount===0 && !player.muted && player.currentTime>2){
@@ -67,8 +68,10 @@ export async function recoverPlayback(track,reason='error'){
     cache.set(track,url);
     s.firstFrame=false;s.verifiedAudio=false;s.busy=false;s.source=url;
     player.src=url;
+    if(pos>0)player.addEventListener('loadedmetadata',()=>{
+      if(owns(s))player.currentTime=Number.isFinite(player.duration)?Math.min(pos,Math.max(0,player.duration-.25)):pos;
+    },{once:true,signal:s.abort.signal});
     player.load();
-    if(pos>0)player.currentTime=pos;
     if(resume)await player.play().catch(()=>{});
     return true;
   }catch(err){
