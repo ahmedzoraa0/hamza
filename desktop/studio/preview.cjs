@@ -6,12 +6,22 @@ const server=require('node:http').createServer((req,res)=>{
   const dest=path.resolve(base,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
   if(!dest.startsWith(base+path.sep)||!fs.existsSync(dest)||!fs.statSync(dest).isFile()){res.writeHead(404);return res.end()}
   res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(dest)]||'application/octet-stream');
+  // Fixture access is injected only in memory on this loopback test server.
+  if(url.pathname==='/js/app/player-app.js'){
+    return res.end(fs.readFileSync(dest,'utf8').replace('      init().then(()=>studio(',`
+      window.studioTestOpen=rows=>{
+        const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
+        state.videoDisplayMode='audio';
+        return applyLoadedTracks(tracks,subMap,'fixtures','input',{autoPlay:true,restoreSavedPosition:false})
+      };
+      init().then(()=>studio(`));
+  }
   fs.createReadStream(dest).pipe(res);
 });
 server.listen(0,'127.0.0.1',async()=>{
   let browser;
   try{
-    browser=await chromium.launch({channel:'msedge',headless:true});
+    browser=await chromium.launch({channel:'msedge',headless:true,args:['--autoplay-policy=no-user-gesture-required']});
     const page=await browser.newPage({viewport:{width:1280,height:800}});
     page.on('pageerror',err=>console.error('StudioError',err.stack));
     await page.goto('http://127.0.0.1:'+server.address().port);
@@ -28,7 +38,28 @@ server.listen(0,'127.0.0.1',async()=>{
         if(b.y<0||b.h<16||b.y+b.h>bounds['dock-controls'].y)throw Error('Stage outside viewport: '+key);
       }
     }
+    const assert=require('node:assert/strict');
+    const drawer=key=>ui.locator('.studioRail [data-drawer="'+key+'"]');
     await capture('Home');
+    const stage=ui.locator('#mediaStage');
+    const full=await stage.boundingBox();
+    for(const key of ['queue','saved','library','favorites']){
+      await drawer(key).click();
+      const pane=await ui.locator('#sidebarPane').boundingBox();
+      assert.ok(pane&&pane.x<120&&(await stage.boundingBox()).x>pane.x);
+      assert.equal(await ui.locator('.sidebar-top-tabs').isVisible(),false);
+      assert.equal(await ui.locator('#sidebarPane').getAttribute('data-drawer'),key);
+      assert.equal(await ui.locator('.sidebar-panel:visible').count(),1);
+      await drawer(key).click();
+      assert.equal((await stage.boundingBox()).width,full.width);
+    }
+    console.log('Drawer toggles and expansion passed');
+    await ui.locator('.studioMore').click();
+    assert.equal(await ui.locator('#studioDialog input[type=search]').count(),0);
+    await page.keyboard.press('Escape');
+    await ui.locator('.studioSearch').click();
+    await ui.locator('#studioDialog input').fill('customize');
+    await page.keyboard.press('Escape');
     await ui.locator('#langToggleBtn').click({timeout:5000});
     await capture('Language');
     await ui.locator('.studioRail button').last().click({timeout:5000});
@@ -41,6 +72,20 @@ server.listen(0,'127.0.0.1',async()=>{
     await capture('Lyrics');
     await page.setViewportSize({width:800,height:580});
     await capture('Small');
+    await ui.locator('#lyricsCloseBtn').click({timeout:3500});
+    await page.setViewportSize({width:1280,height:800});
+    await ui.locator('#langToggleBtn').click();
+    for(const i of [0,1,2,3,4,5,6,7,8,9,10,11]){
+      await drawer('themes').click();
+      await ui.locator('.studioGrid button').nth(i).click();
+      await page.waitForTimeout(230);
+      const key=await ui.locator('html').getAttribute('data-skin')||'foliage';
+      await page.screenshot({path:'captures/Theme-'+key+'.png'});
+      console.log('Skin',key);
+    }
+    await drawer('themes').click();
+    await ui.locator('.studioGrid button').first().click();
+    await require('./media-check.cjs')(page,ui);
   }catch(err){console.error('StudioError',String(err));process.exitCode=1}
   finally{await browser?.close();server.close()}
 });

@@ -1,0 +1,93 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const dir=path.resolve('samples');
+const exe=path.resolve('compat-check.exe');
+function fixtures(){
+  fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync('check.rs',`
+#[path="studio/compat.rs"] mod compat;
+use std::path::Path;
+fn main(){
+ let args=std::env::args().collect::<Vec<_>>();
+ compat::prepare(Path::new("."),Path::new(&args[1]),Path::new(&args[2]),&args[3]).unwrap();
+}`);
+  execFileSync('rustc',['--edition=2021','check.rs','-o',exe]);
+  const cases={
+    mp4:'libx264 aac',webm:'libvpx libopus',mkv:'mpeg4 aac',mov:'libx264 aac',m4v:'libx264 aac',
+    avi:'mpeg4 mp3',ogv:'libtheora libvorbis','3gp':'libx264 aac','3g2':'libx264 aac',
+    ts:'libx264 aac',mts:'libx264 aac',m2ts:'libx264 aac',flv:'flv aac',wmv:'wmv2 wmav2',
+    mpg:'mpeg2video mp2',mpeg:'mpeg1video mp2'
+  };
+  for(const [ext,codecs] of Object.entries(cases)){
+    const [video,audio]=codecs.split(' ');
+    const extra=['ts','mts','m2ts'].includes(ext)?['-f','mpegts']:ext==='m4v'?['-f','mp4']:[];
+    try{
+      execFileSync(path.resolve('ffmpeg.exe'),['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','4','-c:v',video,'-pix_fmt','yuv420p','-c:a',audio,...extra,path.join(dir,'sample.'+ext)]);
+    }catch(err){console.log('UnavailableFixture',ext,err.stderr?.toString().slice(-180));delete cases[ext]}
+  }
+  return Object.keys(cases);
+}
+module.exports=async function verify(page,ui){
+ const exts=fixtures();
+ const out=path.join(dir,'converted.mp4');
+ await page.exposeFunction('prepareMedia',({path:name,action})=>{
+   assert.ok(exts.includes(name));
+   const input=path.join(dir,'sample.'+name);
+   if(action==='info')return execFileSync(path.resolve('ffprobe.exe'),['-v','error','-show_streams','-of','json',input],{encoding:'utf8'});
+   if(action==='original')return fs.readFileSync(input).toString('base64');
+   assert.ok(['sound','convert','encode'].includes(action));
+   if(fs.existsSync(out))fs.unlinkSync(out);
+   execFileSync(exe,[input,out,action],{timeout:30000});
+   console.log('Compatibility',name,action);
+   return fs.readFileSync(out).toString('base64');
+ });
+ const body=ui.locator('body');
+ await body.evaluate(()=>{
+   window.sampleUrl=async(args,mime)=>{
+     const raw=atob(await window.prepareMedia(args));
+     const data=Uint8Array.from(raw,c=>c.charCodeAt(0));
+     return URL.createObjectURL(new Blob([data],{type:mime}));
+   };
+   window.__TAURI__={core:{invoke:(cmd,args)=>args.action==='info'?window.prepareMedia(args):window.sampleUrl(args,'video/mp4')}};
+ });
+ const mime={webm:'video/webm',mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',mkv:'video/x-matroska',avi:'video/x-msvideo',ogv:'video/ogg','3gp':'video/3gpp','3g2':'video/3gpp2',flv:'video/x-flv',wmv:'video/x-ms-wmv',mpg:'video/mpeg',mpeg:'video/mpeg'};
+ let count=0;
+ for(const ext of exts){
+   const result=await body.evaluate(async(el,{ext,mime})=>{
+     const p=document.getElementById('mediaEngine');
+     const raw=await window.sampleUrl({path:ext,action:'original'},mime);
+     const name='This is a long track title for queue scrolling without any jumping or reverse motion.'+ext;
+     const row={fileUrl:raw,name,fullPath:ext,kind:'video',ext,size:500000,folderPath:'test',key:name};
+     await window.studioTestOpen([row,{...row,key:'z',name:'z.'+ext,fullPath:'z'}]);
+     let valid=false;
+     for(let i=0;i<100;i++){
+       await new Promise(r=>setTimeout(r,100));
+       if(p.videoWidth===320&&p.videoHeight===180&&p.currentTime>.12&&p.getVideoPlaybackQuality().totalVideoFrames>0){valid=true;break}
+     }
+     const rect=p.getBoundingClientRect();
+     const hits=document.elementsFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+     const ctx=document.createElement('canvas').getContext('2d');
+     if(valid)ctx.drawImage(p,0,0,12,12);
+     const pixels=ctx.getImageData(0,0,12,12).data;
+     const visible=rect.width>100&&rect.height>100&&hits.includes(p)&&pixels.some((v,k)=>k%4!==3&&v>48);
+     return {valid,visible,direct:p.currentSrc===raw,width:Math.round(rect.width),height:Math.round(rect.height),error:p.error?.message};
+   },{ext,mime:mime[ext]||'video/mp2t'});
+   console.log('Frames',ext,JSON.stringify(result));
+   if(result.valid&&result.visible)count++;
+   if(ext==='mp4'){
+     await page.screenshot({path:'captures/Video.png'});
+     await ui.locator('[data-drawer="queue"].studioBtn').click();
+     await ui.locator('.track-row.is-active .studioTicker[data-repeat]').first().waitFor({timeout:4000});
+     assert.equal(await ui.locator('.track-row:not(.is-active) .studioTicker[data-repeat]').count(),0);
+     await page.screenshot({path:'captures/Queue.png'});
+     await ui.locator('[data-drawer="queue"].studioBtn').click();
+     await ui.locator('#langToggleBtn').click();
+     assert.equal(await ui.locator('#resumeBanner').isVisible(),false);
+   }
+ }
+ console.log('DecodedVideo',count,'of',exts.length);
+ assert.equal(count,exts.length);
+ assert.ok(count>=15);
+};
