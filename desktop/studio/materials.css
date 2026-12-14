@@ -150,3 +150,8 @@ html[data-theme=light] #appShell #ornament:after{background:linear-gradient(tran
 }
 .modal-card>:is(.modal-header,.sub-modal-header) button[id^=close]{flex-shrink:0}
 .settings-body{min-height:0;overscroll-behavior:contain}
+
+/* Respect the playback mode even when the base button style uses inline-flex. */
+#appShell #showVideoBtn[hidden],#appShell .btn[hidden],#appShell .btn-icon[hidden]{display:none!important}
+#appShell .audio-stage-actions:has(#showVideoBtn[hidden]){display:none}
+#sidebarPane[data-drawer=favorites] #panelQueue .playlist-header-actions{display:none}
