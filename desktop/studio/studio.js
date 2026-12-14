@@ -51,29 +51,14 @@ async function restoreOnce(bridge,paths){
   for(let i=0;i<paths.length;i+=900)entries.push(...((await bridge.inspectPaths(paths.slice(i,i+900)))?.entries||[]));
   return {entries};
 }
-const attempts=new WeakSet();
-export async function convert(track,player,current,notify){
-  if(attempts.has(track))return false;
-  attempts.add(track);
-  const pos=player.currentTime||0;
-  notify(tr('جاري تجهيز نسخة متوافقة…','Preparing compatible playback…'));
-  try{
-    const url=await media(track.fullPath,'convert');
-    if(current()!==track)return true;
-    track.fileUrl=url;
-    player.src=url;
-    player.currentTime=pos;
-    await player.play();
-    return true;
-  }catch{attempts.delete(track);return false}
-}
+import {drawWorld} from './scenes.js';
 function paint(){
   function apply(){
     const w=worlds.find(w=>w.id===root.dataset.skin)||worlds[0];
     root.style.setProperty('--tone',w.color);
     root.style.setProperty('--round',['minecraft','retro95','roblox'].includes(w.id)?'3px':w.id==='lego'?'10px':'22px');
     const art=$('ornament');
-    if(art)art.innerHTML='<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">'+Array.from({length:32},(_,i)=>'<path transform="translate('+((i%8)*86-25)+' '+(Math.floor(i/8)*122-23)+') scale(.85)" d="'+w.path+'"/>').join('')+'</svg>';
+    if(art)drawWorld(art,w.id);
   }
   apply();
   new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:['data-skin']});
@@ -126,7 +111,7 @@ export function studio(api){
         item.style.order=order.indexOf(id);
       }
     }
-    for(const key of ['mode','density','side','lyrics','mini'])root.dataset[key]=options[key]||({mode:'art',lyrics:'side'})[key]||'';
+    for(const key of ['mode','density','lyrics','mini'])root.dataset[key]=options[key]||({mode:'art',lyrics:'side'})[key]||'';
     for(const key of ['size','gap','type','glow','opacity'])root.style.setProperty('--studio-'+key,options[key]||'');
     root.classList.toggle('quiet',!!options.quiet);
     root.classList.toggle('adaptive',!!options.adaptive);
@@ -138,12 +123,12 @@ export function studio(api){
   const modes=node('div',stage,null,'studioModes');
   function display(mode){
     if(mode==='lyrics'){if($('lyricsPanel').hidden)$('lyricsToggleBtn').click();return}
-    options.mode=mode;refresh();
+    options.mode=mode;refresh();if(mode==='viz')api.setVizMode('spectrum');
   }
   function setLyrics(value){options.lyrics=value;refresh();display('lyrics')}
   function modesUI(){
     modes.replaceChildren();
-    for(const [key,ar,en] of [['art','الغلاف','Artwork'],['viz','الموجات','Visualizer'],['ambient','المشهد','Ambient'],['lyrics','الكلمات','Lyrics']])
+    for(const [key,ar,en] of [['art','الغلاف','Artwork'],['viz','الموجات','Visualizer'],['ambient','المشهد','Ambient']])
       button(modes,tr(ar,en),()=>display(key)).dataset.choice=key;
     button(modes,'ⓘ',details);
   }
@@ -187,7 +172,6 @@ export function studio(api){
     }
     select('density',tr('القائمة','Queue'),['comfortable','compact','detailed']);
     select('mini',tr('المصغر','Mini'),['standard','slim','large']);
-    select('side',tr('مكان القائمة','Sidebar'),['default','left','right']);
     select('font',tr('الخط','Type'),['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']);
     for(const [key,title,min,max,base,unit] of [['size','Icons',14,26,18,'px'],['gap','Spacing',2,16,6,'px'],['type','Title',16,40,28,'px'],['glow','Light',0,100,35,'%'],['opacity','Scene',0,100,18,'%']]){
       const input=node('input',node('label',box,title));
@@ -235,7 +219,7 @@ export function studio(api){
     const grid=node('div',box,null,'studioGrid');
     const original=state.skin;
     for(const w of worlds){
-      const b=action(grid,tr(w.nameAr,w.nameEn),()=>applySkin(w.id));
+      const b=action(grid,tr(w.nameAr,w.nameEn),()=>{applySkin(w.id);if(options.mode==='viz')api.setVizMode('spectrum')});
       b.style.color=w.color;
       const badge=node('span',null);
       badge.innerHTML='<svg viewBox="0 0 100 100"><path d="'+w.path+'"/></svg>';
@@ -248,35 +232,44 @@ export function studio(api){
   for(const id of ['openThemesQuickBtn','setOpenThemesBtn']){
     $(id)?.addEventListener('click',e=>{e.stopImmediatePropagation();themes()},true)
   }
-  const commands=()=>[
-    ['تخصيص الواجهة · Customize Interface',customize],
-    ['السمات · Themes',themes],['تفاصيل · File info',details],
-    ['تركيز · Focus',()=>toggle('focus')],['سينما · Cinema',()=>toggle('cinema')],
-    ['كلمات · Lyrics',()=>display('lyrics')],['تجهيز نسخة متوافقة · Compatible playback',()=>{const t=current();if(t?.fullPath)convert(t,player,current,showInfo)}],
-    ['فصل القائمة · Float queue',()=>detach('sidebarPane')],['فصل الكلمات · Float lyrics',()=>detach('lyricsPanel')],
-    ...groups.Main.map(id=>[label(id),()=>$(id).click()]),
-    ...all('#menuBar [data-cmd]').map(b=>[b.innerText||b.textContent,()=>b.click()]),
-    ...worlds.map(w=>[w.nameAr+' · '+w.nameEn,()=>applySkin(w.id)])
-  ];
   function palette(){
-    const box=open(tr('الأوامر','Commands'));
-    const search=node('input',box);search.placeholder=tr('ابحث عن أمر أو مقطع','Search commands and tracks');
+    const box=open(tr('بحث','Search'));
+    const input=node('input',box);input.type='search';
+    input.placeholder=tr('ابحث في المقاطع والأوامر','Search tracks and commands');
     const list=node('div',box,null,'studioList');
     function results(){
       list.replaceChildren();
-      const term=search.value.trim().toLowerCase();
-      const rows=commands();
-      if(term)for(const t of state.allTracks)rows.push([t.displayName+' '+(t.artist||''),()=>api.loadTrackByKey(t.key,{autoPlay:true})]);
-      for(const [name,fn] of rows.filter(([s])=>s.toLowerCase().includes(term)).slice(0,60))action(list,name,fn);
+      const term=input.value.trim().toLowerCase();
+      if(!term){node('small',list,tr('اكتب اسم ملف أو أمر','Type a track or command name'));return}
+      let total=0;
+      function section(name,rows){
+        if(!rows.length)return;
+        node('strong',list,name);
+        for(const [title,fn] of rows){action(list,title,fn);total++}
+      }
+      const matches=[];
+      for(const t of state.allTracks){
+        if([t.displayName,t.name,t.album,t.artist].join(' ').toLowerCase().includes(term))matches.push([t.displayName,()=>api.loadTrackByKey(t.key,{autoPlay:true})]);
+        if(matches.length===20)break;
+      }
+      section(tr('المقاطع','Tracks'),matches);
+      const seen=new Set(),items=[];
+      for(const b of all('#menuBar [data-cmd],#menuBar [data-studio]')){
+        const title=(b.querySelector('.menu-action-label')||b).textContent.trim();
+        if(!title||seen.has(title)||b.disabled||b.hidden||!title.toLowerCase().includes(term))continue;
+        seen.add(title);items.push([title,()=>b.click()]);
+      }
+      section(tr('الأوامر','Commands'),items);
+      if(!total)node('small',list,tr('لا توجد نتائج','No results'));
     }
-    search.oninput=results;
-    search.onkeydown=e=>{if(e.key==='Enter')list.firstChild?.click()};
-    results();search.focus();
+    input.oninput=results;
+    input.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click()};
+    results();input.focus();
   }
   function detach(id){
     const pane=$(id);
     if(!pane||pane.classList.contains('detached'))return;
-    if(id==='lyricsPanel')display('lyrics');else panel(state.sidebarTab);
+    if(id==='lyricsPanel')display('lyrics');else if(state.sidebarHidden)api.toggleSidebar();
     const anchor=document.createComment('dock');
     pane.before(anchor);$('appShell').append(pane);pane.classList.add('detached');
     if(id==='sidebarPane')root.classList.add('looseQueue');
@@ -302,10 +295,37 @@ export function studio(api){
     };
   }
   const view=q('[data-i18n="menuView"]').nextElementSibling;
-  for(const [name,fn] of commands().slice(0,5).reverse())view.prepend(button(null,name,fn,'menu-action'));
-  q('[data-cmd="open-themes"]').addEventListener('click',e=>{e.stopImmediatePropagation();themes()},true);
-  const more=button(q('.dock-right'),'•••',palette);more.title='Ctrl + K';
-  button(q('.topbar-right'),'⌕  Ctrl K',palette);
+  const viewItems=[
+    ['تخصيص الواجهة','Customize Interface',customize],['تفاصيل الملف','File information',details],
+    ['وضع التركيز','Focus mode',()=>toggle('focus')],['وضع السينما','Cinema mode',()=>toggle('cinema')],
+    ['فصل القائمة','Float queue',()=>detach('sidebarPane')],['فصل الكلمات','Float lyrics',()=>detach('lyricsPanel')]
+  ];
+  const extra=viewItems.map(([ar,en,fn])=>{
+    const b=button(null,tr(ar,en),()=>{api.closeAllMenus();fn()},'menu-action');b.dataset.studio=en;return b
+  });
+  view.prepend(...extra);
+  q('#menuBar [data-cmd="open-themes"]').addEventListener('click',e=>{e.stopImmediatePropagation();api.closeAllMenus();themes()},true);
+  const lookup=button(q('.topbar-right'),'',palette,'btn-icon studioSearch');
+  lookup.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg>';
+  const more=button(q('.dock-right'),'•••',()=>{
+    const box=open(tr('أدوات التشغيل','Playback controls'));
+    const list=node('div',box,null,'studioList');
+    for(const [id,ar,en] of [
+      ['shuffleBtn','تشغيل عشوائي','Shuffle'],['repeatBtn','تكرار','Repeat'],['speedCycleBtn','سرعة التشغيل','Playback speed'],
+      ['abLoopBtn','تكرار جزء','A–B loop'],['eqToggleBtn','معادل الصوت','Equalizer'],['addBookmarkBtn','إضافة علامة','Add bookmark'],
+      ['audioOutputBtn','مخرج الصوت','Audio output'],['dockFullscreenBtn','ملء الشاشة','Fullscreen']
+    ]){
+      const b=$(id);if(!b||!b.classList.contains('studioHidden'))continue;
+      action(list,tr(ar,en),()=>b.click()).disabled=b.disabled;
+    }
+    if(!list.childElementCount)node('small',box,tr('كل أدوات التشغيل ظاهرة','All playback controls are on the bar'));
+  },'btn-icon studioMore');
+  function labels(){
+    extra.forEach((b,i)=>{b.title=b.textContent=tr(...viewItems[i])});
+    lookup.title=tr('بحث','Search');more.title=tr('أدوات التشغيل','Playback controls');
+    for(const b of [lookup,more])b.setAttribute('aria-label',b.title);
+  }
+  labels();new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:['lang']});
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();e.stopImmediatePropagation();palette()}
     if(e.key==='Escape'&&!dialog.open&&(options.focus||options.cinema)){options.focus=options.cinema=false;refresh()}
@@ -316,8 +336,7 @@ export function studio(api){
     node('small',home,'HAMZA   /   02');
     node('h1',home,tr('أهلاً بيك في همزة','Welcome to Hamza'));
     const row=node('div',home,null,'studioRow');
-    for(const id of ['openFilesBtn','openFolderBtn','tabLibraryBtn','tabSavedBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
-    if(state.savedSession?.trackName)button(home,tr('كمّل الاستماع · ','Resume · ')+state.savedSession.trackName,api.handleResumeLastSession);
+    for(const id of ['openFilesBtn','openFolderBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
     const recent=node('div',home,null,'studioRow');
     for(const h of (api.library()?.historyManager?.getEntries()||[]).filter(x=>x.fullPath).slice(0,3))
       button(recent,h.title||h.name,()=>api.reopen?.([h.fullPath],{startTime:h.currentTime||0}));
@@ -326,19 +345,40 @@ export function studio(api){
   welcome();
   new MutationObserver(welcome).observe(root,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('storage',e=>{if(e.key==='aaz_media_player_state_v4'&&!current())welcome()});
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const watched=new Map();
+  let frame=0;
+  function queueMarquee(){
+    if(!frame)frame=queueMarquee();
+  }
+  const sizeObserver=new ResizeObserver(queueMarquee);
   function marquee(){
-    for(const el of [$('trackTitle'),...all('.track-row.is-active .track-name')]){
-      el.getAnimations().forEach(a=>a.cancel());
-      el.dir='auto';
-      const d=el.scrollWidth-el.clientWidth;
-      if(d>2&&!options.quiet&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        const end=el.matches(':dir(rtl)')?d:-d;
-        el.animate([{transform:'none',offset:.12},{transform:'translateX('+end+'px)',offset:.88}],{duration:Math.max(4600,d*35),iterations:Infinity,direction:'alternate',fill:'both'});
+    frame=0;
+    const targets=new Set([$('trackTitle'),...all('#playlistList .track-row.is-active .track-name')]);
+    for(const [el,loop] of watched){
+      if(targets.has(el)&&el.firstChild===loop)continue;
+      sizeObserver.unobserve(el);watched.delete(el);
+      if(el.isConnected&&el.firstChild===loop)el.textContent=loop.textContent;
+    }
+    for(const el of targets){
+      let loop=watched.get(el);
+      if(!loop){
+        loop=node('span',null,el.textContent,'studioTicker');
+        loop.dir='auto';el.dir='auto';el.replaceChildren(loop);
+        watched.set(el,loop);sizeObserver.observe(el);
       }
+      const width=loop.getBoundingClientRect().width;
+      const scroll=!reduce.matches&&!options.quiet&&el.clientWidth>0&&width>el.clientWidth+2;
+      if(scroll){
+        loop.dataset.repeat=loop.textContent;
+        loop.style.animationDuration=((width+44)/23).toFixed(2)+'s';
+      }else delete loop.dataset.repeat;
     }
   }
-  new ResizeObserver(marquee).observe(hero);
-  new MutationObserver(marquee).observe($('playlistList'),{childList:true});
+  reduce.addEventListener('change',queueMarquee);
+  new MutationObserver(queueMarquee).observe($('playlistList'),{childList:true,subtree:true,attributes:true,attributeFilter:['aria-selected']});
+  new MutationObserver(queueMarquee).observe(root,{attributes:true,attributeFilter:['class','dir']});
+  document.fonts.ready.then(queueMarquee);
   let last;
   async function update(){
     const t=current();
@@ -389,23 +429,48 @@ export function studio(api){
     ['M3 4H21M3 12H21M3 20H14','القائمة','Queue',()=>panel('queue')],
     ['M5 3H19V21L12 16L5 21Z','المحفوظات','Saved',()=>panel('saved')],
     ['M3 4V20M8 4V20M13 4V20M17 4L21 20','المكتبة','Library',()=>panel('library')],
-    ['M12 2L15 9L22 9L17 14L19 21L12 17L5 21L7 14L2 9L9 9Z','المفضلة','Favorites',()=>{panel('queue');api.setPlaylistMode('starred')}],
-    ['M4 4H20V16H11L6 21V16H4ZM8 9H16M8 12H13','الكلمات','Lyrics',()=>display('lyrics')],
+    ['M12 2L15 9L22 9L17 14L19 21L12 17L5 21L7 14L2 9L9 9Z','المفضلة','Favorites',()=>panel('favorites')],
+    ['M4 4H20V16H11L6 21V16H4ZM8 9H16M8 12H13','الكلمات','Lyrics',()=>$('lyricsToggleBtn').click()],
     ['M3 12A9 9 0 1 1 12 21Q7 21 10 16Q12 12 3 12ZM8 8H9M13 6H14M17 10H18','السمات','Themes',themes],
     ['M3 6H7M11 6H21M3 17H13M17 17H21M7 3H11V9H7ZM13 14H17V20H13Z','تخصيص','Customize',customize]
   ];
-  function panel(key){
-    if(state.sidebarHidden)api.toggleSidebar();
-    options.focus=options.cinema=false;refresh();api.switchSidebarTab(key);
+  const pane=$('sidebarPane');
+  const drawerKeys=['queue','saved','library','favorites','lyrics','themes','customize'];
+  const activeDrawer=()=>state.sidebarHidden?'':state.studioFavorites?'favorites':state.sidebarTab;
+  function syncDrawer(){
+    if(state.sidebarHidden||state.sidebarTab!=='queue')state.studioFavorites=false;
+    pane.dataset.drawer=activeDrawer();
+    for(const b of rail.querySelectorAll('button')){
+      const id=b.dataset.drawer;
+      if(drawerKeys.indexOf(id)<4)b.setAttribute('aria-expanded',String(id===activeDrawer()));
+    }
   }
+  state.onDrawerChange=syncDrawer;
+  function panel(key){
+    if(key===activeDrawer()){api.toggleSidebar();return}
+    options.focus=options.cinema=false;
+    if(state.sidebarHidden)api.toggleSidebar();
+    state.studioFavorites=key==='favorites';
+    if(['queue','favorites'].includes(key)){
+      state.searchQuery='';$('searchInput').value='';
+      if(state.playlistMode==='starred')api.setPlaylistMode('all');
+    }
+    api.switchSidebarTab(state.studioFavorites?'queue':key);
+    api.updatePlaylistHeader();api.renderPlaylist();refresh();syncDrawer();
+  }
+  if(!state.sidebarHidden)api.toggleSidebar();
+  if(state.playlistMode==='starred')api.setPlaylistMode('all');
   function drawRail(){
     rail.replaceChildren();
     for(const [path,ar,en,fn] of navigation){
       const b=button(rail,tr(ar,en),fn);
+      b.dataset.drawer=drawerKeys[rail.childElementCount-1];
+      if(rail.childElementCount<=4)b.setAttribute('aria-controls','sidebarPane');
       const mark=node('span',null);
       mark.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
       b.prepend(mark);
     }
+    syncDrawer();
   }
   drawRail();
   new MutationObserver(drawRail).observe(root,{attributes:true,attributeFilter:['lang']});
@@ -436,16 +501,6 @@ export function studio(api){
       waveform.hidden=false;
     }catch{}
   }
-  const checked=new WeakSet();
-  player.addEventListener('timeupdate',async()=>{
-    if(!player.videoWidth||player.currentTime<3||player.webkitAudioDecodedByteCount!==0||player.muted||player.paused)return;
-    const t=current();if(!t?.fullPath||checked.has(t)||attempts.has(t))return;
-    checked.add(t);
-    try{
-      const info=JSON.parse(await media(t.fullPath,'info'));
-      if(t===current()&&player.webkitAudioDecodedByteCount===0&&info.streams?.some(s=>s.codec_type==='audio')&&confirm(tr('تعذر فك الصوت. تجهيز نسخة متوافقة؟','No decoded audio. Prepare compatible playback?')))await convert(t,player,current,showInfo);
-    }catch{}
-  });
   player.addEventListener('loadedmetadata',wave);
   player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});
   waveform.hidden=true;

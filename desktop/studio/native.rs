@@ -1,4 +1,5 @@
 use super::*;
+#[path="compat.rs"] mod compat;
 use std::os::windows::process::CommandExt;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent, MouseButton, MouseButtonState};
@@ -80,7 +81,7 @@ pub fn restore(state: &AppState) {
 
 #[tauri::command]
 pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,action:String) -> Result<String,String> {
-    if !matches!(action.as_str(),"info"|"convert"|"reveal") {return Err("Unsupported action".into())}
+    if !matches!(action.as_str(),"info"|"convert"|"reveal"|"audio"|"encode"|"sound") {return Err("Unsupported action".into())}
     let source = {
         let files = state.authorized_files.lock().map_err(|e|e.to_string())?;
         let dirs = state.authorized_dirs.lock().map_err(|e|e.to_string())?;
@@ -94,7 +95,7 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
     let tool = if action=="info" {"ffprobe.exe"} else {"ffmpeg.exe"};
     let binary = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name(tool);
     let (result,output) = tauri::async_runtime::spawn_blocking(move || -> Result<(String,Option<PathBuf>),String> {
-        let mut cmd=Command::new(binary);
+        let mut cmd=Command::new(&binary);
         cmd.creation_flags(0x08000000).args(["-v","error","-protocol_whitelist","file"]);
         if action=="info" {
             let data=cmd.args(["-show_format","-show_streams","-show_chapters","-of","json"]).arg(source).output().map_err(|e|e.to_string())?;
@@ -104,10 +105,7 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
         let mut nonce=[0u8;16];
         getrandom::getrandom(&mut nonce).map_err(|e|e.to_string())?;
         let dest=folder.join(format!("transcode-{:032x}.mp4",u128::from_le_bytes(nonce)));
-        let status=cmd.args(["-nostdin","-n","-i"]).arg(source)
-            .args(["-map","0:V:0?","-map","0:a:0?","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k"])
-            .arg(&dest).status().map_err(|e|e.to_string())?;
-        if !status.success() {let _=fs::remove_file(dest);return Err("Conversion failed".into())}
+        compat::prepare(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action)?;
         Ok((build_media_url(&dest),Some(dest)))
     }).await.map_err(|e|e.to_string())??;
     if let Some(file)=output {authorize_file_path(&state,&file);}

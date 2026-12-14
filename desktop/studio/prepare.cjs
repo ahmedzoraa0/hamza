@@ -11,7 +11,7 @@ function edit(file, changes) {
   fs.writeFileSync(file,s);
 }
 const conf=require('../src-tauri/tauri.conf.json');
-conf.version='2.0.0';
+conf.version='2.0.1';
 conf.identifier='com.aaz.player.studio';
 conf.productName='Hamza Studio Preview';
 delete conf.bundle.fileAssociations;
@@ -20,9 +20,11 @@ conf.bundle.resources={'../ffmpeg.exe':'ffmpeg.exe','../ffprobe.exe':'ffprobe.ex
 conf.app.security.csp=conf.app.security.csp.replace('connect-src ', 'connect-src https://lrclib.net ');
 fs.writeFileSync('src-tauri/tauri.conf.json',JSON.stringify(conf,null,2));
 fs.writeFileSync('src-tauri/src/repo_config.json',JSON.stringify({repo:'',updaterPublicKey:'',preview:true}));
-edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.0"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
+edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.1"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
+fs.copyFileSync('studio/compat.rs','src-tauri/src/compat.rs');
 fs.copyFileSync('studio/native.rs','src-tauri/src/studio.rs');
 edit('src-tauri/src/lib.rs',[
+ ['"3gp" => "video/3gpp",', '$&\n        "3g2" => "video/3gpp2",'],
  ['mod taskbar;', 'mod taskbar;\nmod studio;'],
  ['let app_state = AppState::default();','$&\n    studio::restore(&app_state);'],
  ['setup(|app| {','$&\n        studio::setup(app)?;'],
@@ -31,8 +33,8 @@ edit('src-tauri/src/lib.rs',[
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','let _ = win.show(); $&']
 ]);
-edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (12)'],['</head>','<link rel="stylesheet" href="./studio.css"></head>']]);
-for(const name of ['studio.js','studio.css','worlds.js']) fs.copyFileSync('studio/'+name,'app/'+name);
+edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (12)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"></head>']]);
+for(const name of ['studio.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
  const file=font+'-arabic-400-normal.woff2';
@@ -47,8 +49,20 @@ edit('app/js/ui/workspace-shell.js',[
  ['let activeTabId = null;',"$&\n  import('../../studio.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));"]
 ]);
 edit('app/js/app/player-app.js',[
+ ["vizSpectrum: 'Symmetric Spectrum'", "vizSpectrum: 'Theme spectrum'"],
+ ["vizSpectrum: 'طيف متماثل'", "vizSpectrum: 'طيف السمة'"],
  [/key,\s*name: item.name,\s*displayName: stripExtension\(item.name\),/,'...item, key, name:item.name, displayName: item.title || stripExtension(item.name),'],
  ['size: item.size || null, duration: null','size: item.size || null, duration: item.duration || null'],
+ ["if (['video', 'audio'].includes(saved.videoDisplayMode)) state.videoDisplayMode = saved.videoDisplayMode;", "state.videoDisplayMode = 'video';"],
+ ['state.currentKey = track.key;', "$&\n          if(track.kind==='video')state.videoDisplayMode='video';\n          el.resumeBanner.hidden=true;\n          srcUrl=beginPlayback(track,el.media,srcUrl,autoPlay,startTime,getCurrentTrack,showInfo);"],
+ ['function refreshResumeBanner() {', "let resumeOffered=false;\n      function refreshResumeBanner(initial=false) {\n        if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}\n        if(!initial||resumeOffered)return;\n        resumeOffered=true;"],
+ ['if (IS_INITIAL_TAB || !IS_TAB_FRAME) {\n          refreshResumeBanner();', 'refreshResumeBanner(true);\n        if (IS_INITIAL_TAB || !IS_TAB_FRAME) {'],
+ [/el\.dismissResumeBtn\.addEventListener\('click', async \(\) => \{[\s\S]*?el\.resumeBanner\.hidden = true;\s*\}\);/, "el.dismissResumeBtn.addEventListener('click',()=>{el.resumeBanner.hidden=true});"],
+ ['const delta = isRtl ? (ev.clientX - startX) : (startX - ev.clientX);','const delta = ev.clientX - startX;'],
+ ['if (isLibrary && phase3) phase3.renderLibrary();', '$&\n        state.onDrawerChange?.();'],
+ ["el.shell.classList.toggle('is-sidebar-hidden', state.sidebarHidden);", '$&\n        state.onDrawerChange?.();'],
+ ["el.playlistTitle.textContent = state.folderName || t('currentQueue');", "el.playlistTitle.textContent = state.studioFavorites ? (state.lang==='ar'?'المفضلة':'Favorites') : state.folderName || t('currentQueue');"],
+ ["const queue = getModeQueue();\n        const q = state.searchQuery", "const queue = state.studioFavorites ? state.allTracks.filter(t=>state.starredKeys.has(t.key)) : getModeQueue();\n        const q = state.searchQuery"],
  ['displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,','displayName: found.title || meta?.displayName || found.displayName,'],
  [/el\.trackSubpath\.textContent = track\.folderPath[\s\S]*?;/,'el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;'],
  ['if (track.folderPath) subParts.push(track.folderPath);','if(track.artist) subParts.unshift(track.artist); if(track.album) subParts.push(track.album);'],
@@ -56,13 +70,13 @@ edit('app/js/app/player-app.js',[
  ['desktopBridge.inspectPaths([fullPath]);','restoreChoices(desktopBridge,[fullPath]);'],
  ['desktopBridge.inspectPaths(exactFilePaths)','restoreChoices(desktopBridge,exactFilePaths)'],
  ['desktopBridge.inspectPaths(candidatePaths)','restoreChoices(desktopBridge,candidatePaths)'],
- ['if (await mediaEngine.fallbackAfterElementFailure','if (track.fullPath && await convert(track,el.media,getCurrentTrack,showInfo)) return;\n            $&'],
+ ['if (await mediaEngine.fallbackAfterElementFailure','if (track.fullPath && await recoverPlayback(track)) return;\n            $&'],
  [/\(17\)/g,'(12)'],
  [/17 (Styles|curated|شكلاً|عالماً)/g,'12 $1'],
  ['async function handleExternalOpenPaths(paths, options = {}) {', 'state.studioOpen = handleExternalOpenPaths;\n        $&'],
- ['      init();',"      init().then(()=>studio({reopen:state.studioOpen,library:()=>phase3, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
+ ['      init();',"      init().then(()=>studio({reopen:state.studioOpen,library:()=>phase3, setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
 ]);
-fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices,convert} from '../../studio.js';\n");
+fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices} from '../../studio.js';\nimport {beginPlayback,recoverPlayback} from '../../playback.js';\n");
 edit('app/js/modules/lyrics-panel.js',[
  ['searching = true;', 'const owner=currentKey, tab=activeTab; $&'],
  ['if (found && found.text)', 'if(currentKey!==owner || activeTab!==tab)return;\n    $&'],
@@ -76,3 +90,6 @@ edit('app/js/ui/phase3-controller.js',[
  ['const range = getVirtualRange(libraryVirtualItemCount,','const range = dom.libList.classList.contains("studioGridView") ? gridRange(libraryVirtualItemCount, dom.libList.scrollTop,dom.libList.clientHeight) : getVirtualRange(libraryVirtualItemCount,']
 ]);
 fs.appendFileSync('app/js/ui/phase3-controller.js',"\nfunction gridRange(count,top,height){const r=getVirtualRange(Math.ceil(count/2),top,height,176,4);return {...r,start:r.start*2,end:Math.min(count,r.end*2)}}\n");
+
+edit('app/js/modules/visualizer.js',[['drawSpectrum(c);','drawThemeSpectrum(c);']]);
+fs.appendFileSync('app/js/modules/visualizer.js',"\nimport {drawThemeSpectrum} from '../../theme-visualizer.js';\n");
