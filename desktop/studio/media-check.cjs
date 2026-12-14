@@ -11,7 +11,7 @@ function fixtures(){
 use std::path::Path;
 fn main(){
  let args=std::env::args().collect::<Vec<_>>();
- compat::prepare(Path::new("."),Path::new(&args[1]),Path::new(&args[2]),&args[3]).unwrap();
+ compat::prepare(Path::new("codecs"),Path::new(&args[1]),Path::new(&args[2]),&args[3]).unwrap();
 }`);
   execFileSync('rustc',['--edition=2021','check.rs','-o',exe]);
   const cases={
@@ -35,7 +35,7 @@ module.exports=async function verify(page,ui){
  await page.exposeFunction('prepareMedia',({path:name,action})=>{
    assert.ok(exts.includes(name));
    const input=path.join(dir,'sample.'+name);
-   if(action==='info')return execFileSync(path.resolve('ffprobe.exe'),['-v','error','-show_streams','-of','json',input],{encoding:'utf8'});
+   if(action==='info')return execFileSync(path.resolve('codecs','ffprobe.exe'),['-v','error','-show_streams','-of','json',input],{encoding:'utf8'});
    if(action==='original')return fs.readFileSync(input).toString('base64');
    assert.ok(['sound','convert','encode'].includes(action));
    if(fs.existsSync(out))fs.unlinkSync(out);

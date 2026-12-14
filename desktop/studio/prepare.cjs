@@ -11,16 +11,19 @@ function edit(file, changes) {
   fs.writeFileSync(file,s);
 }
 const conf=require('../src-tauri/tauri.conf.json');
-conf.version='2.0.2';
+conf.version='2.0.3';
 conf.identifier='com.aaz.player.studio';
 conf.productName='Hamza Studio Preview';
 delete conf.bundle.fileAssociations;
 delete conf.bundle.windows.nsis.installerHooks;
-conf.bundle.resources={'../ffmpeg.exe':'ffmpeg.exe','../ffprobe.exe':'ffprobe.exe'};
+conf.bundle.resources={};
+for(const entry of fs.readdirSync('codecs')){
+ if(/^[a-zA-Z0-9_.-]+\.(dll|exe|txt)$/.test(entry))conf.bundle.resources['../codecs/'+entry]='codecs/'+entry;
+}
 conf.app.security.csp=conf.app.security.csp.replace('connect-src ', 'connect-src https://lrclib.net ');
 fs.writeFileSync('src-tauri/tauri.conf.json',JSON.stringify(conf,null,2));
 fs.writeFileSync('src-tauri/src/repo_config.json',JSON.stringify({repo:'',updaterPublicKey:'',preview:true}));
-edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.2"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
+edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.3"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
 fs.copyFileSync('studio/compat.rs','src-tauri/src/compat.rs');
 fs.copyFileSync('studio/native.rs','src-tauri/src/studio.rs');
 edit('src-tauri/src/lib.rs',[
@@ -31,7 +34,7 @@ edit('src-tauri/src/lib.rs',[
  ['            aaz_get_app_version,','            studio::studio_hide, studio::studio_media,\n$&'],
  ['Some(inspect_path_list(paths))','studio::remember(paths.iter().map(String::as_str).collect());\n        $&'],
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
- ['let _ = win.set_focus();','let _ = win.show(); $&']
+ ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
 ]);
 edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
 for(const name of ['studio.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css']) fs.copyFileSync('studio/'+name,'app/'+name);

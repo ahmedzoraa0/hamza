@@ -27,15 +27,16 @@ function read(key,fallback){
 }
 function write(key,value){localStorage.setItem('studio.'+key,JSON.stringify(value))}
 export function shell(active){
-  const hide=()=>invoke('studio_hide');
+  const hide=()=>invoke('studio_hide').catch(()=>window.alert(tr('تعذّر التصغير بجوار الساعة. ستظل النافذة مفتوحة.','Could not minimize to tray. The window will stay open.')));
   document.addEventListener('pointerdown',()=>{
     const doc=active()?.document;
     doc?.querySelector('#studioDialog[open]')?.close();
     doc?.querySelector('.modal-backdrop:not([hidden]) [id^="close"]')?.click();
   },true);
   const b=button(null,'⇲',hide,'win-ctrl-btn');
-  b.title='إخفاء بجوار الساعة · Minimize to tray';
-  b.setAttribute('aria-label',b.title);
+  b.id='studioTrayBtn';
+  const caption=()=>b.setAttribute('aria-label',b.title=tr('تصغير بجوار الساعة','Minimize to Tray'));
+  caption();new MutationObserver(caption).observe(root,{attributes:true,attributeFilter:['lang']});
   $('winMinBtn').before(b);
   $('winCloseBtn').addEventListener('click',e=>{
     if(read('tray',false)){e.stopImmediatePropagation();hide()}

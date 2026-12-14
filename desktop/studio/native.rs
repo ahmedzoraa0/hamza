@@ -4,11 +4,34 @@ use std::os::windows::process::CommandExt;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent, MouseButton, MouseButtonState};
 
+// No tray icon at launch. Keep a single icon for explicitly tucked-away windows.
+const TRAY_ID: &str = "hamza-player";
+#[derive(Default)]
+struct TrayWindows(Mutex<Vec<String>>);
+
+fn last_hidden(app:&AppHandle) -> Option<String> {
+    let hidden = app.state::<TrayWindows>();
+    let labels = hidden.0.lock().ok()?.clone();
+    labels.into_iter().rev().find(|label| app.get_webview_window(label).is_some())
+}
+
+pub fn restored(app:&AppHandle, label:&str) {
+    let hidden = app.state::<TrayWindows>();
+    if let Ok(mut labels) = hidden.0.lock() { labels.retain(|s|s != label); }
+    if last_hidden(app).is_none() {
+        if let Some(tray)=app.tray_by_id(TRAY_ID) { let _=tray.set_visible(false); }
+    }
+}
+
 fn reveal(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
+    if let Some(label)=last_hidden(app) {
+        if let Some(w)=app.get_webview_window(&label) {
+            if w.show().is_ok() {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+                restored(app,&label);
+            }
+        }
     }
 }
 
@@ -24,18 +47,24 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
             }
         }
     }
+    app.manage(TrayWindows::default());
+    Ok(())
+}
+
+fn ensure_tray(app:&AppHandle) -> tauri::Result<()> {
+    if let Some(tray)=app.tray_by_id(TRAY_ID) { return tray.set_visible(true); }
     let mut items = Vec::new();
     for (id,label) in [("show","فتح همزة · Open"),("previous","السابق · Previous"),("toggle","تشغيل / إيقاف · Play / Pause"),("next","التالي · Next"),("quit","خروج · Quit")] {
         items.push(MenuItem::with_id(app,id,label,true,None::<&str>)?);
     }
     let menu = Menu::new(app)?;
     for item in &items { menu.append(item)?; }
-    let mut tray = TrayIconBuilder::new().tooltip("همزة · Hamza").menu(&menu).show_menu_on_left_click(false);
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip("همزة · Hamza").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() { tray = tray.icon(icon.clone()); }
     tray.on_menu_event(|app,event| match event.id.as_ref() {
         "show" => reveal(app),
         "quit" => app.exit(0),
-        action => { let _ = app.emit_to("main","studio-transport",action.to_string()); }
+        action => if let Some(label)=last_hidden(app) { let _ = app.emit_to(label.as_str(),"studio-transport",action.to_string()); }
     }).on_tray_icon_event(|tray,event| {
         if matches!(event,TrayIconEvent::Click{button: MouseButton::Left,button_state: MouseButtonState::Up,..}) {
             reveal(tray.app_handle());
@@ -46,7 +75,19 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
 
 #[tauri::command]
 pub fn studio_hide(window: WebviewWindow) -> Result<(),String> {
-    window.hide().map_err(|e|e.to_string())
+    let app=window.app_handle();
+    ensure_tray(app).map_err(|e|e.to_string())?;
+    {
+        let hidden=app.state::<TrayWindows>();
+        let mut labels=hidden.0.lock().map_err(|e|e.to_string())?;
+        labels.retain(|s|s!=window.label());
+        labels.push(window.label().to_string());
+    }
+    if let Err(e)=window.hide() {
+        restored(app,window.label());
+        return Err(e.to_string());
+    }
+    Ok(())
 }
 
 // Store only native picker grants, never accept a list of grants from web storage.
@@ -93,7 +134,7 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
     }
     let folder = app.path().app_cache_dir().map_err(|e|e.to_string())?.join("studio");
     let tool = if action=="info" {"ffprobe.exe"} else {"ffmpeg.exe"};
-    let binary = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name(tool);
+    let binary = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name("codecs").join(tool);
     let (result,output) = tauri::async_runtime::spawn_blocking(move || -> Result<(String,Option<PathBuf>),String> {
         let mut cmd=Command::new(&binary);
         cmd.creation_flags(0x08000000).args(["-v","error","-protocol_whitelist","file"]);
