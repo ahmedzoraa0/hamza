@@ -31,18 +31,28 @@ export async function resolveSaved(pl,bridge,ask){
         candidates.get(leaf).push(item);
         byPath.set(pathKey(item.fullPath),item);
       }
+      // Resolve exact paths first, even when a similarly named item occurs earlier.
+      slots.forEach((t,i)=>{ordered[i]??=byPath.get(pathKey(t.fullPath))});
       const taken=new Set(ordered.filter(Boolean).map(x=>pathKey(x.fullPath)));
+      const pending=new Map();
+      const leafOf=t=>String(t.name||pathKey(t.fullPath).split('\\').pop()).toLowerCase();
       slots.forEach((t,i)=>{
         if(ordered[i])return;
-        const exact=byPath.get(pathKey(t.fullPath));
-        const leaf=String(t.name||pathKey(t.fullPath).split('\\').pop()).toLowerCase();
+        const key=leafOf(t);
+        if(!pending.has(key))pending.set(key,[]);
+        pending.get(key).push(t);
+      });
+      slots.forEach((t,i)=>{
+        if(ordered[i])return;
+        const leaf=leafOf(t);
+        if(!leaf)return;
         const hits=(candidates.get(leaf)||[]).filter(x=>!taken.has(pathKey(x.fullPath))&&(!t.size||x.size===t.size));
-        const match=exact||(hits.length===1?hits[0]:null);
+        const match=hits.length===1&&pending.get(leaf).filter(x=>!x.size||x.size===hits[0].size).length===1?hits[0]:null;
         if(match){ordered[i]=match;taken.add(pathKey(match.fullPath))}
       });
     }
   }
   const rows=[];
-  ordered.forEach((r,i)=>{if(r)rows.push({...r,savedKey:slots[i].key||'',savedName:slots[i].name||r.name})});
+  ordered.forEach((r,i)=>{if(r)rows.push({...r,savedKey:slots[i].key||'',savedIndex:i,duration:r.duration||slots[i].duration||null})});
   return {rows,missing:slots.length-rows.length};
 }

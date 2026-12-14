@@ -147,6 +147,8 @@ export function studio(api){
     root.classList.toggle('allowFsLyrics',!!options.Fullscreen?.includes('fsLyricsBtn'));
     for(const el of all('.menu-trigger'))el.parentElement.classList.toggle('studioHidden',el.dataset.i18n!=='menuView'&&options[el.dataset.i18n]===false);
     for(const id of ['miniPlayerBtn','pinWindowBtn','themeToggleBtn','langToggleBtn'])$(id)?.classList.toggle('studioHidden',options[id]===false);
+    const overflow=q('.studioMore');
+    if(overflow)overflow.hidden=groups.Main.every(id=>!$(id)?.classList.contains('studioHidden'));
     write('layout',options);
   }
   const modes=node('div',stage,null,'studioModes');
@@ -159,7 +161,8 @@ export function studio(api){
     modes.replaceChildren();
     for(const [key,ar,en] of [['art','الغلاف','Artwork'],['viz','الموجات','Visualizer'],['ambient','المشهد','Ambient']])
       button(modes,tr(ar,en),()=>display(key)).dataset.choice=key;
-    button(modes,'ⓘ',details);
+    const info=button(modes,'ⓘ',details);
+    info.setAttribute('aria-label',info.title=tr('تفاصيل الملف','File information'));
   }
   modesUI();
   new MutationObserver(modesUI).observe(root,{attributes:true,attributeFilter:['lang']});
