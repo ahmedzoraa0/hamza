@@ -39,11 +39,7 @@ export function shell(active){
   paint();
 }
 export async function restoreChoices(bridge,paths){
-  const entries=[];
-  for(let i=0;i<paths.length;i+=900){
-    const result=await bridge.inspectPaths(paths.slice(i,i+900));
-    entries.push(...(result?.entries||[]));
-  }
+  const {entries}=await restoreOnce(bridge,paths);
   if(entries.length<paths.length && confirm(tr('بعض الملفات غير متاحة. تختار مجلدها لإعادة الربط؟','Some files are unavailable. Locate their folder?'))){
     const folder=await bridge.selectFolder();
     if(folder)return restoreOnce(bridge,paths);
@@ -255,6 +251,7 @@ export function studio(api){
     ['السمات · Themes',themes],['تفاصيل · File info',details],
     ['تركيز · Focus',()=>toggle('focus')],['سينما · Cinema',()=>toggle('cinema')],
     ['كلمات · Lyrics',()=>display('lyrics')],['تجهيز نسخة متوافقة · Compatible playback',()=>{const t=current();if(t?.fullPath)convert(t,player,current,showInfo)}],
+    ['فصل القائمة · Float queue',()=>detach('sidebarPane')],['فصل الكلمات · Float lyrics',()=>detach('lyricsPanel')],
     ...groups.Main.map(id=>[label(id),()=>$(id).click()]),
     ...all('#menuBar [data-cmd]').map(b=>[b.innerText||b.textContent,()=>b.click()]),
     ...worlds.map(w=>[w.nameAr+' · '+w.nameEn,()=>applySkin(w.id)])
@@ -274,8 +271,37 @@ export function studio(api){
     search.onkeydown=e=>{if(e.key==='Enter')list.firstChild?.click()};
     results();search.focus();
   }
+  function detach(id){
+    const pane=$(id);
+    if(!pane||pane.classList.contains('detached'))return;
+    if(id==='lyricsPanel')display('lyrics');else panel(state.sidebarTab);
+    const anchor=document.createComment('dock');
+    pane.before(anchor);$('appShell').append(pane);pane.classList.add('detached');
+    if(id==='sidebarPane')root.classList.add('looseQueue');
+    const handle=node('header',null,tr('اسحب للتحريك','Drag to move'),'moveHandle');
+    pane.prepend(handle);
+    const dock=()=>{
+      anchor.replaceWith(pane);handle.remove();pane.classList.remove('detached');
+      pane.style.removeProperty('left');pane.style.removeProperty('top');
+      if(id==='sidebarPane')root.classList.remove('looseQueue');
+      $('lyricsCloseBtn').removeEventListener('click',dock);
+    };
+    button(handle,tr('إرساء','Dock'),dock);
+    if(id==='lyricsPanel')$('lyricsCloseBtn').addEventListener('click',dock);
+    handle.onpointerdown=e=>{
+      if(e.target!==handle)return;
+      const r=pane.getBoundingClientRect();
+      handle.setPointerCapture(e.pointerId);
+      handle.onpointermove=m=>{
+        pane.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left+m.clientX-e.clientX))+'px';
+        pane.style.top=Math.max(0,Math.min(innerHeight-64,r.top+m.clientY-e.clientY))+'px';
+      };
+      handle.onlostpointercapture=()=>handle.onpointermove=null;
+    };
+  }
   const view=q('[data-i18n="menuView"]').nextElementSibling;
   for(const [name,fn] of commands().slice(0,5).reverse())view.prepend(button(null,name,fn,'menu-action'));
+  q('[data-cmd="open-themes"]').addEventListener('click',e=>{e.stopImmediatePropagation();themes()},true);
   const more=button(q('.dock-right'),'•••',palette);more.title='Ctrl + K';
   button(q('.topbar-right'),'⌕  Ctrl K',palette);
   document.addEventListener('keydown',e=>{
@@ -290,6 +316,9 @@ export function studio(api){
     const row=node('div',home,null,'studioRow');
     for(const id of ['openFilesBtn','openFolderBtn','tabLibraryBtn','tabSavedBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
     if(state.savedSession?.trackName)button(home,tr('كمّل الاستماع · ','Resume · ')+state.savedSession.trackName,api.handleResumeLastSession);
+    const recent=node('div',home,null,'studioRow');
+    for(const h of (api.library()?.historyManager?.getEntries()||[]).filter(x=>x.fullPath).slice(0,3))
+      button(recent,h.title||h.name,()=>api.reopen?.([h.fullPath],{startTime:h.currentTime||0}));
     for(const pl of (state.savedPlaylists||[]).slice(0,4))button(home,pl.name,()=>api.openSavedPlaylist(pl.id));
   }
   welcome();
@@ -352,5 +381,61 @@ export function studio(api){
     const rect=stage.getBoundingClientRect();
     stage.style.setProperty('--x',e.clientX-rect.left+'px');stage.style.setProperty('--y',e.clientY-rect.top+'px');
   };
+  const rail=node('nav',null,null,'studioRail');
+  q('.workspace').before(rail);
+  const navigation=[
+    ['M3 4H21M3 12H21M3 20H14','القائمة','Queue',()=>panel('queue')],
+    ['M5 3H19V21L12 16L5 21Z','المحفوظات','Saved',()=>panel('saved')],
+    ['M3 4V20M8 4V20M13 4V20M17 4L21 20','المكتبة','Library',()=>panel('library')],
+    ['M12 2L15 9L22 9L17 14L19 21L12 17L5 21L7 14L2 9L9 9Z','المفضلة','Favorites',()=>{panel('queue');api.setPlaylistMode('starred')}],
+    ['M4 4H20V16H11L6 21V16H4ZM8 9H16M8 12H13','الكلمات','Lyrics',()=>display('lyrics')],
+    ['M3 12A9 9 0 1 1 12 21Q7 21 10 16Q12 12 3 12ZM8 8H9M13 6H14M17 10H18','السمات','Themes',themes],
+    ['M3 6H7M11 6H21M3 17H13M17 17H21M7 3H11V9H7ZM13 14H17V20H13Z','تخصيص','Customize',customize]
+  ];
+  function panel(key){
+    if(state.sidebarHidden)api.toggleSidebar();
+    options.focus=options.cinema=false;refresh();api.switchSidebarTab(key);
+  }
+  function drawRail(){
+    rail.replaceChildren();
+    for(const [path,ar,en,fn] of navigation){
+      const b=button(rail,tr(ar,en),fn);
+      const mark=node('span',null);
+      mark.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+      b.prepend(mark);
+    }
+  }
+  drawRail();
+  new MutationObserver(drawRail).observe(root,{attributes:true,attributeFilter:['lang']});
+  button($('libSortBtn').parentElement,'▦',()=>{
+    $('libList').classList.toggle('studioGridView');$('libList').scrollTop=0;api.library()?.renderLibrary();
+  }).title=tr('عرض الأغلفة','Cover grid');
+  const waveform=node('canvas',wrap,null,'studioWave');
+  waveform.width=1080;waveform.height=28;
+  let waveRequest;
+  async function wave(){
+    waveRequest?.abort();waveform.hidden=true;
+    const t=current();
+    if(!t||t.kind!=='audio'||!t.size||t.size>16*1024*1024||!player.duration||player.duration>600)return;
+    const req=waveRequest=new AbortController();
+    try{
+      const response=await fetch(player.currentSrc,{signal:req.signal});
+      if(!response.ok||response.status===206)return;
+      const data=await response.arrayBuffer();
+      const audio=await new OfflineAudioContext(1,1,11025).decodeAudioData(data);
+      if(req.signal.aborted||current()!==t)return;
+      const samples=audio.getChannelData(0),ctx=waveform.getContext('2d');
+      ctx.clearRect(0,0,1080,28);ctx.fillStyle=getComputedStyle(root).getPropertyValue('--tone');
+      for(let x=0;x<360;x++){
+        let peak=0;
+        for(let i=Math.floor(x*samples.length/360);i<(x+1)*samples.length/360;i+=4)peak=Math.max(peak,Math.abs(samples[i]));
+        ctx.fillRect(x*3,14-peak*14,2,Math.max(1,28*peak));
+      }
+      waveform.hidden=false;
+    }catch{}
+  }
+  player.addEventListener('loadedmetadata',wave);
+  player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});
+  waveform.hidden=true;
   refresh();update();
 }

@@ -81,3 +81,21 @@ html.quiet *,html[data-motion=off] #ornament svg{animation:none!important;transi
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:1050px){#appShell .dock-controls{grid-template-columns:auto auto;justify-content:space-between}#appShell .dock-now{display:none}.topbar-right .studioBtn{display:none}}
 @media(max-width:760px){#appShell .dock-controls{display:flex;flex-wrap:wrap;justify-content:center}.studioModes button{padding:7px}}
+
+.studioRail{position:absolute;top:63px;bottom:130px;inset-inline-start:7px;width:66px;display:flex;flex-direction:column;gap:4px;overflow:auto;scrollbar-width:none;z-index:4}
+.studioRail button{display:grid;justify-items:center;gap:3px;font-size:11px;padding:9px 1px;border:none;background:transparent}
+.studioRail button:hover{background:color-mix(in srgb,var(--tone) 14%,transparent);color:var(--tone)}
+.studioRail svg{width:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#appShell .workspace{margin-inline-start:76px}
+:is(.focusMode,.cinemaMode,:fullscreen,.mini-mode,.fullscreen) .studioRail{display:none}
+:is(.focusMode,.cinemaMode,:fullscreen,.mini-mode,.fullscreen) #appShell .workspace{margin-inline-start:0}
+@media(max-width:900px){.studioRail{display:none}#appShell .workspace{margin-inline-start:0}}
+#libList.studioGridView:has(.lib-track-row-flat){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:0}
+.studioGridView>:not(.lib-track-row-flat){grid-column:1/-1}
+#libList.studioGridView .lib-track-row-flat{display:flex;flex-direction:column;justify-content:center;align-items:center;height:176px;box-sizing:border-box;min-width:0;overflow:hidden;padding:7px}
+.studioGridView .lib-artwork-cell,.studioGridView .lib-artwork-cell img{width:96px;height:96px;border-radius:14px}
+.studioGridView .lib-track-row-flat>*{max-width:100%}
+.studioWave{position:absolute;inset:50% 0 auto;transform:translateY(-50%);width:100%;height:28px;opacity:.3;pointer-events:none}
+#appShell .detached{position:fixed;inset:12% auto auto 12%;width:360px;height:60vh;max-width:92vw;max-height:85vh;resize:both;overflow:auto;z-index:300;background:var(--bg-surface);border-radius:16px;box-shadow:0 12px 48px #0006}
+.looseQueue #appShell .workspace{grid-template-columns:1fr}
+.looseQueue #sidebarResizer{display:none}
