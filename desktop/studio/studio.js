@@ -460,7 +460,10 @@ export function studio(api){
   const drawerKeys=['queue','saved','library','favorites','lyrics','themes','customize'];
   const activeDrawer=()=>state.sidebarHidden?'':state.studioFavorites?'favorites':state.sidebarTab;
   function syncDrawer(){
-    if(state.sidebarHidden||state.sidebarTab!=='queue')state.studioFavorites=false;
+    if(state.studioFavorites&&(state.sidebarHidden||state.sidebarTab!=='queue')){
+      state.studioFavorites=false;
+      api.updatePlaylistHeader();api.renderPlaylist();
+    }
     pane.dataset.drawer=activeDrawer();
     for(const b of rail.querySelectorAll('button')){
       const id=b.dataset.drawer;

@@ -109,6 +109,8 @@ server.listen(0,'127.0.0.1',async()=>{
     });
     await ui.locator('[data-choice=viz]').click();
     await page.waitForTimeout(400);
+    assert.equal(await ui.locator('#showVideoBtn').isVisible(),false);
+    console.log('Audio-only display passed');
     for(const i of [0,1,2,3,4,5,6,7,8,9,10,11]){
       await drawer('themes').click();
       await ui.locator('.studioGrid button').nth(i).click();
