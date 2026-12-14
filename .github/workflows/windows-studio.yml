@@ -6,7 +6,37 @@ on:
 permissions:
   contents: read
 jobs:
+  codecs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: media
+        with:
+          path: |
+            media-build/codecs
+            media-build/Windows-codec-sources.tar.gz
+          key: hamza-media-x64-${{ hashFiles('desktop/studio/codecs.sh') }}
+      - name: Build Windows media tools
+        if: steps.media.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 nasm pkg-config meson ninja-build
+          bash desktop/studio/codecs.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Windows-codec-sources
+          path: media-build/Windows-codec-sources.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Windows-shared-tools
+          path: media-build/codecs
+          if-no-files-found: error
   windows:
+    needs: codecs
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -18,6 +48,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: desktop/src-tauri -> target
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Windows-shared-tools
+          path: desktop/codecs
       - name: Prepare Windows assets
         working-directory: desktop
         run: |
@@ -30,6 +64,13 @@ jobs:
             $exe = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter $name | Select-Object -First 1
             Copy-Item -LiteralPath $exe.FullName -Destination .
           }
+          $full = (Get-Item ffmpeg.exe,ffprobe.exe | Measure-Object Length -Sum).Sum
+          $compact = (Get-ChildItem codecs -File | Measure-Object Length -Sum).Sum
+          Write-Host ("Tools uncompressed - general {0:N2} MiB, shared {1:N2} MiB" -f ($full/1MB),($compact/1MB))
+          .\codecs\ffmpeg.exe -version
+          if ($LASTEXITCODE) { exit 1 }
+          .\codecs\ffprobe.exe -version
+          if ($LASTEXITCODE) { exit 1 }
           node studio/prepare.cjs
       - name: Capture Windows interface
         working-directory: desktop
