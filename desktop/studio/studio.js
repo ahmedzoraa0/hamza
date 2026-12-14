@@ -472,9 +472,11 @@ export function studio(api){
   }
   drawRail();
   new MutationObserver(drawRail).observe(root,{attributes:true,attributeFilter:['lang']});
-  button($('libSortBtn').parentElement,'▦',()=>{
+  const gridToggle=button($('libSortBtn').parentElement,'▦',()=>{
     $('libList').classList.toggle('studioGridView');$('libList').scrollTop=0;api.library()?.renderLibrary();
-  }).title=tr('عرض الأغلفة','Cover grid');
+  });
+  const gridLabel=()=>gridToggle.setAttribute('aria-label',gridToggle.title=tr('عرض الأغلفة','Cover grid'));
+  gridLabel();new MutationObserver(gridLabel).observe(root,{attributes:true,attributeFilter:['lang']});
   const waveform=node('canvas',wrap,null,'studioWave');
   waveform.width=1080;waveform.height=28;
   let waveRequest;

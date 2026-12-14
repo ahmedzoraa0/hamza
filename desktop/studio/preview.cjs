@@ -14,6 +14,7 @@ const server=require('node:http').createServer((req,res)=>{
         save:saveCurrentQueueToLibrary,
         inspect:()=>({active:getCurrentTrack()?.name, tracks:state.allTracks.map(t=>t.name),saved:StateStore.loadSavedPlaylists().map(p=>p.nativeFilePaths)}),
         flush:()=>persistPlaybackState(),
+        mini:active=>phase3.applyMiniPlayerVisuals(active,false),
         full:active=>{state.electronFsFallback=active;el.mediaStage.classList.toggle('is-pseudo-fullscreen',active);onFullscreenChange()}
       };
       window.studioTestOpen=rows=>{
