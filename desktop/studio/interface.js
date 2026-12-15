@@ -1,3 +1,4 @@
+import {ask} from './overlays.js';
 const paths = {
   '⇲':'M4 4l13 13M8 17h9V8M3 21h18',
   '▦':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -49,14 +50,14 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
     await refresh();
   }
   access.onchange=()=>run(access.checked?'enable':'disable');
-  const forget=button(group,tr('نسيان الأذونات المحفوظة','Forget saved access'),()=>{
-    if(confirm(tr('ستحتاج إلى اختيار الملفات مجدداً في الجلسة التالية. هل تريد المتابعة؟','You will need to select files again next session. Continue?')))run('forget')
+  const forget=button(group,tr('نسيان الأذونات المحفوظة','Forget saved access'),async()=>{
+    if(await ask(tr('ستحتاج إلى اختيار الملفات مجدداً في الجلسة التالية. هل تريد المتابعة؟','You will need to select files again next session. Continue?')))run('forget')
   });
   const clean=button(group,tr('تنظيف النسخ المؤقتة غير المستخدمة','Clear unused temporary copies'),()=>run('clean'));
   forget.disabled=clean.disabled=true;
   node('p',extra,tr('إيقاف التذكّر يمسح الأذونات المحفوظة. يظل الوصول الحالي سارياً حتى إغلاق التطبيق. لا تتغيّر ملفاتك الأصلية.','Turning this off removes remembered permissions. Current access lasts until exit. Original files are untouched.'),'storageNote');
   const clear=button(extra,tr('مسح سجل التشغيل ونسيان الأذونات','Clear history and forget access'),async()=>{
-    if(!confirm(tr('مسح السجل والأذونات المحفوظة؟ ستظل القوائم محفوظة.','Clear history and remembered access? Playlists will be kept.')))return;
+    if(!await ask(tr('مسح السجل والأذونات المحفوظة؟ ستظل القوائم محفوظة.','Clear history and remembered access? Playlists will be kept.')))return;
     try{
       await invoke('studio_privacy',{action:'forget'});
       api.library().historyManager.clearAll();

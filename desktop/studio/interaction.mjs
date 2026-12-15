@@ -15,9 +15,40 @@ const keys={},getElementById=id=>keys[id]??=new El(),mediaEl=new El(),doc=Object
 let track={name:'A.mp3',key:'A'},resolve;const map=new Map(),messages=[];let fail=false;
 const localStorage={getItem:k=>map.get(k),setItem(k,v){if(fail)throw Error('storage');map.set(k,v)}};
 globalThis.fetch=()=>new Promise(r=>resolve=r);
-createLyricsPanel({document:doc,mediaEl,getTrack:()=>track,window:{localStorage,setTimeout,clearTimeout,confirm:()=>true},notify:v=>messages.push(v)});
-keys.lyricsSearchBtn.click();track={name:'B.mp3',key:'B'};mediaEl.dispatchEvent(new Event('loadstart'));track={name:'A.mp3',key:'A'};mediaEl.dispatchEvent(new Event('loadstart'));resolve({ok:true,json:async()=>[{plainLyrics:'A lyrics'}]});await new Promise(r=>setTimeout(r,5));
+createLyricsPanel({confirmAction:async()=>true,document:doc,mediaEl,getTrack:()=>track,window:{localStorage,setTimeout,clearTimeout,confirm:()=>true},notify:v=>messages.push(v)});
+
+keys.lyricsSearchBtn.click();await new Promise(r=>setTimeout(r,0));track={name:'B.mp3',key:'B'};mediaEl.dispatchEvent(new Event('loadstart'));track={name:'A.mp3',key:'A'};mediaEl.dispatchEvent(new Event('loadstart'));resolve({ok:true,json:async()=>[{plainLyrics:'A lyrics'}]});await new Promise(r=>setTimeout(r,5));
 assert.equal(map.size,0);keys.lyricsEditor.value='x'.repeat(200000);keys.lyricsSaveBtn.click();
 assert.equal(JSON.parse(map.get('hamza_lyrics_v1')).A.lyrics.length,200000);
 fail=true;keys.lyricsSaveBtn.click();assert.match(messages.at(-1),/not saved/);
 console.log('Lyrics A-B-A, 200k characters and quota messages passed');
+
+import {metrics,picture} from '../app/captions.js';
+import {updateChecks} from '../app/updates.js';
+import {SUBTITLE_STYLE_DEFAULTS as defaults} from '../app/js/modules/subtitle-style.js';
+const base={...defaults,borderWidth:2};
+for(const h of [360,720,1080,2160,360]){
+  const box=picture(h*16/9,h,1920,1080,'contain');
+  const values=metrics(base,box.width,box.height);
+  assert.equal(values['--sub-size'],28*h/720+'px');
+  assert.equal(values['--sub-outline-w'],2*h/720+'px');
+  assert.equal(values['--sub-border-w'],2*h/720+'px');
+}
+assert.equal(picture(1280,960,1920,1080,'contain').height,720);
+assert.equal(picture(1280,960,1920,1080,'cover').height,960);
+assert.equal(picture(1280,720,1920,1080,'contain',true).width,405);
+assert.equal(metrics(base,120,80)['--sub-size'],'12px');
+let count=0;
+const statuses=[],state={};
+const checks=updateChecks({checkForUpdates:async()=>{count++;return {status:'not-available'}}},state,
+ e=>statuses.push([e.status,state.updateSilent]),s=>s);
+await Promise.all([checks.runStartupUpdateCheck(),checks.runStartupUpdateCheck(),checks.triggerUpdateCheck()]);
+assert.equal(count,1);assert.deepEqual(statuses,[['checking',false],['not-available',false]]);
+await checks.triggerUpdateCheck();assert.equal(count,2);
+await checks.runStartupUpdateCheck();assert.equal(count,2);
+for(const status of ['available','error']){
+  const fresh=updateChecks({checkForUpdates:async()=>{if(status==='error')throw Error();return {status}}},
+    state,e=>statuses.push([e.status,state.updateSilent]),s=>s);
+  await fresh.runStartupUpdateCheck();assert.deepEqual(statuses.at(-1),[status,true]);
+}
+console.log('Subtitle scaling, letterboxing, rotation and startup/manual updates passed');

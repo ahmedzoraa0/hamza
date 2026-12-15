@@ -11,6 +11,7 @@ const server=require('node:http').createServer((req,res)=>{
     return res.end(fs.readFileSync(dest,'utf8').replace('const desktopBridge =','let desktopBridge =').replace('      init().then(()=>studio(',`
       window.savedFixture={
         connect:bridge=>{desktopBridge=bridge},
+        openFilesPicker,openFolderWithPersistence,
         save:saveCurrentQueueToLibrary,
         inspect:()=>({active:getCurrentTrack()?.name, tracks:state.allTracks.map(t=>t.name),saved:StateStore.loadSavedPlaylists().map(p=>p.nativeFilePaths)}),
         flush:()=>persistPlaybackState(),
