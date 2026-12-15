@@ -94,6 +94,7 @@ jobs:
         run: cargo test -- --nocapture
 
   android-debug-build:
+    if: github.event_name == 'workflow_dispatch'
     name: Android Debug APK Build (R4)
     runs-on: ubuntu-latest
     steps:

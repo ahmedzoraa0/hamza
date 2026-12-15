@@ -11,28 +11,33 @@ function edit(file, changes) {
   fs.writeFileSync(file,s);
 }
 const conf=require('../src-tauri/tauri.conf.json');
-conf.version='2.0.0';
+conf.version='2.0.3';
 conf.identifier='com.aaz.player.studio';
 conf.productName='Hamza Studio Preview';
 delete conf.bundle.fileAssociations;
 delete conf.bundle.windows.nsis.installerHooks;
-conf.bundle.resources={'../ffmpeg.exe':'ffmpeg.exe','../ffprobe.exe':'ffprobe.exe'};
+conf.bundle.resources={};
+for(const entry of fs.readdirSync('codecs')){
+ if(/^[a-zA-Z0-9_.-]+\.(dll|exe|txt)$/.test(entry))conf.bundle.resources['../codecs/'+entry]='codecs/'+entry;
+}
 conf.app.security.csp=conf.app.security.csp.replace('connect-src ', 'connect-src https://lrclib.net ');
 fs.writeFileSync('src-tauri/tauri.conf.json',JSON.stringify(conf,null,2));
 fs.writeFileSync('src-tauri/src/repo_config.json',JSON.stringify({repo:'',updaterPublicKey:'',preview:true}));
-edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.0"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
+edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.3"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
+fs.copyFileSync('studio/compat.rs','src-tauri/src/compat.rs');
 fs.copyFileSync('studio/native.rs','src-tauri/src/studio.rs');
 edit('src-tauri/src/lib.rs',[
+ ['"3gp" => "video/3gpp",', '$&\n        "3g2" => "video/3gpp2",'],
  ['mod taskbar;', 'mod taskbar;\nmod studio;'],
  ['let app_state = AppState::default();','$&\n    studio::restore(&app_state);'],
  ['setup(|app| {','$&\n        studio::setup(app)?;'],
- ['            aaz_get_app_version,','            studio::studio_hide, studio::studio_media,\n$&'],
+ ['            aaz_get_app_version,','            studio::studio_chunk, studio::studio_retire, studio::studio_cancel, studio::studio_privacy, studio::studio_hide, studio::studio_media,\n$&'],
  ['Some(inspect_path_list(paths))','studio::remember(paths.iter().map(String::as_str).collect());\n        $&'],
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
- ['let _ = win.set_focus();','let _ = win.show(); $&']
+ ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
 ]);
-edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (12)'],['</head>','<link rel="stylesheet" href="./studio.css"></head>']]);
-for(const name of ['studio.js','studio.css','worlds.js']) fs.copyFileSync('studio/'+name,'app/'+name);
+edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
+for(const name of ['studio.js','interface.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
  const file=font+'-arabic-400-normal.woff2';
@@ -47,8 +52,24 @@ edit('app/js/ui/workspace-shell.js',[
  ['let activeTabId = null;',"$&\n  import('../../studio.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));"]
 ]);
 edit('app/js/app/player-app.js',[
+ ["vizSpectrum: 'Symmetric Spectrum'", "vizSpectrum: 'Theme spectrum'"],
+ ["vizSpectrum: 'طيف متماثل'", "vizSpectrum: 'طيف السمة'"],
  [/key,\s*name: item.name,\s*displayName: stripExtension\(item.name\),/,'...item, key, name:item.name, displayName: item.title || stripExtension(item.name),'],
  ['size: item.size || null, duration: null','size: item.size || null, duration: item.duration || null'],
+ ["if (['video', 'audio'].includes(saved.videoDisplayMode)) state.videoDisplayMode = saved.videoDisplayMode;", "state.videoDisplayMode = 'video';"],
+ [/state\.currentKey = '';/g, "stopConversion(); $&"],
+ ['state.currentKey = track.key;', "$&\n          if(track.kind==='video')state.videoDisplayMode='video';\n          el.resumeBanner.hidden=true;\n          srcUrl=beginPlayback(track,el.media,srcUrl,autoPlay,startTime,getCurrentTrack,showInfo);"],
+ ['function refreshResumeBanner() {', "let resumeOffered=false;\n      function refreshResumeBanner(initial=false) {\n        if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}\n        if(!initial||resumeOffered)return;\n        resumeOffered=true;"],
+ ['if (IS_INITIAL_TAB || !IS_TAB_FRAME) {\n          refreshResumeBanner();', 'refreshResumeBanner(true);\n        if (IS_INITIAL_TAB || !IS_TAB_FRAME) {'],
+ [/el\.dismissResumeBtn\.addEventListener\('click', async \(\) => \{[\s\S]*?el\.resumeBanner\.hidden = true;\s*\}\);/, "el.dismissResumeBtn.addEventListener('click',()=>{el.resumeBanner.hidden=true});"],
+ ['const delta = isRtl ? (ev.clientX - startX) : (startX - ev.clientX);','const delta = startX - ev.clientX;'],
+ ['if (isLibrary && phase3) phase3.renderLibrary();', '$&\n        state.onDrawerChange?.();'],
+ ["el.shell.classList.toggle('is-sidebar-hidden', state.sidebarHidden);", '$&\n        state.onDrawerChange?.();'],
+ ["el.playlistTitle.textContent = state.folderName || t('currentQueue');", "el.playlistTitle.textContent = state.studioFavorites ? (state.lang==='ar'?'المفضلة':'Favorites') : state.folderName || t('currentQueue');"],
+ ["const queue = getModeQueue();\n        const q = state.searchQuery", "const queue = state.studioFavorites ? state.allTracks.filter(t=>state.starredKeys.has(t.key)) : getModeQueue();\n        const q = state.searchQuery"],
+ ['if (state.allTracks.length === 0) {\n          lastRenderedVisibleQueue = null;', 'if (!state.studioFavorites && state.allTracks.length === 0) {\n          lastRenderedVisibleQueue = null;'],
+ [": state.playlistMode === 'starred'\n              ? 'No starred tracks yet.'",": state.studioFavorites || state.playlistMode === 'starred'\n              ? (state.lang==='ar'?'لا توجد مقاطع في المفضلة بعد. اضغط على النجمة بجوار المقطع لإضافته.':'No favorites yet. Select the star next to a track to add it.')"],
+ ['else state.starredKeys.add(trackKey);', '$&\n        if(state.studioFavorites)updatePlaylistHeader();'],
  ['displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,','displayName: found.title || meta?.displayName || found.displayName,'],
  [/el\.trackSubpath\.textContent = track\.folderPath[\s\S]*?;/,'el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;'],
  ['if (track.folderPath) subParts.push(track.folderPath);','if(track.artist) subParts.unshift(track.artist); if(track.album) subParts.push(track.album);'],
@@ -56,13 +77,13 @@ edit('app/js/app/player-app.js',[
  ['desktopBridge.inspectPaths([fullPath]);','restoreChoices(desktopBridge,[fullPath]);'],
  ['desktopBridge.inspectPaths(exactFilePaths)','restoreChoices(desktopBridge,exactFilePaths)'],
  ['desktopBridge.inspectPaths(candidatePaths)','restoreChoices(desktopBridge,candidatePaths)'],
- ['if (await mediaEngine.fallbackAfterElementFailure','if (track.fullPath && await convert(track,el.media,getCurrentTrack,showInfo)) return;\n            $&'],
- [/\(17\)/g,'(12)'],
- [/17 (Styles|curated|شكلاً|عالماً)/g,'12 $1'],
+ ['if (await mediaEngine.fallbackAfterElementFailure','if (track.fullPath && await recoverPlayback(track)) return;\n            $&'],
+ [/\(17\)/g,'(11)'],
+ [/17 (Styles|curated|شكلاً|عالماً)/g,'11 $1'],
  ['async function handleExternalOpenPaths(paths, options = {}) {', 'state.studioOpen = handleExternalOpenPaths;\n        $&'],
- ['      init();',"      init().then(()=>studio({reopen:state.studioOpen,library:()=>phase3, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
+ ['      init();',"      init().then(()=>studio({attachSubtitleVttText,reopen:state.studioOpen,library:()=>phase3, applyTheme,applyLanguage,setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
 ]);
-fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices,convert} from '../../studio.js';\n");
+fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices} from '../../studio.js';\nimport {beginPlayback,recoverPlayback,stopConversion} from '../../playback.js';\n");
 edit('app/js/modules/lyrics-panel.js',[
  ['searching = true;', 'const owner=currentKey, tab=activeTab; $&'],
  ['if (found && found.text)', 'if(currentKey!==owner || activeTab!==tab)return;\n    $&'],
@@ -76,3 +97,18 @@ edit('app/js/ui/phase3-controller.js',[
  ['const range = getVirtualRange(libraryVirtualItemCount,','const range = dom.libList.classList.contains("studioGridView") ? gridRange(libraryVirtualItemCount, dom.libList.scrollTop,dom.libList.clientHeight) : getVirtualRange(libraryVirtualItemCount,']
 ]);
 fs.appendFileSync('app/js/ui/phase3-controller.js',"\nfunction gridRange(count,top,height){const r=getVirtualRange(Math.ceil(count/2),top,height,176,4);return {...r,start:r.start*2,end:Math.min(count,r.end*2)}}\n");
+
+edit('app/js/modules/visualizer.js',[['drawSpectrum(c);','drawThemeSpectrum(c);']]);
+fs.appendFileSync('app/js/modules/visualizer.js',"\nimport {drawThemeSpectrum} from '../../theme-visualizer.js';\n");
+
+edit('app/js/ui/phase3-controller.js',[[/Playback Settings/g,'Settings'],[/إعدادات التشغيل/g,'الإعدادات']]);
+require('./windows.cjs')(edit,fs);
+require('./windows.cjs').ui(edit);
+
+for(const weight of [400,700]){
+ const face='el-messiri-arabic-'+weight+'-normal.woff2';
+ fs.copyFileSync('node_modules/@fontsource/el-messiri/files/'+face,'app/fonts/'+face);
+ fs.appendFileSync('app/layout.css','\n@font-face{font-family:"El Messiri";src:url(./fonts/'+face+');font-weight:'+weight+';font-display:swap}');
+}
+fs.copyFileSync('node_modules/@fontsource/el-messiri/LICENSE','app/fonts/el-messiri.txt');
+require('./data.cjs')(edit,fs);

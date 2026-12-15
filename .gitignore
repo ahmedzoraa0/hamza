@@ -15,3 +15,5 @@ desktop/src-tauri/gen/android/keystore.properties
 desktop/src-tauri/gen/android/local.properties
 *.jks
 *.keystore
+/desktop/target/studio-work/
+/desktop/codecs/

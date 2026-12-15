@@ -1,15 +1,6 @@
 name: Build & Release Hamza (Windows & Android — Rust / Tauri)
 
 on:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'index.html'
-      - 'css/**'
-      - 'js/**'
-      - 'public/fonts/**'
-      - 'desktop/**'
-      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       allow_unsigned_preview:

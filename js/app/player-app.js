@@ -171,6 +171,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         mobileMiniNextBtn: document.getElementById('mobileMiniNextBtn'),
 
         menuBar: document.getElementById('menuBar'),
+        menuOverflow: document.getElementById('menuOverflow'),
         contextMenu: document.getElementById('aazContextMenu'),
         menuPinItem: document.getElementById('menuPinItem'),
         menuVersionLabel: document.getElementById('menuVersionLabel'),
@@ -539,6 +540,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         en: {
           dropTitle: 'Drop media files, a folder, subtitles, or a playlist',
           dropSub: 'Audio, Video, .SRT/.VTT Subtitles, or .XSPF / .M3U8 / .PLS Playlists',
+          menuOverflow: 'Menus',
           menuMedia: 'Media',
           menuPlayback: 'Playback',
           menuAudio: 'Audio',
@@ -856,6 +858,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         ar: {
           dropTitle: 'أفلت ملفات الصوت أو الفيديو أو المجلد أو قائمة التشغيل هنا',
           dropSub: 'ملفات الصوت والفيديو والترجمة (.SRT / .VTT) وقوائم التشغيل (.XSPF / .M3U8 / .PLS)',
+          menuOverflow: 'القوائم',
           menuMedia: 'الوسائط',
           menuPlayback: 'التشغيل',
           menuAudio: 'الصوت',
@@ -1400,6 +1403,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (key) node.textContent = t(key);
         });
 
+        el.menuOverflow.title = t('menuOverflow');
+        el.menuOverflow.setAttribute('aria-label', t('menuOverflow'));
+        el.menuBar.setAttribute('aria-label', t('menuOverflow'));
         el.langToggleBtn.textContent = isAr ? 'EN' : 'عربي';
         syncThemeMotionButton();
         el.searchInput.placeholder = t('searchPlaceholder');
@@ -6560,7 +6566,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         )
       );
 
-      function closeAllMenus() {
+      function closeAllMenus(keepOverflow = false) {
+        if (keepOverflow !== true) el.menuOverflow.setAttribute('aria-expanded', 'false');
         el.menuBar.querySelectorAll('.menu-item.is-open').forEach((item) => {
           item.classList.remove('is-open');
           item.querySelector('.menu-trigger')?.setAttribute('aria-expanded', 'false');
@@ -6618,6 +6625,22 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
       }
 
+      el.menuOverflow.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = el.menuOverflow.getAttribute('aria-expanded') !== 'true';
+        closeAllMenus();
+        if (opening) {
+          el.menuOverflow.setAttribute('aria-expanded', 'true');
+          if (!e.detail) {
+            [...el.menuBar.querySelectorAll('.menu-trigger')].find(button => button.getClientRects().length)?.focus();
+          }
+        }
+      });
+      el.menuBar.addEventListener('focusout', (e) => {
+        if (el.menuOverflow.getAttribute('aria-expanded') === 'true' && e.relatedTarget &&
+            e.relatedTarget !== el.menuOverflow && !el.menuBar.contains(e.relatedTarget)) closeAllMenus();
+      });
+      window.matchMedia('(max-width: 860px)').addEventListener('change', () => closeAllMenus());
       bindSubmenus(el.menuBar);
       bindSubmenus(el.contextMenu);
 
@@ -6626,7 +6649,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         trigger.addEventListener('click', (e) => {
           e.stopPropagation();
           const wasOpen = item.classList.contains('is-open');
-          closeAllMenus();
+          closeAllMenus(true);
           if (!wasOpen) {
             if (phase3 && item.querySelector('#mediaRecentSubmenu')) phase3.renderHistory();
             item.classList.add('is-open');
@@ -6634,6 +6657,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         });
         trigger.addEventListener('mouseenter', () => {
+          if (el.menuOverflow.getAttribute('aria-expanded') === 'true') return;
           if (el.menuBar.querySelector('.menu-item.is-open') && !item.classList.contains('is-open')) {
             closeAllMenus();
             if (phase3 && item.querySelector('#mediaRecentSubmenu')) phase3.renderHistory();
@@ -8554,7 +8578,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (!spaceHoldPending && !spaceHoldActivated) return;
         e.preventDefault();
         const wasBoosted = cancelSpaceHold(true);
-        if (!wasBoosted) {
+        if (!wasBoosted && !document.querySelector('.modal-backdrop:not([hidden]), dialog[open]')) {
           togglePlayPause();
         }
       });
@@ -8572,8 +8596,32 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
 
+        // Background shortcuts must stay inactive even if focus escaped a dialog.
+        const modal = document.querySelector('.aaz-select-backdrop') ||
+          document.querySelector('.modal-backdrop:not([hidden]), dialog[open]');
+        if (modal && e.key !== 'Escape') {
+          if (e.key === 'Tab' && !e.defaultPrevented) {
+            const stops = [...modal.querySelectorAll('button, input, select, textarea, a[href], summary, [tabindex]')]
+              .filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
+            const first = stops[0], last = stops.at(-1);
+            if (first && (!stops.includes(document.activeElement) ||
+                document.activeElement === (e.shiftKey ? first : last))) {
+              e.preventDefault();
+              (e.shiftKey ? last : first).focus();
+            }
+          }
+          if (!modal.contains(e.target)) e.preventDefault();
+          return;
+        }
+        if (!modal && el.menuOverflow.getAttribute('aria-expanded') === 'true') {
+          if (e.key === 'Escape') {
+            closeAllMenus();
+            el.menuOverflow.focus();
+          }
+          return;
+        }
         if (e.key === 'Escape') {
-          if (state.electronFsFallback) {
+          if (!modal && state.electronFsFallback) {
             toggleFullscreen();
             return;
           }
@@ -8640,6 +8688,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
 
+        if (e.target === el.menuOverflow && (e.code === 'Space' || e.key === ' ')) return;
         const activeTag = document.activeElement?.tagName;
         const isTyping =
           (activeTag === 'INPUT' && document.activeElement.type !== 'range') ||

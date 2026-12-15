@@ -1,7 +1,7 @@
 <div align="center">
   <img src="desktop/assets/icon.png" alt="همزة" width="96" height="96" />
   <h1>همزة</h1>
-  <p><strong>مشغّل الصوت والفيديو المحلي بتاعك — خفيف، سريع، وبيشتغل من غير نت</strong><br/>
+  <p><strong>مشغّل محلي للصوت والفيديو يعمل دون اتصال بالإنترنت</strong><br/>
   A lightweight local audio &amp; video player for Windows and Android</p>
   <p>
     <img src="https://img.shields.io/badge/v1.16.0-3dc479?style=for-the-badge" alt="v1.16.0" />
@@ -14,6 +14,27 @@
     <a href="../../releases/latest"><strong>⬇️ تحميل أحدث إصدار · Download Latest Release</strong></a>
   </p>
 </div>
+ 
+## تطوير همزة على ويندوز
+
+النسخة المعتمدة للتطوير على `main` هي **Hamza Studio 2.0.3**. رابط التنزيل أعلاه يخص الإصدار المنشور سابقاً. يبني [مسار ويندوز](../../actions/workflows/windows-studio.yml) نسخة المعاينة ويختبرها دون نشر إصدار. تظل المعاينة مستقلة عن التثبيت السابق.
+
+تبدأ الإعدادات بالخيارات الأساسية. للوصول إلى أوامر القوائم الإضافية اختر «المتقدمة». من «البيانات والخصوصية» يمكنك إدارة تذكّر الأذونات وتنظيف النسخ المؤقتة. يتطلب استئناف الوصول إلى الملفات بعد الخروج تفعيل تذكّر الأذونات قبل فتحها. تُحفظ الكلمات والترجمات في النسخة الاحتياطية مع مسارات الملفات، لذا احتفظ بها في مكان خاص.
+
+### Windows Studio development
+
+Use Node 22.12+ and the Windows Tauri build prerequisites. Extract the **Windows-shared-tools** artifact from the Windows Studio workflow into `desktop/codecs` with the EXEs and DLLs directly in that folder. From `desktop` run
+
+```sh
+npm install
+npm install --no-save --ignore-scripts @fontsource/ibm-plex-sans-arabic @fontsource/el-messiri @fontsource/alexandria @fontsource/readex-pro @fontsource/noto-naskh-arabic
+npm run check:studio
+npm run dev
+npm run build
+```
+
+Windows builds assemble in `desktop/target/studio-work/desktop`. The NSIS installer is under `src-tauri/target/release/bundle/nsis` there. Publishing requires a separate manual workflow. The shared base keeps its existing version and file associations. The following gallery describes the published version.
+
 
 ---
 
@@ -106,7 +127,7 @@ To enable signed releases in your repository:
    - `AAZ_UPDATER_SIGNING_KEY`: full contents of `aaz-updater.key`
    - `AAZ_UPDATER_SIGNING_KEY_PASSWORD`: passphrase used when generating the key (leave empty if unprotected)
 3. Add the base64 public key line (from `aaz-updater.pub`, starting with `RW...`) as a GitHub Repository Variable or Secret named `AAZ_UPDATER_PUBLIC_KEY`.
-4. `.github/workflows/release.yml` fails closed on stable releases if either `AAZ_UPDATER_SIGNING_KEY` or `AAZ_UPDATER_PUBLIC_KEY` is missing. It never publishes into an existing release: both push and manual `workflow_dispatch` runs refuse to touch a tag that already has a release, so previews can never overwrite or append to a published version.
+4. `.github/workflows/release.yml` fails closed on stable releases if either `AAZ_UPDATER_SIGNING_KEY` or `AAZ_UPDATER_PUBLIC_KEY` is missing. It never publishes into an existing release: manual `workflow_dispatch` runs refuse to touch a tag that already has a release, so previews can never overwrite or append to a published version.
 5. **Key rotation**: publish a transitional release signed with the old key whose binary embeds the new public key before retiring the old secret key.
 
 ### Project Structure
