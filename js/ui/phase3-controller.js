@@ -1697,10 +1697,14 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     if (!dom.settingsModal) return;
     syncSettingsModalUI();
     dom.settingsModal.hidden = false;
+    // Focus the dialog itself. Space must not activate the opener or the close button.
+    dom.settingsModal.focus({ preventScroll: true });
   }
 
   function closeSettingsModal() {
-    if (dom.settingsModal) dom.settingsModal.hidden = true;
+    if (!dom.settingsModal || dom.settingsModal.hidden) return;
+    dom.settingsModal.hidden = true;
+    dom.openSettingsBtn?.focus({ preventScroll: true });
   }
 
   /* -------------------------------------------------------------------------

@@ -146,6 +146,7 @@ server.listen(0,'127.0.0.1',async()=>{
     await verifyMenus(page,ui,thumbnail);
     const checks=require('./layout-check.cjs');
     await checks.layout(page,ui,thumbnail);
+    await require('./responsive-check.cjs')(page,ui);
     await require('./media-check.cjs')(page,ui);
     await checks.saved(page,ui,thumbnail);
     if(errors.length)throw errors[0];
