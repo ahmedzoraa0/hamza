@@ -177,6 +177,7 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.equal(await ui.locator('html').getAttribute('data-theme'),'light');
   assert.ok(await ui.locator('.dock-right #miniPlayerBtn').isVisible());
   assert.equal(await ui.locator('.transport-dock').evaluate(e=>getComputedStyle(e).direction),'ltr');
+  assert.equal(await ui.locator('#dockNowMeta').evaluate(e=>getComputedStyle(e).direction),'ltr');
   const ink=await ui.locator('#rotateVideoBtn').evaluate(b=>getComputedStyle(b).color.match(/\d+/g).map(Number));
   assert.ok(ink[0]+ink[1]+ink[2]<450,'Light video tools must have dark ink');
   await page.screenshot({path:'captures/Light-video-ar.png'});

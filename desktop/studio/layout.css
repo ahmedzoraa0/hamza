@@ -285,8 +285,10 @@ html .status-notice.is-error{border-inline-start:4px solid #e3a851}
 html #appShell :is(.transport-dock,#videoToolbar,#fsBottomHud,#miniPlayerHud,.studioModes),
 html #subtitleModal,html input[type=range]{direction:ltr!important}
 html[lang=ar] #subtitleModal :is(.modal-title,.sub-section-title,.sub-field-head span:first-child,.sub-sync-hint,button,input[type=search],input[type=text],select,[data-i18n]),
-html[lang=ar] :is(.transport-dock,#miniPlayerHud,#fsBottomHud) [data-i18n]{direction:rtl;unicode-bidi:isolate}
+html[lang=ar] :is(.transport-dock,#miniPlayerHud,#fsBottomHud) [data-i18n]:not(#dockNowMeta,#dockNowTitle,#fsTitleLabel){direction:rtl;unicode-bidi:isolate}
 #subtitleModal #subPreviewBox,.dock-now-title,#fsTitleLabel{unicode-bidi:plaintext}
+#appShell .dock-now-text{direction:ltr;text-align:left}
+#appShell #dockNowMeta{direction:ltr;unicode-bidi:isolate}
 html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:right}
 #miniPlayerHud .mini-hud-transport svg{transform:none}
 #appShell .dock-right #miniPlayerBtn{order:48;color:var(--text-primary)}
