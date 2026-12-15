@@ -401,3 +401,16 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
   #appShell .transport-end :is(#volumeSlider,.fs-vol-slider) {width:48px;min-width:40px}
   #appShell .dock-now #starCurrentBtn {display:none}
 }
+
+/* Anchor the picker to the dock even when opened via More or in Arabic. */
+#appShell .transport-dock:not(#mediaStage>.transport-dock) {position:relative}
+#appShell .dock-controls .output-picker-wrap {position:static}
+#appShell #audioOutputPopover {
+  left:auto;right:8px;bottom:calc(100% + 4px);
+  width:min(348px,calc(100vw - 16px));
+  max-height:min(390px,calc(100vh - var(--dock-clearance) - 72px));
+}
+#appShell #audioOutputFooter {flex-direction:column}
+#appShell #audioOutputFooter button {width:100%;min-height:32px;white-space:normal}
+#appShell #audioOutputFooter[hidden], #appShell #audioOutputFooter button[hidden] {display:none}
+#appShell #audioOutputList button {flex-shrink:0}

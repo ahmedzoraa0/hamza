@@ -30,6 +30,60 @@ async function checkAnchors(ui, surface = 'main') {
   assert.ok(Math.abs(prev + next - metrics.width) < 2 && Math.abs(back + forward - metrics.width) < 2, info);
 }
 
+// No real microphone or speakers are used by CI. Simulate WebView2 with only
+// the default output visible until access, then check actual sink arguments.
+async function checkOutputs(page, ui) {
+  const body = ui.locator('body');
+  await body.evaluate(() => {
+    const devices = navigator.mediaDevices;
+    let active = false;
+    const events = window.outputEvents = [];
+    const mock = (host, key, value) => Object.defineProperty(host, key, { configurable:true, value });
+    mock(devices, 'selectAudioOutput', undefined);
+    mock(devices, 'getUserMedia', async () => {
+      events.push('open');
+      active = true;
+      return { getTracks: () => [{stop() { events.push('stop'); active = false; }}] };
+    });
+    mock(devices, 'enumerateDevices', async () => {
+      const labels = active ? ['default','Realtek','NVIDIA','7.1 Surround','communications'] : ['default'];
+      return labels.map(label => ({ kind:'audiooutput', deviceId:label, label, groupId:label }));
+    });
+    for (const type of [HTMLMediaElement, AudioContext]) {
+      const original = Object.getOwnPropertyDescriptor(type.prototype, 'setSinkId');
+      const key = type.name;
+      window[key + 'Restore'] = () => {
+        if (original) Object.defineProperty(type.prototype, 'setSinkId', original);
+        else delete type.prototype.setSinkId;
+      };
+      mock(type.prototype, 'setSinkId', async id => { events.push(id); });
+    }
+  });
+  const events = () => body.evaluate(() => window.outputEvents);
+  await ui.locator('#audioOutputBtn').click({timeout:4000});
+  await ui.locator('#refreshOutputsBtn').click({timeout:4000});
+  const discover = ui.locator('#discoverOutputsBtn');
+  await discover.click({timeout:4000});
+  await ui.locator('.studioQuestion [data-answer=cancel]').click({timeout:4000});
+  assert.deepEqual(await events(), []);
+  await discover.click({timeout:4000});
+  await ui.locator('.studioQuestion [data-answer=accept]').click({timeout:4000});
+  const row = ui.locator('#audioOutputList button').filter({hasText:'NVIDIA'});
+  await row.waitFor({timeout:4000});
+  assert.deepEqual(await events(), ['open','stop']);
+  assert.equal(await ui.locator('#audioOutputList button').count(), 5);
+  await page.screenshot({path:'captures/Audio-outputs.png'});
+  await row.click({timeout:4000});
+  assert.ok((await events()).includes('NVIDIA'));
+  await ui.locator('#audioOutputBtn').click({timeout:4000});
+  await ui.locator('#audioOutputList button').first().click({timeout:4000});
+  await body.evaluate(() => {
+    for (const key of ['getUserMedia','selectAudioOutput','enumerateDevices']) delete navigator.mediaDevices[key];
+    for (const type of [HTMLMediaElement, AudioContext]) window[type.name + 'Restore']();
+  });
+  console.log('Output picker consent, devices and routing passed with simulated endpoints');
+}
+
 exports.layout=async(page,ui,thumbnail)=>{
   const command=key=>require('./experience-check.cjs').openView(ui,key);
   const tab=k=>ui.locator('#studioDialog [data-tab='+k+']');
@@ -97,6 +151,12 @@ exports.layout=async(page,ui,thumbnail)=>{
     await page.screenshot({path:'captures/Professional-'+width+'.png'});
   }
   await page.setViewportSize({width:1280,height:800});
+  await ui.locator('body').evaluate(() => window.savedFixture.full(true));
+  await ui.locator('#mediaStage > .transport-dock').waitFor({timeout:4000});
+  await checkAnchors(ui, 'audio');
+  await page.screenshot({path:'captures/Audio-anchors.png'});
+  await ui.locator('body').evaluate(() => window.savedFixture.full(false));
+  await checkOutputs(page, ui);
   await command('customize');
   await ui.locator('[data-preset=Standard]').click();
   await page.keyboard.press('Escape');
@@ -286,7 +346,6 @@ exports.saved=async(page,ui,thumbnail)=>{
   await body.evaluate(()=>window.savedFixture.mini(true));
   const mini=ui.locator('#miniPlayerHud .miniTools');
   await checkAnchors(ui, 'mini');
-  console.log('Dock anchors passed in window, fullscreen and mini');
   await mini.click({timeout:5000});
   await ui.locator('#miniPlayerHud #videoToolbar #subtitleBtn').waitFor({state:'visible',timeout:2500});
   await ui.locator('#miniPlayerHud #rotateVideoBtn').click({timeout:3500});

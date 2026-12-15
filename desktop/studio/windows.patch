@@ -35,7 +35,17 @@
              </div>
            </div>
          </nav>
-@@ -1444,8 +1444,8 @@
+@@ -1196,7 +1196,8 @@
+               </div>
+               <div class="output-device-list" id="audioOutputList" role="listbox"></div>
+               <div class="output-popover-footer" id="audioOutputFooter" hidden>
+-                <button type="button" class="btn" id="chooseOutputNativeBtn" style="height:26px;font-size:11px;width:100%" data-i18n="outputUnlock">Select / Show Device Names...</button>
++                <button type="button" class="btn" id="chooseOutputNativeBtn" data-i18n="outputUnlock">Choose an output…</button>
++                <button type="button" class="btn" id="discoverOutputsBtn" data-i18n="outputDiscover">Show hidden audio outputs…</button>
+               </div>
+             </div>
+           </div>
+@@ -1444,8 +1445,8 @@
            <div class="settings-group-title" data-p3-i18n="setGrpAbout">App &amp; updates</div>
            <div class="settings-row settings-row-stack">
              <div class="settings-label-col">
@@ -325,7 +335,15 @@
        const SKIP_SECONDS = 5;
        const FULLSCREEN_IDLE_MS = 2000;
  
-@@ -591,14 +593,14 @@
+@@ -387,6 +389,7 @@
+         audioOutputList: document.getElementById('audioOutputList'),
+         audioOutputFooter: document.getElementById('audioOutputFooter'),
+         refreshOutputsBtn: document.getElementById('refreshOutputsBtn'),
++        discoverOutputsBtn: document.getElementById('discoverOutputsBtn'),
+         chooseOutputNativeBtn: document.getElementById('chooseOutputNativeBtn'),
+         muteBtn: document.getElementById('muteBtn'),
+         volHighIcon: document.getElementById('volHighIcon'),
+@@ -591,14 +594,14 @@
            cmdPip: 'Picture-in-Picture',
            cmdFullscreen: 'Fullscreen',
            cmdToggleTheme: 'Switch Light / Dark Mode',
@@ -345,7 +363,7 @@
            skinAppliedNotice: 'Theme style: {name}',
            cmdToggleLang: 'Switch Language (عربي / EN)',
            cmdToggleSidebar: 'Show / Hide Playlist Sidebar',
-@@ -625,7 +627,7 @@
+@@ -625,7 +628,7 @@
            cmdSplitOpenTwo: 'Open Two Files Side by Side…',
            splitOnlyTwoFiles: 'Choose at least two files to show them side by side.',
            splitOpenWebHint: 'Pick two or more files — the second one opens in a split pane.',
@@ -354,7 +372,7 @@
            vizSilk: 'Silk Wave',
            vizHalo: 'Audio Halo',
            vizStereo: 'Stereo Bars',
-@@ -696,7 +698,6 @@
+@@ -696,7 +699,6 @@
            updateDownloaded: 'Update v{v} downloaded — restart to install.',
            updateLatest: 'You are already using the latest version of همزة.',
            updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
@@ -362,16 +380,22 @@
            updateBtnDownload: 'Download',
            updateBtnLater: 'Later',
            updateLaterLabel: 'Hide this update until the next version',
-@@ -707,7 +708,7 @@
+@@ -707,7 +709,13 @@
            outputTitle: 'Audio Output Channel',
            outputSub: 'Independent for this window / tab',
            outputDefault: 'System Default Output',
 -          outputUnlock: 'Select / Show Device Names...',
-+          outputUnlock: 'Choose or refresh speakers…',
++          outputUnlock: 'Choose an output…',
++          outputDiscover: 'Show hidden audio outputs…',
++          outputAccess: 'Windows may hide speakers until microphone access is allowed. Hamza will briefly activate the microphone to read the device list, then stop it. No audio is recorded or sent. Windows may remember your permission.',
++          outputProceed: 'Allow discovery',
++          outputDenied: 'Access denied. Check microphone privacy settings in Windows, then try again.',
++          outputReadFailed: 'Could not read audio devices. Check connected devices and permissions.',
++          outputPickerFailed: 'Output selection was cancelled or blocked. You can still show hidden outputs.',
            outputUnsupported: 'Audio output switching requires Chrome, Edge, or the Windows همزة app.',
            outputSwitched: 'Audio output for this window: {name}',
            outputFailed: 'Could not switch audio output device.',
-@@ -934,7 +935,7 @@
+@@ -934,7 +942,7 @@
            cmdSplitOpenTwo: 'فتح ملفين جنبًا إلى جنب…',
            splitOnlyTwoFiles: 'اختر ملفين على الأقل لعرضهما جنبًا إلى جنب.',
            splitOpenWebHint: 'اختر ملفين أو أكثر — الملف الثاني يُفتح في الجانب الآخر.',
@@ -380,7 +404,7 @@
            vizSilk: 'موجة حريرية',
            vizHalo: 'هالة صوتية',
            vizStereo: 'أعمدة ستيريو',
-@@ -1005,7 +1006,6 @@
+@@ -1005,7 +1013,6 @@
            updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
            updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
            updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
@@ -388,16 +412,22 @@
            updateBtnDownload: 'تحميل التحديث',
            updateBtnLater: 'لاحقاً',
            updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
-@@ -1016,7 +1016,7 @@
+@@ -1016,7 +1023,13 @@
            outputTitle: 'قناة إخراج الصوت',
            outputSub: 'مستقلة لهذه النافذة أو التبويب فقط',
            outputDefault: 'مخرج الصوت الافتراضي للنظام',
 -          outputUnlock: 'اختيار أو إظهار أسماء السماعات...',
-+          outputUnlock: 'اختيار السماعات أو تحديث القائمة…',
++          outputUnlock: 'اختيار مخرج الصوت…',
++          outputDiscover: 'إظهار مخارج الصوت المخفية…',
++          outputAccess: 'قد يخفي ويندوز بعض السماعات حتى تسمح بالوصول للميكروفون. سيشغّل همزة الميكروفون مؤقتاً لقراءة قائمة الأجهزة ثم يوقفه، دون تسجيل الصوت أو إرساله. قد يحتفظ ويندوز بالإذن.',
++          outputProceed: 'السماح بالكشف',
++          outputDenied: 'رُفض الإذن. راجع إعدادات خصوصية الميكروفون في ويندوز ثم حاول مجدداً.',
++          outputReadFailed: 'تعذّر قراءة أجهزة الصوت. راجع توصيل الأجهزة والأذونات.',
++          outputPickerFailed: 'أُلغي اختيار مخرج الصوت أو مُنع. يمكنك إظهار المخارج المخفية.',
            outputUnsupported: 'تغيير مخرج الصوت يتطلب متصفح كروم أو إيدج أو برنامج ويندوز.',
            outputSwitched: 'تم تحويل صوت هذه النافذة إلى: {name}',
            outputFailed: 'تعذر تحويل مخرج الصوت لهذا الجهاز.',
-@@ -1163,14 +1163,14 @@
+@@ -1163,14 +1176,14 @@
            castSentNotice: 'جاري بث "{title}" على {device}.',
            castFailedNotice: 'تعذر البث إلى {device}: {err}',
            castBrowserUnsupported: 'بث المتصفح غير مدعوم هنا، استخدم اكتشاف الشاشات أو بث الواي فاي أو بث ويندوز اللاسلكي.',
@@ -417,7 +447,7 @@
            skinAppliedNotice: 'تم تفعيل الثيم: {name}'
          }
        };
-@@ -1963,6 +1963,7 @@
+@@ -1963,6 +1976,7 @@
          showToast: (msg, kind) => showNotice(msg, kind === 'error'),
          getLang: () => state.lang,
        });
@@ -425,7 +455,7 @@
  
        /* -----------------------------------------------------------------------
           Playback engines: the HTML element (default) or the native Media3 player (Android, opt-in build).
-@@ -2106,10 +2107,6 @@
+@@ -2106,10 +2120,6 @@
            .replace(/'/g, '&apos;');
        }
  
@@ -436,7 +466,7 @@
        function formatTime(seconds) {
          if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
          const total = Math.floor(seconds);
-@@ -2373,9 +2370,7 @@
+@@ -2373,9 +2383,7 @@
        /* =======================================================================
           7. Built-In Saved Playlists Library (Exact Snapshots, Reorder & Delete)
           ======================================================================= */
@@ -447,7 +477,7 @@
  
        function buildSavedTrackMeta(tr) {
          return {
-@@ -2405,6 +2400,9 @@
+@@ -2405,6 +2413,9 @@
        function applyTracksSnapshotToSavedEntry(pl, tracks) {
          if (!pl || !Array.isArray(tracks)) return;
          const paths = tracks.map((tr) => tr.fullPath).filter(Boolean);
@@ -457,7 +487,7 @@
          pl.trackKeys = tracks.map((tr) => tr.key);
          pl.trackMeta = tracks.map(buildSavedTrackMeta);
          pl.nativeFilePaths = paths;
-@@ -2418,6 +2416,22 @@
+@@ -2418,6 +2429,22 @@
          }
        }
  
@@ -480,7 +510,7 @@
        async function saveCurrentQueueToLibrary(customName) {
          if (state.allTracks.length === 0) {
            showNotice('Load a folder or files first before saving a playlist.', true);
-@@ -2475,6 +2489,7 @@
+@@ -2475,6 +2502,7 @@
          el.savePlBar.hidden = true;
          el.savePlNameInput.value = '';
          showNotice(t('savedUpdatedNotice', { name, n: tracks.length }));
@@ -488,7 +518,7 @@
        }
  
        function applySavedPlaylistOrder(tracks, savedKeys, strictFilter = false) {
-@@ -2501,68 +2516,60 @@
+@@ -2501,68 +2529,60 @@
            ? pl.nativeFilePaths.filter(Boolean)
            : (Array.isArray(pl.trackMeta) ? pl.trackMeta.map((m) => m && m.fullPath).filter(Boolean) : []);
  
@@ -609,7 +639,7 @@
          }
  
          // 2. PRIORITY 2 (Desktop): Fallback to saved nativeFolderPath ONLY when no exact file paths existed (F11)
-@@ -2585,7 +2592,7 @@
+@@ -2585,7 +2605,7 @@
              updateModeTabsUI();
              await applyLoadedTracks(tracks, subMap, pl.name, 'electron', {
                restoreSavedPosition: false,
@@ -618,7 +648,7 @@
                keepActiveSavedPlaylist: true,
                nativeFolderPath: res.folderPath
              });
-@@ -2633,7 +2640,7 @@
+@@ -2633,7 +2653,7 @@
                    updateModeTabsUI();
                    await applyLoadedTracks(tracks, subMap, pl.name, 'fsa', {
                      restoreSavedPosition: false,
@@ -627,7 +657,7 @@
                      keepActiveSavedPlaylist: true,
                      nativeFolderPath: ''
                    });
-@@ -2667,19 +2674,18 @@
+@@ -2667,19 +2687,18 @@
  
        async function deleteSavedPlaylist(playlistId) {
          const latestList = StateStore.loadSavedPlaylists();
@@ -649,7 +679,7 @@
          persistPlaybackState();
          renderSavedPlaylists();
          updateSidebarCounts();
-@@ -2689,18 +2695,13 @@
+@@ -2689,18 +2708,13 @@
        function undoLastSavedPlaylistDelete() {
          const undo = state.lastDeletedSavedPlUndo;
          if (!undo || !undo.entry) return;
@@ -669,7 +699,7 @@
        }
  
        function renameSavedPlaylist(playlistId, rawNewName) {
-@@ -2712,13 +2713,13 @@
+@@ -2712,13 +2726,13 @@
          if (!pl) return;
          pl.name = cleanName;
          pl.updatedAt = Date.now();
@@ -684,7 +714,7 @@
          renderSavedPlaylists();
          showNotice(t('savedRenamedNotice', { name: cleanName }));
        }
-@@ -3277,7 +3278,7 @@
+@@ -3277,7 +3291,7 @@
        }
  
        function getVisibleQueue() {
@@ -693,7 +723,7 @@
          const q = state.searchQuery.trim().toLowerCase();
          if (!q) return queue;
          return queue.filter(
-@@ -3310,8 +3311,9 @@
+@@ -3310,8 +3324,9 @@
          const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
            (state.electronFsFallback ? el.mediaStage : null);
          if (fullscreenHost) {
@@ -704,7 +734,7 @@
            fullscreenHost.classList.add('has-lyrics-overlay');
            lyricsOverlayHost = fullscreenHost;
            return;
-@@ -3331,6 +3333,17 @@
+@@ -3331,6 +3346,17 @@
          const queue = getModeQueue();
          return { queue, idx: queue.findIndex((tItem) => tItem.key === state.currentKey) };
        }
@@ -722,7 +752,7 @@
  
        function persistPlaybackState(overrideTime = null) {
          const track = getCurrentTrack();
-@@ -3353,7 +3366,7 @@
+@@ -3353,7 +3379,7 @@
                if (seen.has(norm)) continue;
                seen.add(norm);
                persistedNativeTrackPaths.push(tr.fullPath);
@@ -731,7 +761,7 @@
              }
            }
          } else if (Array.isArray(state.savedSession?.nativeTrackPaths)) {
-@@ -3402,7 +3415,7 @@
+@@ -3402,7 +3428,7 @@
                  pl.lastTime = cleanTime;
                }
                pl.playlistMode = state.playlistMode;
@@ -740,7 +770,7 @@
                  applyTracksSnapshotToSavedEntry(pl, state.allTracks);
                }
                pl.updatedAt = Date.now();
-@@ -3420,9 +3433,12 @@
+@@ -3420,9 +3446,12 @@
          });
  
          if (res.ok) {
@@ -753,7 +783,7 @@
            errorHandler.log('storage.persistPlaybackState', new Error(res.error || 'Storage write failed'));
          }
        }
-@@ -3431,7 +3447,7 @@
+@@ -3431,7 +3460,7 @@
          stopAutosaveTimer();
          state.autosaveTimer = window.setInterval(() => {
            if (!el.media.paused && !el.media.ended && state.currentKey) {
@@ -762,7 +792,7 @@
            }
          }, AUTOSAVE_INTERVAL_MS);
        }
-@@ -3538,14 +3554,12 @@
+@@ -3538,14 +3567,12 @@
                usedKeys,
              });
              tracks.push({
@@ -779,7 +809,7 @@
              });
            }
          }
-@@ -3555,7 +3569,7 @@
+@@ -3555,7 +3582,7 @@
          return { tracks, subMap };
        }
  
@@ -788,7 +818,7 @@
          hideNotice();
  
          if (desktopBridge) {
-@@ -3696,7 +3710,7 @@
+@@ -3696,7 +3723,7 @@
            const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
            if (tracks.length === 0) return;
            await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'electron', {
@@ -797,7 +827,7 @@
            });
            return;
          }
-@@ -3789,7 +3803,7 @@
+@@ -3789,7 +3816,7 @@
  
            if (candidatePaths.length > 0) {
              try {
@@ -806,7 +836,7 @@
                if (res && res.entries?.length) {
                  const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
                  const byNorm = new Map();
-@@ -3881,7 +3895,7 @@
+@@ -3881,7 +3908,7 @@
          state.subtitlesByBaseKey = subMap || new Map();
          state.folderName = folderName;
          state.sourceMode = sourceMode;
@@ -815,7 +845,7 @@
          state.searchQuery = '';
          el.searchInput.value = '';
          el.resumeBanner.hidden = true;
-@@ -3909,7 +3923,7 @@
+@@ -3909,7 +3936,7 @@
            const seekTo = Number.isFinite(saved.currentTime) ? saved.currentTime : 0;
            await loadTrackByKey(matched.key, { autoPlay, startTime: seekTo });
          } else {
@@ -824,7 +854,7 @@
            const explicitStart = Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
            if (first) await loadTrackByKey(first.key, { autoPlay, startTime: explicitStart });
          }
-@@ -3928,44 +3942,14 @@
+@@ -3928,44 +3955,14 @@
          return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
        }
  
@@ -874,7 +904,7 @@
          el.subFontWeightSelect.value = String(s.fontWeight);
          el.subItalicBtn.classList.toggle('btn-primary', Boolean(s.italic));
          el.subItalicBtn.setAttribute('aria-pressed', String(Boolean(s.italic)));
-@@ -4051,7 +4035,7 @@
+@@ -4051,7 +4048,7 @@
        }
  
        async function loadSystemFonts(userTriggered = false) {
@@ -883,7 +913,7 @@
          try {
            if (desktopBridge && typeof desktopBridge.listSystemFonts === 'function') {
              const sysList = await desktopBridge.listSystemFonts();
-@@ -4088,6 +4072,7 @@
+@@ -4088,6 +4085,7 @@
          applySubtitleStyleToDOM();
          syncSubtitleControlsUI();
          el.subtitleModal.hidden = false;
@@ -891,7 +921,7 @@
          if (!state.systemFontsLoaded) {
            loadSystemFonts(false);
          } else {
-@@ -4098,7 +4083,7 @@
+@@ -4098,7 +4096,7 @@
        function formatSubtitleOffset(sec) {
          const clean = Math.round((Number(sec) || 0) * 100) / 100;
          const sign = clean > 0 ? '+' : '';
@@ -900,7 +930,7 @@
        }
  
        function updateSubtitleOffsetUI() {
-@@ -4109,16 +4094,14 @@
+@@ -4109,16 +4107,14 @@
          state.subtitleOffsetSec = Math.max(-60, Math.min(60, Math.round((state.subtitleOffsetSec + deltaSec) * 100) / 100));
          updateSubtitleOffsetUI();
          renderActiveSubtitleCues();
@@ -919,7 +949,7 @@
        }
  
        async function readSubtitleFileSmart(file) {
-@@ -4176,7 +4159,7 @@
+@@ -4176,7 +4172,7 @@
            const effectiveTime = el.media.currentTime - state.subtitleOffsetSec;
            for (let i = 0; i < track.cues.length; i++) {
              const c = track.cues[i];
@@ -928,7 +958,7 @@
                matchedCues.push(c);
              }
            }
-@@ -4210,7 +4193,7 @@
+@@ -4210,7 +4206,7 @@
          el.subtitleOverlay.hidden = el.subtitleCueStack.children.length === 0;
        }
  
@@ -937,7 +967,7 @@
          if (cancelPending) subtitleOpGen += 1;
          if (state.activeSubtitleUrl) {
            URL.revokeObjectURL(state.activeSubtitleUrl);
-@@ -4219,7 +4202,7 @@
+@@ -4219,7 +4215,7 @@
          state.activeSubtitleVtt = null;
          state.subtitleOffsetSec = 0;
          updateSubtitleOffsetUI();
@@ -946,7 +976,7 @@
          el.subtitleCueStack.innerHTML = '';
          el.subtitleOverlay.hidden = true;
          el.subtitleBtn.classList.remove('is-active');
-@@ -4233,34 +4216,29 @@
+@@ -4233,34 +4229,29 @@
          clearActiveSubtitles({ cancelPending: false });
        }
  
@@ -1003,7 +1033,7 @@
        }
  
        function getPreferredSubtitleLang() {
-@@ -4316,8 +4294,7 @@
+@@ -4316,8 +4307,7 @@
              const found = await desktopBridge.findNearbySubtitle(track.fullPath, preferredLang, state.lang);
              if (!isStillCurrent()) return;
              if (found && found.text) {
@@ -1013,7 +1043,7 @@
              }
            } catch (err) {
              errorHandler.log('subtitle.findNearby', err);
-@@ -4394,6 +4371,9 @@
+@@ -4394,6 +4384,9 @@
            if (gen !== trackLoadGen) return;
  
            state.currentKey = track.key;
@@ -1023,7 +1053,7 @@
            state.pendingSeekTime = startTime > 0 ? startTime : null;
  
            // Register loadedmetadata/error listener BEFORE el.media.load() so fast loads never miss it (F09)
-@@ -4442,7 +4422,7 @@
+@@ -4442,7 +4435,7 @@
            setRangeFill(el.seekBar, 0);
            setRangeFill(el.fsSeekBar, 0);
  
@@ -1032,7 +1062,7 @@
            await autoLoadMatchingSubtitle(track, subGen);
            if (gen !== trackLoadGen) return;
  
-@@ -4492,7 +4472,7 @@
+@@ -4492,7 +4485,7 @@
              if (AudioStudio.needsAudioGraph()) AudioStudio.ensureInit(false);
              await el.media.play();
            } catch (err) {
@@ -1041,7 +1071,7 @@
            }
          } else {
            el.media.pause();
-@@ -4553,7 +4533,7 @@
+@@ -4553,7 +4546,7 @@
          const clamped = Math.max(0, Math.min(el.media.duration, targetSeconds));
          el.media.currentTime = clamped;
          updateSeekUI();
@@ -1050,7 +1080,7 @@
        }
  
        function skipBySeconds(delta) {
-@@ -5030,6 +5010,7 @@
+@@ -5030,6 +5023,7 @@
          if (!trackKey) return;
          if (state.starredKeys.has(trackKey)) state.starredKeys.delete(trackKey);
          else state.starredKeys.add(trackKey);
@@ -1058,7 +1088,7 @@
          updateModeCounts();
          updateStarButtonsUI();
          renderPlaylist();
-@@ -5102,7 +5083,7 @@
+@@ -5102,7 +5096,7 @@
            del.type = 'button';
            del.className = 'bookmark-del';
            del.textContent = '×';
@@ -1067,7 +1097,7 @@
            del.addEventListener('click', () => removeBookmark(track.key, sec));
  
            item.append(jump, del);
-@@ -5196,11 +5177,13 @@
+@@ -5196,11 +5190,13 @@
  
          if (isSaved) renderSavedPlaylists();
          if (isLibrary && phase3) phase3.renderLibrary();
@@ -1081,7 +1111,7 @@
          el.toggleSidebarBtn.classList.toggle('is-active', !state.sidebarHidden);
          el.toggleSidebarBtn.setAttribute('aria-pressed', String(!state.sidebarHidden));
          requestAnimationFrame(() => AudioStudio.renderIdleFrame());
-@@ -5383,7 +5366,7 @@
+@@ -5383,7 +5379,7 @@
  
          state.allTracks = [];
          state.subtitlesByBaseKey.clear();
@@ -1090,7 +1120,7 @@
          state.folderName = '';
          state.nativeFolderPath = '';
          state.currentDirHandle = null;
-@@ -5461,9 +5444,7 @@
+@@ -5461,9 +5457,7 @@
          el.trackTitle.textContent = track.displayName;
          el.trackTitle.classList.remove('is-empty');
          if (el.audioStage) el.audioStage.classList.add('has-track');
@@ -1101,7 +1131,7 @@
  
          el.dockNowTitle.textContent = track.displayName;
          el.dockNowTitle.title = track.name;
-@@ -5529,7 +5510,7 @@
+@@ -5529,7 +5523,7 @@
          el.pauseIcon.style.display = playing ? 'block' : 'none';
          el.fsPlayIcon.style.display = playing ? 'none' : 'block';
          el.fsPauseIcon.style.display = playing ? 'block' : 'none';
@@ -1110,7 +1140,7 @@
          notifyShellTabState();
        }
  
-@@ -5649,7 +5630,7 @@
+@@ -5649,7 +5643,7 @@
        function updatePlaylistHeader() {
          const total = state.allTracks.length;
          const visible = getVisibleQueue().length;
@@ -1119,7 +1149,7 @@
          if (total === 0) {
            el.playlistMeta.textContent = `0 ${t('itemsWord')}`;
          } else {
-@@ -5760,7 +5741,7 @@
+@@ -5760,7 +5754,7 @@
              revokeMediaUrls();
              clearABLoop();
              AudioStudio.stopVisualizer();
@@ -1128,7 +1158,7 @@
            }
          }
  
-@@ -6137,7 +6118,7 @@
+@@ -6137,7 +6131,7 @@
        function renderPlaylist(visibleOverride = null) {
          const previousScrollTop = el.playlistList.scrollTop;
          el.playlistList.innerHTML = '';
@@ -1137,7 +1167,7 @@
            lastRenderedVisibleQueue = null;
            el.playlistList.classList.remove('is-virtualized');
            playlistVirtualRenderedScrollTop = 0;
-@@ -6153,8 +6134,8 @@
+@@ -6153,8 +6147,8 @@
            msg.className = 'no-results';
            msg.textContent = state.searchQuery.trim()
              ? `No files matching "${state.searchQuery.trim()}"`
@@ -1148,7 +1178,7 @@
                : `No ${state.playlistMode} files in this playlist.`;
            el.playlistList.appendChild(msg);
            return;
-@@ -6244,7 +6225,7 @@
+@@ -6244,7 +6238,7 @@
            if (track.kind === 'video') subParts.push('Video');
            subParts.push(track.ext);
            if (hasSub) subParts.push('CC');
@@ -1157,7 +1187,7 @@
  
            const subSpan = document.createElement('span');
            subSpan.className = 'track-sub';
-@@ -6254,8 +6235,9 @@
+@@ -6254,8 +6248,9 @@
            const starBtn = document.createElement('button');
            starBtn.type = 'button';
            starBtn.className = `track-star-btn${isStarred ? ' is-starred' : ''}`;
@@ -1169,7 +1199,7 @@
            starBtn.addEventListener('click', (e) => {
              e.stopPropagation();
              toggleStarKey(track.key);
-@@ -6506,7 +6488,11 @@
+@@ -6506,7 +6501,11 @@
          }
        }
  
@@ -1182,7 +1212,7 @@
          const saved = state.savedSession;
          const hasSavedPl = Boolean(
            saved?.activeSavedPlaylistId && state.savedPlaylists.some((p) => p.id === saved.activeSavedPlaylistId)
-@@ -6752,7 +6738,7 @@
+@@ -6752,7 +6751,7 @@
          }
  
          switch (cmd) {
@@ -1191,7 +1221,7 @@
            case 'open-files': openFilesPicker(); break;
            case 'new-tab': postToShell('aaz-new-tab'); break;
            case 'split-toggle': postToShell('aaz-split-request', { action: 'toggle' }); break;
-@@ -7167,59 +7153,19 @@
+@@ -7167,59 +7166,19 @@
          } else if (status === 'not-available') {
            showInfo(t('updateLatest'));
          } else if (status === 'error') {
@@ -1260,10 +1290,131 @@
  
        /* =======================================================================
           14C. Per-Window / Per-Tab Audio Output Routing (Speakers / Hands-Free)
-@@ -7587,17 +7533,9 @@
-             errorHandler.log('audio.selectAudioOutput', err);
-           }
+@@ -7454,13 +7413,12 @@
+         updateAudioOutputButtonUI();
+         renderAudioOutputList();
+         notifyShellTabState();
+-        if (!silent) {
+-          const shownName = state.audioSinkLabel || state.defaultAudioDevice?.label || t('outputDefault');
+-        }
+         return true;
+       }
+ 
+-      async function refreshAudioOutputDevices() {
++      let outputRevision = 0;
++      async function refreshAudioOutputDevices(snapshot = null) {
++        const revision = ++outputRevision;
+         if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+           state.audioDevices = [];
+           state.defaultAudioDevice = null;
+@@ -7469,7 +7427,8 @@
+           return;
          }
+         try {
+-          const all = await navigator.mediaDevices.enumerateDevices();
++          const all = snapshot ?? await navigator.mediaDevices.enumerateDevices();
++          if (revision !== outputRevision) return;
+           const outputs = all.filter((d) => d.kind === 'audiooutput');
+           const defaultEntry = outputs.find((d) => d.deviceId === 'default') || null;
+           const seen = new Set();
+@@ -7497,17 +7456,14 @@
+               }
+             }
+           }
+-          if (!matchedDefault && concrete.length > 0) {
+-            matchedDefault = concrete[0];
+-          }
+           state.defaultAudioDevice = matchedDefault;
+ 
+           const comms = outputs.find((d) => d.deviceId === 'communications' && d.label);
+           state.audioDevices = comms ? [...concrete, comms] : concrete;
+         } catch (err) {
++          if (revision !== outputRevision) return;
+           errorHandler.log('audio.enumerateDevices', err);
+-          state.audioDevices = [];
+-          state.defaultAudioDevice = null;
++          if (!el.audioOutputPopover.hidden) showInfo(t('outputReadFailed'));
+         }
+         state.audioDevicesLoaded = true;
+         updateAudioOutputButtonUI();
+@@ -7536,8 +7492,7 @@
+ 
+           btn.append(nameSpan, checkSpan);
+           btn.addEventListener('click', async () => {
+-            await applyAudioOutputDevice(id, id ? label : '', false, true);
+-            toggleAudioOutputPopover(false);
++            if (await applyAudioOutputDevice(id, id ? label : '', false, true)) toggleAudioOutputPopover(false);
+           });
+           return btn;
+         };
+@@ -7547,56 +7502,60 @@
+           : t('outputDefault');
+         el.audioOutputList.appendChild(makeRow('', defaultRowLabel));
+ 
+-        let hasMaskedLabels = false;
+         state.audioDevices.forEach((dev, idx) => {
+-          if (!dev.label) hasMaskedLabels = true;
+           const cleanLabel = dev.label || `${t('outputTitle')} ${idx + 1}`;
+           el.audioOutputList.appendChild(makeRow(dev.deviceId, cleanLabel));
+         });
+ 
+-        // Show unlock/native picker button if browser hides labels or supports selectAudioOutput()
+-        const supportsSelect = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === 'function');
+-        el.audioOutputFooter.hidden = !(supportsSelect || hasMaskedLabels || state.audioDevices.length === 0);
++        const devices = navigator.mediaDevices;
++        el.chooseOutputNativeBtn.hidden = typeof devices?.selectAudioOutput !== 'function';
++        el.discoverOutputsBtn.hidden = typeof devices?.getUserMedia !== 'function' ||
++          typeof devices?.enumerateDevices !== 'function';
++        el.audioOutputFooter.hidden = el.chooseOutputNativeBtn.hidden && el.discoverOutputsBtn.hidden;
++      }
++
++      async function showHiddenOutputs() {
++        const button = el.discoverOutputsBtn;
++        if (button.disabled) return;
++        button.disabled = true;
++        try {
++          const snapshot = await discoverOutputs(navigator.mediaDevices,
++            () => ask(t('outputAccess'), t('outputProceed')));
++          if (!snapshot) return;
++          await refreshAudioOutputDevices(snapshot);
++          if (!state.audioDevices.length) showInfo(t('outputNoExtra'));
++        } catch (err) {
++          errorHandler.log('audio.discoverOutputs', err);
++          showInfo(t(['NotAllowedError', 'SecurityError'].includes(err.name) ? 'outputDenied' : 'outputReadFailed'));
++        } finally {
++          button.disabled = false;
++        }
+       }
+ 
+       async function toggleAudioOutputPopover(forceState) {
+         const willOpen = typeof forceState === 'boolean' ? forceState : el.audioOutputPopover.hidden;
+         if (willOpen) {
+           closeAllMenus();
+-          await refreshAudioOutputDevices();
+           el.audioOutputPopover.hidden = false;
+           el.audioOutputBtn.setAttribute('aria-expanded', 'true');
++          await refreshAudioOutputDevices();
+         } else {
+           el.audioOutputPopover.hidden = true;
+           el.audioOutputBtn.setAttribute('aria-expanded', 'false');
+         }
+       }
+ 
+-      async function unlockOrSelectAudioOutput() {
+-        if (navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === 'function') {
+-          try {
+-            const dev = await navigator.mediaDevices.selectAudioOutput();
+-            if (dev && dev.deviceId) {
+-              await refreshAudioOutputDevices();
+-              await applyAudioOutputDevice(dev.deviceId, dev.label || t('outputTitle'), false);
+-              toggleAudioOutputPopover(false);
+-              return;
+-            }
+-          } catch (err) {
+-            if (err && err.name === 'NotAllowedError') return;
+-            errorHandler.log('audio.selectAudioOutput', err);
+-          }
+-        }
 -        // Fallback: brief mic permission probe unlocks full Windows audiooutput device labels in Chromium
 -        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
 -          try {
@@ -1274,14 +1425,21 @@
 -            errorHandler.log('audio.unlockDevices', err);
 -            showNotice(t('outputNoExtra'));
 -          }
--        }
-+        // Output-only fallback. Never acquire an input stream.
-+        await refreshAudioOutputDevices();
-+        if (!state.audioDevices.length) showInfo(t('outputNoExtra'));
++      async function selectNativeOutput() {
++        try {
++          const dev = await navigator.mediaDevices.selectAudioOutput();
++          if (!dev?.deviceId) return;
++          await refreshAudioOutputDevices();
++          if (await applyAudioOutputDevice(dev.deviceId, dev.label || t('outputTitle'), false)) {
++            toggleAudioOutputPopover(false);
++          }
++        } catch (err) {
++          errorHandler.log('audio.selectAudioOutput', err);
++          showInfo(t('outputPickerFailed'));
+         }
        }
  
-       /* =======================================================================
-@@ -7695,7 +7633,7 @@
+@@ -7695,7 +7654,7 @@
          stopAutosaveTimer();
          AudioStudio.stopVisualizer();
          syncStageMotion();
@@ -1290,7 +1448,7 @@
        });
  
        // Android background playback: when the app goes to the background (home, another app, screen off)
-@@ -7723,7 +7661,7 @@
+@@ -7723,7 +7682,7 @@
  
        el.media.addEventListener('seeked', () => {
          if (state.activeSubtitleUrl && state.subtitlesEnabled) renderActiveSubtitleCues();
@@ -1299,7 +1457,7 @@
        });
  
        el.media.addEventListener('ended', () => {
-@@ -7797,7 +7735,8 @@
+@@ -7797,7 +7756,8 @@
          const code = el.media.error ? el.media.error.code : 0;
          if (track && (code === 2 || code === 3 || code === 4)) {
            // The WebView cannot decode it: hand the file to the native player (once) before anything else.
@@ -1309,7 +1467,7 @@
          }
          if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
            if (await retryTrackAsBlob(track)) return;
-@@ -7907,8 +7846,8 @@
+@@ -7907,8 +7867,8 @@
        });
  
        // Source buttons (Clean & Deduplicated)
@@ -1320,7 +1478,7 @@
        el.openFilesBtn.addEventListener('click', openFilesPicker);
        el.emptyOpenFilesBtn.addEventListener('click', openFilesPicker);
        el.savedImportBtn.addEventListener('click', () => {
-@@ -7972,7 +7911,15 @@
+@@ -7972,7 +7932,15 @@
          if (state.updateState === 'available' && desktopBridge.downloadUpdate) {
            el.updateActionBtn.disabled = true;
            try {
@@ -1337,7 +1495,17 @@
            } catch (err) {
              el.updateActionBtn.disabled = false;
              errorHandler.notify(ErrorCategory.UPDATE, err);
-@@ -8049,7 +7996,7 @@
+@@ -8034,7 +8002,8 @@
+       });
+       el.audioOutputPopover.addEventListener('click', (e) => e.stopPropagation());
+       el.refreshOutputsBtn.addEventListener('click', () => refreshAudioOutputDevices());
+-      el.chooseOutputNativeBtn.addEventListener('click', () => unlockOrSelectAudioOutput());
++      el.chooseOutputNativeBtn.addEventListener('click', selectNativeOutput);
++      el.discoverOutputsBtn.addEventListener('click', showHiddenOutputs);
+       document.addEventListener('click', () => {
+         if (!el.audioOutputPopover.hidden) toggleAudioOutputPopover(false);
+       });
+@@ -8049,7 +8018,7 @@
  
        el.dirInput.addEventListener('change', async (e) => {
          const files = e.target.files;
@@ -1346,7 +1514,7 @@
          const isAppend = state.appendModePending === 'folder';
          state.resumeAutoPlayPending = false;
          state.appendModePending = null;
-@@ -8071,7 +8018,7 @@
+@@ -8071,7 +8040,7 @@
          const files = Array.from(e.target.files || []);
          const isAppend = state.appendModePending === 'files';
          state.appendModePending = null;
@@ -1355,7 +1523,7 @@
          state.splitAutoPlayNext = false;
          const splitRequested = state.splitFileRequest === true;
          state.splitFileRequest = false;
-@@ -8125,7 +8072,7 @@
+@@ -8125,7 +8094,7 @@
          }
        });
  
@@ -1364,7 +1532,7 @@
          if (!e.shiftKey && state.activeSubtitleUrl) {
            state.subtitlesEnabled = !state.subtitlesEnabled;
            el.subtitleBtn.classList.toggle('is-active', state.subtitlesEnabled);
-@@ -8134,7 +8081,7 @@
+@@ -8134,7 +8103,7 @@
          }
          el.subtitleInput.value = '';
          el.subtitleInput.click();
@@ -1373,7 +1541,7 @@
  
        el.closeSubtitleModalBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
        el.subDoneBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
-@@ -8170,7 +8117,7 @@
+@@ -8170,7 +8139,7 @@
        });
        el.subOffsetResetBtn.addEventListener('click', () => resetSubtitleOffset(false));
        el.subResetBtn.addEventListener('click', () => {
@@ -1382,7 +1550,7 @@
          renderFontPickerList();
        });
  
-@@ -8190,16 +8137,7 @@
+@@ -8190,16 +8159,7 @@
  
        // Resume & Notice
        el.resumeSessionBtn.addEventListener('click', handleResumeLastSession);
@@ -1400,7 +1568,7 @@
        el.closeNoticeBtn.addEventListener('click', () => hideNotice());
        if (el.videoZoomChip) {
          el.videoZoomChip.addEventListener('click', (ev) => {
-@@ -8370,7 +8308,7 @@
+@@ -8370,7 +8330,7 @@
            const onMove = (ev) => {
              // LTR: sidebar is on the right -> moving left increases sidebar width
              // RTL: sidebar is on the left  -> moving right increases sidebar width
@@ -1409,7 +1577,7 @@
              applySidebarWidth(startW + delta, false);
            };
            const onUp = () => {
-@@ -8679,7 +8617,7 @@
+@@ -8679,7 +8639,7 @@
          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
            e.preventDefault();
            if (e.shiftKey) openFilesPicker();
@@ -1418,7 +1586,7 @@
            return;
          }
          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-@@ -8777,7 +8715,7 @@
+@@ -8777,7 +8737,7 @@
              const handle = await items[0].getAsFileSystemHandle();
              if (handle && handle.kind === 'directory') {
                state.activeSavedPlaylistId = null;
@@ -1427,7 +1595,7 @@
                return;
              }
            } catch (err) {
-@@ -8791,8 +8729,9 @@
+@@ -8791,8 +8751,9 @@
          if (droppedFiles.length === 1) {
            const ext = getExtension(droppedFiles[0].name);
            if (SUBTITLE_EXTENSIONS.has(ext)) {
@@ -1439,7 +1607,7 @@
              return;
            }
            if (PLAYLIST_EXTENSIONS.has(ext)) {
-@@ -8808,16 +8747,15 @@
+@@ -8808,16 +8769,15 @@
          }
          state.currentDirHandle = null;
          state.activeSavedPlaylistId = null;
@@ -1458,7 +1626,7 @@
        });
        window.addEventListener('resize', () => {
          if (!el.audioStage.hidden && el.media.paused) AudioStudio.renderIdleFrame();
-@@ -8832,7 +8770,7 @@
+@@ -8832,7 +8792,7 @@
            el.media.muted = Boolean(saved.muted);
            setPlaybackRate(saved.playbackRate || 1, false);
            if (['all', 'audio', 'video', 'starred'].includes(saved.playlistMode)) state.playlistMode = saved.playlistMode;
@@ -1467,7 +1635,7 @@
            if (['custom', 'asc', 'desc', 'type', 'duration'].includes(saved.sortMode)) state.sortMode = saved.sortMode;
            state.shuffle = Boolean(saved.shuffle);
            if (['off', 'all', 'one'].includes(saved.repeatMode)) state.repeatMode = saved.repeatMode;
-@@ -8853,10 +8791,11 @@
+@@ -8853,10 +8813,11 @@
            setPlaybackRate(1, false);
          }
  
@@ -1480,7 +1648,7 @@
            if (!inspected) return false;
            if (inspected.playlists && inspected.playlists.length > 0) {
              await handleImportedPlaylistContent(
-@@ -8874,8 +8813,7 @@
+@@ -8874,8 +8835,7 @@
              const subText = await desktopBridge.readTextFile(inspected.entries[0].fullPath);
              if (opGen !== subtitleOpGen || state.currentKey !== expectedTrackKey) return true;
              if (subText) {
@@ -1490,7 +1658,7 @@
                return true;
              }
            }
-@@ -9477,7 +9415,7 @@
+@@ -9477,7 +9437,7 @@
            loadTrackByKey,
            enqueueExternalPath: async (fullPath) => {
              if (!desktopBridge || !fullPath || typeof desktopBridge.inspectPaths !== 'function') return false;
@@ -1499,7 +1667,7 @@
              const entries = inspected?.entries || [];
              if (!entries.length) return false;
              const { tracks, subMap } = buildTracksFromElectronEntries(entries);
-@@ -9563,8 +9501,8 @@
+@@ -9563,8 +9523,8 @@
          phase3.applyTranslations();
  
          state.savedDirHandle = await HandleStore.getHandle(IDB_LAST_DIR_KEY);
@@ -1509,7 +1677,7 @@
            window.setTimeout(() => { runStartupUpdateCheck(); }, UPDATE_AUTO_DELAY_MS);
          }
          notifyShellTabState();
-@@ -9583,5 +9521,14 @@
+@@ -9583,5 +9543,15 @@
          }
        }
  
@@ -1522,6 +1690,7 @@
 +
 +import {pathKey,resolveSaved} from '../../restore.js';
 +
++import { discoverOutputs } from '../../audio-outputs.js';
 +import {ask,dualAction} from '../../overlays.js';
 +import {updateChecks} from '../../updates.js';
 +import {styleCaptions,watchCaptions} from '../../captions.js';

@@ -226,6 +226,7 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
         }
         for(const items of sections.values()){
           const list=node('div',box,null,'prefList');
+          const pinned = items.some(id => ['playPauseBtn','miniPlayBtn','fsPlayBtn','fsTitleLabel'].includes(id));
           for(const id of items){
             const line=node('div',list,null,'prefLine');
             const caption=node('label',line);
@@ -237,6 +238,7 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
               commit();render(key);box.querySelector('[data-control="'+id+'"]')?.focus({preventScroll:true});box.scrollTop=top;
             }
             input.onchange=()=>save(input.checked?[...selected,id]:selected.filter(x=>x!==id));
+            if (pinned) continue;
             const active=items.filter(x=>selected.includes(x));
             const swap=(a,b)=>{
               if(!active.includes(a)||!active.includes(b)||a===b)return;

@@ -15,7 +15,7 @@ assert.match(config.app.security.csp, /script-src 'self';/);
 assert.match(config.app.security.csp, /https:\/\/lrclib\.net/);
 for (const name of fs.readdirSync(root, { recursive: true }).filter(n => n.endsWith('.js'))) {
   const js = fs.readFileSync(path.join(root, name), 'utf8');
-  assert.doesNotMatch(js, /getUserMedia\s*\(/, name);
+  if (name !== 'audio-outputs.js') assert.doesNotMatch(js, /getUserMedia\s*\(/, name);
   assert.doesNotMatch(js, /\.innerHTML\s*[+]?=\s*`[^`]*\$\{/, name);
   assert.doesNotMatch(js, /catch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\)\s*=>\s*\{\s*\}/, name);
 }
@@ -75,3 +75,31 @@ try {
   globalThis.fetch = original;
 }
 console.log('Studio CSP, privacy, diagnostics, cue validation, 4000-track session and lyrics checks passed');
+const { discoverOutputs } = await import('../app/audio-outputs.js');
+{
+  let active = false;
+  let opened = 0;
+  const devices = {
+    async getUserMedia(options) {
+      assert.deepEqual(options, {audio:true, video:false});
+      opened++;
+      active = true;
+      return {getTracks: () => [{stop() { active = false; }}]};
+    },
+    async enumerateDevices() {
+      assert.ok(active);
+      return ['audioinput','audiooutput','audiooutput'].map(kind => ({kind}));
+    }
+  };
+  assert.equal(await discoverOutputs(devices, async () => false), null);
+  assert.equal(opened, 0);
+  assert.equal((await discoverOutputs(devices, async () => true)).length, 2);
+  assert.equal(active, false);
+  devices.enumerateDevices = async () => { throw Error('read failed'); };
+  await assert.rejects(discoverOutputs(devices, async () => true), /read failed/);
+  assert.equal(active, false);
+  devices.getUserMedia = async () => { throw new DOMException('denied','NotAllowedError'); };
+  await assert.rejects(discoverOutputs(devices, async () => true), { name:'NotAllowedError' });
+  assert.equal(opened, 2);
+  console.log('Output discovery consent, filtering, denial and track shutdown passed');
+}
