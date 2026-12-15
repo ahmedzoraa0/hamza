@@ -1,4 +1,35 @@
 const assert=require('node:assert/strict');
+// Measure against the viewport, not the width of the button group.
+async function checkAnchors(ui, surface = 'main') {
+  const metrics = await ui.locator('body').evaluate((_, mode) => {
+    const full = mode === 'video';
+    const mini = mode === 'mini';
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const center = selector => {
+      const box = rect(selector);
+      return box.width ? box.x + box.width / 2 : -1;
+    };
+    const play = center(full ? '#fsPlayBtn' : mini ? '#miniPlayBtn' : '#playPauseBtn');
+    const prefix = full ? '#fs-' : '#';
+    const result = { width: innerWidth, play };
+    if (!mini) {
+      const row = rect(full ? '.fs-hud-row' : '.dock-controls');
+      result.left = rect(full ? '.fs-hud-left' : '.dock-now').left - row.left;
+      result.right = row.right - rect(full ? '.fs-volume-video' : '.dock-controls .volume-group').right;
+      result.title = rect(full ? '#fsTitleLabel' : '#dockNowTitle').width;
+      result.buttons = ['prevBtn','skipBackBtn','skipForwardBtn','nextBtn'].map(id => center(prefix + id));
+    }
+    return result;
+  }, surface);
+  const info = surface + ' ' + JSON.stringify(metrics);
+  assert.ok(Math.abs(metrics.play - metrics.width / 2) <= 1, info);
+  if (surface === 'mini') return;
+  assert.ok(metrics.title > 0 && Math.abs(metrics.left) < 1 && Math.abs(metrics.right) < 1, info);
+  const [prev, back, forward, next] = metrics.buttons;
+  assert.ok(prev >= 0 && prev < back && back < metrics.play && metrics.play < forward && forward < next, info);
+  assert.ok(Math.abs(prev + next - metrics.width) < 2 && Math.abs(back + forward - metrics.width) < 2, info);
+}
+
 exports.layout=async(page,ui,thumbnail)=>{
   const command=key=>require('./experience-check.cjs').openView(ui,key);
   const tab=k=>ui.locator('#studioDialog [data-tab='+k+']');
@@ -44,9 +75,10 @@ exports.layout=async(page,ui,thumbnail)=>{
   await lyrics.check();assert.ok(await lyrics.isChecked());
   await lyrics.uncheck();
   await page.keyboard.press('Escape');
-  for(const width of [460,640,800,1024,1280]){
+  for(const width of [460,590,591,640,800,1024,1050,1051,1280,1920]){
     await page.setViewportSize({width,height:width===460?540:760});
     await page.waitForTimeout(250);
+    await checkAnchors(ui);
     const bad=await ui.locator('.dock-controls').evaluate(el=>{
       const boxes=[...el.querySelectorAll('button,#volumeSlider')].filter(b=>b.getClientRects().length).map(b=>[b.id||b.className,b.getBoundingClientRect()]);
       const errors=[];
@@ -186,6 +218,7 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.ok(await ui.locator('.dock-right #miniPlayerBtn').isVisible());
   assert.equal(await ui.locator('.transport-dock').evaluate(e=>getComputedStyle(e).direction),'ltr');
   assert.equal(await ui.locator('#dockNowMeta').evaluate(e=>getComputedStyle(e).direction),'ltr');
+  await checkAnchors(ui);
   const ink=await ui.locator('#rotateVideoBtn').evaluate(b=>getComputedStyle(b).color.match(/\d+/g).map(Number));
   assert.ok(ink[0]+ink[1]+ink[2]<450,'Light video tools must have dark ink');
   await page.screenshot({path:'captures/Light-video-ar.png'});
@@ -210,6 +243,8 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.equal(await ui.locator('#fsLyricsBtn').isVisible(),false);
   assert.ok(await ui.locator('#fsBottomHud #rotateVideoBtn').isVisible());
   assert.equal(await ui.locator('#fsOrientLockBtn').isVisible(),false);
+  await checkAnchors(ui, 'video');
+  await page.screenshot({path:'captures/Video-anchors.png'});
   const size=()=>ui.locator('#subtitleOverlay').evaluate(e=>parseFloat(e.style.getPropertyValue('--sub-size')));
   await ui.locator('#subtitleBtn').dblclick({timeout:3500});
   const modal=ui.locator('#mediaStage #subtitleModal');
@@ -250,6 +285,8 @@ exports.saved=async(page,ui,thumbnail)=>{
   await page.setViewportSize({width:460,height:330});
   await body.evaluate(()=>window.savedFixture.mini(true));
   const mini=ui.locator('#miniPlayerHud .miniTools');
+  await checkAnchors(ui, 'mini');
+  console.log('Dock anchors passed in window, fullscreen and mini');
   await mini.click({timeout:5000});
   await ui.locator('#miniPlayerHud #videoToolbar #subtitleBtn').waitFor({state:'visible',timeout:2500});
   await ui.locator('#miniPlayerHud #rotateVideoBtn').click({timeout:3500});
@@ -258,6 +295,8 @@ exports.saved=async(page,ui,thumbnail)=>{
   await thumbnail('mini');
   await ui.locator('#miniPlayerHud #rotateVideoBtn').dblclick({timeout:3500});
   assert.equal(await ui.locator('#mediaEngine').evaluate(e=>e.style.rotate),'0deg');
+  await checkAnchors(ui, 'mini');
+  console.log('Dock anchors passed in window, fullscreen and mini');
   await mini.click({timeout:5000});
   assert.equal(await ui.locator('#videoToolbar').isVisible(),false);
   await body.evaluate(()=>window.savedFixture.mini(false));
