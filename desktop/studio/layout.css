@@ -26,8 +26,14 @@ html[lang=ar] :is(#trackTitle,.settings-group-title,.playlist-title,.presetGrid 
 html[lang=ar] .studioRail button{font-family:"El Messiri",var(--font-ar);font-size:13px}
 html[lang=ar] .studioHome small{letter-spacing:.3em}
 html[lang=ar] :is(.menu-trigger,.stage-kicker){letter-spacing:normal}
+/* Keep the scroll gutter, icon rows and captions anchored across both languages. */
+html #studioDialog[open]:has(.studioGrid)>header strong{line-height:38px}
+#studioDialog .studioBody:has(.studioGrid){direction:rtl}
+html[lang=en] #studioDialog .studioBody:has(.studioGrid) .studioRow{direction:ltr}
+#studioDialog .studioBody:has(.studioGrid) button{line-height:20px}
 #studioDialog .studioGrid{direction:rtl;grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
 #studioDialog .studioGrid button{
+ min-width:0;text-align:center;white-space:normal;overflow-wrap:anywhere;
  background:linear-gradient(150deg,color-mix(in srgb,var(--swatch) 14%,transparent),transparent),var(--bg-surface);
  color:var(--text-primary);border:1px solid var(--border-hairline);padding:14px 8px;align-content:start
 }
@@ -38,7 +44,7 @@ html[data-theme=light] #studioDialog .studioGrid span{color:color-mix(in srgb,va
 html[lang=en] .studioGrid button{direction:ltr}
 #studioDialog:has(.prefTabs),#settingsModal .settings-modal-card{width:min(760px,94vw);max-width:94vw}
 #settingsModal .settings-modal-card{overflow:hidden;padding:0;gap:0}
-#settingsModal .settings-body{padding:16px 20px;max-width:none;margin:0;height:min(335px,50vh)}
+#settingsModal .settings-body{padding:16px 20px;max-width:none;margin:0}
 #settingsModal .modal-header{justify-content:space-between;padding-inline:18px}
 #settingsModal .modal-title{text-align:start}
 #settingsModal #closeSettingsBtn{position:static;transform:none;width:34px;height:34px;background:var(--accent-soft);color:var(--text-primary)}
@@ -187,7 +193,7 @@ html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
 #menuBar .studioView .menu-action[data-cmd=open-settings]{
  margin-top:4px;border-top:1px solid var(--border-strong);justify-content:space-between;border-radius:0
 }
-#settingsModal .settings-body{height:min(465px,59vh);overscroll-behavior:contain}
+#settingsModal .settings-body{min-height:min(96px,20vh);max-height:min(465px,59vh);overscroll-behavior:contain}
 #settingsModal .prefsPanel{flex:none}
 #settingsModal .settingsCommands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 #settingsModal .settingsExtras{display:grid;gap:9px}

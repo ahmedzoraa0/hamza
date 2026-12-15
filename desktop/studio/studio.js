@@ -337,6 +337,7 @@ export function studio(api){
   }
   labels();new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:['lang']});
   document.addEventListener('keydown',e=>{
+    if(dialog.open||q('.modal-backdrop:not([hidden])'))return;
     if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();e.stopImmediatePropagation();palette()}
     if(e.key==='Escape'&&!dialog.open&&(options.focus||options.cinema)){options.focus=options.cinema=false;refresh()}
   },true);
