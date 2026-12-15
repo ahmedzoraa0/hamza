@@ -45,7 +45,7 @@
 
 ## التثبيت
 
-1. افتح [أحدث إصدار](../../releases/latest) ونزّل مثبّت ويندوز `Hamza-Studio-Setup-<version>.exe`.
+1. افتح [أحدث إصدار](../../releases/latest) ونزّل مثبّت ويندوز، واسمه يبدأ بـ `Hamza-Studio-Setup-`.
 2. شغّله. لا يحتاج إلى صلاحيات مدير، ولا إلى تثبيت أي شيء آخر.
 3. يعمل على ويندوز 10 و11 بنسخة 64 بت.
 
@@ -86,7 +86,7 @@ Hamza is a fast desktop player for the audio and video on your own disk: tabs, a
   <img src="docs/screenshots/theme-islamic.jpg" width="32%" alt="Islamic Lights world" />
 </p>
 
-**[Download the latest release](../../releases/latest)** — the Windows installer `Hamza-Studio-Setup-<version>.exe`, Windows 10/11 64-bit, no admin rights needed.
+**[Download the latest release](../../releases/latest)** — the Windows installer, named `Hamza-Studio-Setup-` followed by the version. Windows 10/11 64-bit, no admin rights needed.
 
 ---
 
