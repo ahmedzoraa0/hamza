@@ -31,6 +31,7 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
     langToggleBtn:'Language',themeToggleBtn:'Light / dark mode',rotateVideoBtn:'Rotate video',openSettingsBtn:'Settings',
     skipBackBtn:'Skip back',skipForwardBtn:'Skip forward',speedCycleBtn:'Playback speed',audioOnlyViewBtn:'Audio only'};
   const original={};
+  const body=q('#settingsModal .settings-body');
   const settingsTrigger=$('openSettingsBtn');
   settingsTrigger.addEventListener('click',()=>{
     const checkbox=body.querySelector('[data-setting=tray]');
@@ -259,7 +260,6 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
   }
 
   // Move the original settings controls once so their values and event handlers stay intact.
-  const body=q('#settingsModal .settings-body');
   const rows={
     Media:['setHistoryRecToggle'],Playback:['setDefaultSpeed','setResumeToggle'],Audio:['setDefaultVolume','setAudioDevice'],
     Video:['setDefaultAspect','setHwBadge'],Subtitles:['setSubtitleLang','setOpenSubStyleBtn'],View:['setOpenThemesBtn'],

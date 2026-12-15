@@ -4,6 +4,14 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 
 ---
 
+## Windows Studio — Unreleased
+
+- تحسين الترجمة وحركة العناوين والقوائم الضيقة، وإلغاء طلب إذن الميكروفون عند اختيار السماعات.
+- حفظ موضع التشغيل دون إعادة كتابة المكتبة عند كل تقديم أو إيقاف مؤقت. تبقى القوائم والنسخ الاحتياطية الحالية متوافقة.
+- Keep active captions on invalid imports and display readable cues from partially damaged files.
+- Improve lyrics search feedback, narrow Windows network access and report unexpected failures.
+- Check Windows integration outputs and stage the updater-compatible NSIS package separately from publishing.
+
 ## [1.16.0] - 2026-12-05
 
 ### Added

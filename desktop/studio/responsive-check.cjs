@@ -43,6 +43,11 @@ module.exports = async function checkResponsive(page, ui) {
   for (const lang of ['ar','en']) {
     if (await root.getAttribute('lang') !== lang) await ui.locator('#langToggleBtn').click();
     assert.equal(await root.getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
+    await page.setViewportSize({width:200,height:640});
+    await page.waitForTimeout(220);
+    assert.ok(await ui.locator('#menuOverflow').isVisible());
+    assert.equal(await ui.locator('.topbar-right .studioSearch').isVisible(),false);
+    await page.screenshot({path:'captures/Narrow-'+lang+'.png'});
     for (const width of [1280, 861, 860, 700, 600, 430, 390]) {
       const height = width === 1280 ? 800 : 844;
       await page.setViewportSize({width,height});

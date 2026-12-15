@@ -1,0 +1,15 @@
+{
+  "app/index.html": "03b83ab0d5647922f55acb1a1e59d1fbd4077f184ee06c32832775f604232eac",
+  "src-tauri/src/lib.rs": "cc08bd580c6929d5aa2b7b5d94f49751017ec4da59659fd629f5e421ba91e194",
+  "src-tauri/Cargo.toml": "277882717a25e7acf2e8b64c8fc391b6b628204dc78f8fb98b2c6c7f3c77028d",
+  "app/js/app/player-app.js": "c31f940c0a4cb983a3af987ff49cfe07c86d1bce1eb8326b94852b5ab58e0674",
+  "app/js/core/desktop-bridge.js": "73048da9daf8fb985b039ac39182611f5fabd08da6d26b81805ce746c3785406",
+  "app/js/main.js": "d581e6dfdefef7bbbd34ebe9c90debd42650467b91f4e498e05a88bae4d8980e",
+  "app/js/modules/lyrics-panel.js": "c87b0a0f0b38c3a7f156dd84b66e1d861c61bb10ef4b5f89105fea51abed5e99",
+  "app/js/modules/storage-manager.js": "4df431b59a2bfe0281b19277ce2fae77892de81e94dd275b793e0cbe8848794d",
+  "app/js/modules/themes-catalog.js": "6aa34238649883aace8004a29c4050a3235fdf7fcc0af3cf00835822c6f43b56",
+  "app/js/modules/visualizer.js": "bd3538af50f4061ec91479da92a5fd3bf3787e49c2267e2dfb4f36574e131164",
+  "app/js/modules/window-layout.js": "1dcab1f2696ae6ea69d3d9903c4ea610d2b4614afdffb7871fc613b3d0c11a84",
+  "app/js/ui/phase3-controller.js": "5767b9203374744b04ccbae478d1f3681f52558f983053fad5e7db791a986684",
+  "app/js/ui/workspace-shell.js": "703b4b77a8b0a7a5a1e28f67670aada7357093ea4516c2c1cd5e2f2140464258"
+}

@@ -168,6 +168,14 @@ exports.saved=async(page,ui,thumbnail)=>{
   await cue.waitFor({timeout:5000});
   const cueSize=()=>cue.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   const windowSize=await cueSize();
+  const previous=await cue.textContent();
+  await ui.locator('#subtitleInput').setInputFiles({
+    name:'broken.srt',mimeType:'text/plain',buffer:Buffer.from('99:99:99,999 --> 99:99:99,999\nbad')
+  });
+  await ui.locator('#statusNoticeText').filter({hasText:'No readable subtitles'}).waitFor({timeout:3500});
+  assert.equal(await cue.textContent(),previous);
+  await ui.locator('#closeNoticeBtn').evaluate(b=>b.click());
+  console.log('Invalid SRT kept the active track');
   await page.screenshot({path:'captures/Subtitle-window.png'});
   const toggle=async id=>ui.locator('#'+id).evaluate(b=>b.click());
   await toggle('themeToggleBtn');

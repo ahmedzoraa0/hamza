@@ -1,3 +1,4 @@
+import { report } from './diagnostics.js';
 import {ask,warn,mountWindows} from './overlays.js';
 import {selectStream,stopConversion} from './playback.js';
 import {symbol,feedback,accessibleNames} from './interface.js';
@@ -445,8 +446,14 @@ export function studio(api){
       const scroll=!reduce.matches&&!options.quiet&&el.clientWidth>0&&width>el.clientWidth+2;
       if(scroll){
         loop.dataset.repeat=loop.textContent;
-        loop.style.animationDuration=((width+44)/23).toFixed(2)+'s';
-      }else delete loop.dataset.repeat;
+        const distance = width + 44;
+        const seconds = Math.max(distance / 90, Math.min(40, distance / 30));
+        loop.style.animationDuration = seconds.toFixed(2) + 's';
+        loop.title = loop.textContent;
+      } else {
+        delete loop.dataset.repeat;
+        loop.removeAttribute('title');
+      }
     }
   }
   reduce.addEventListener('change',queueMarquee);
@@ -472,7 +479,7 @@ export function studio(api){
       ctx.drawImage(cover,0,0,1,1);
       const [r,g,b]=ctx.getImageData(0,0,1,1).data;
       root.style.setProperty('--artTone','rgb('+r+','+g+','+b+')');
-    }catch{}
+    }catch (error) { report('cover.color', error); }
   }
   new MutationObserver(update).observe($('trackTitle'),{childList:true});
   player.addEventListener('loadedmetadata',update);
@@ -577,7 +584,7 @@ export function studio(api){
         ctx.fillRect(x*3,14-peak*14,2,Math.max(1,28*peak));
       }
       waveform.hidden=false;
-    }catch{}
+    }catch (error) { report('waveform.draw', error); }
   }
   player.addEventListener('loadedmetadata',wave);
   player.addEventListener('emptied',()=>{waveRequest?.abort();waveform.hidden=true});

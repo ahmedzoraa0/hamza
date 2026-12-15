@@ -23,7 +23,7 @@
 
 ### Windows Studio development
 
-Use Node 22.12+ and the Windows Tauri build prerequisites. Extract the **Windows-shared-tools** artifact from the Windows Studio workflow into `desktop/codecs` with the EXEs and DLLs directly in that folder. From `desktop` run
+Use Git, Node 22.12+ and the Windows Tauri build prerequisites. Extract the **Windows-shared-tools** artifact from the Windows Studio workflow into `desktop/codecs` with the EXEs and DLLs directly in that folder. From `desktop` run
 
 ```sh
 npm install
@@ -33,7 +33,7 @@ npm run dev
 npm run build
 ```
 
-Windows builds assemble in `desktop/target/studio-work/desktop`. The NSIS installer is under `src-tauri/target/release/bundle/nsis` there. Publishing requires a separate manual workflow. The shared base keeps its existing version and file associations. The following gallery describes the published version.
+Windows builds assemble in `desktop/target/studio-work/desktop`. The NSIS installer is under `src-tauri/target/release/bundle/nsis` there. The [Windows packaging guide](desktop/studio/README.md) covers the checked source diff, release version and signed installer. A push builds a preview only. The shared base keeps its existing version and file associations. The following gallery describes the published version.
 
 
 ---

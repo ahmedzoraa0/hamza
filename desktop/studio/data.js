@@ -45,19 +45,40 @@ export function replaceState(storage,key,rollback,state,lyrics,save){
   }catch{return false}
   return false;
 }
-export function checkpoint(storage,key,time,duration){
-  if(!key||!Number.isFinite(time)||time<0)return;
-  storage.setItem('studio.resume',JSON.stringify({key,time,duration:Number.isFinite(duration)?duration:0,at:Date.now()}));
+const resumeKey = 'studio.resume';
+
+export function checkpoint(storage, key, time, duration, context = {}) {
+  if (!key || !Number.isFinite(time) || time < 0) return;
+  storage.setItem(resumeKey, JSON.stringify({
+    ...context, key, time, duration: Number.isFinite(duration) ? duration : 0, at: Date.now()
+  }));
 }
-export function applyCheckpoint(storage,s){
-  try{
-    const p=JSON.parse(storage.getItem('studio.resume'));
-    if(p&&p.key===s.trackKey&&p.at>=s.updatedAt&&Number.isFinite(p.time)&&p.time>=0){
-      s.currentTime=p.time;
-      const pl=s.savedPlaylists.find(v=>v.id===s.activeSavedPlaylistId);
-      if(pl&&pl.lastTrackKey===p.key)pl.lastTime=p.time;
-      if(p.time>2&&p.duration>p.time+2)s.progressByKey[p.key]={time:p.time,duration:p.duration};
+
+export function applyCheckpoint(storage, state) {
+  try {
+    const point = JSON.parse(storage.getItem(resumeKey));
+    if (!point || !(point.at >= state.updatedAt) || !Number.isFinite(point.time) || point.time < 0) return state;
+    if ('list' in point && point.list !== (state.activeSavedPlaylistId || null)) return state;
+    if (point.key !== state.trackKey) {
+      if (!point.base || point.base !== state.trackKey || !point.name) return state;
+      state.trackKey = point.key;
+      state.trackName = point.name;
+      state.trackFullPath = point.path || '';
     }
-  }catch{/* The last complete session remains usable. */}
-  return s;
+    state.currentTime = point.time;
+    const list = state.savedPlaylists.find(v => v.id === state.activeSavedPlaylistId);
+    if (list) {
+      list.lastTrackKey = point.key;
+      list.lastTrackName = state.trackName;
+      list.lastTime = point.time;
+    }
+    if (point.time > 2 && point.duration > point.time + 2) {
+      state.progressByKey[point.key] = { time: point.time, duration: point.duration };
+    } else {
+      delete state.progressByKey[point.key];
+    }
+  } catch (error) {
+    console.warn('[Hamza] Resume point unavailable', error.name);
+  }
+  return state;
 }

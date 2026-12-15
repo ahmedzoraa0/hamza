@@ -120,7 +120,7 @@ module.exports=async function verify(page,ui){
      await page.screenshot({path:'captures/Queue.png'});
      const timing=await ui.locator('.track-row.is-active .studioTicker').evaluate(t=>{
        const css=getComputedStyle(t);return [css.animationDirection,css.animationTimingFunction,css.animationIterationCount,parseFloat(css.animationDuration)]});
-     assert.deepEqual(timing.slice(0,3),['normal','linear','infinite']);assert.ok(timing[3]>8);
+     assert.deepEqual(timing.slice(0,3),['normal','linear','infinite']);assert.ok(timing[3]>8 && timing[3]<=40);
      console.log('Continuous title',timing);
      const fav=ui.locator('.studioRail [data-drawer=favorites]');
      const queue=ui.locator('.studioRail [data-drawer=queue]');
