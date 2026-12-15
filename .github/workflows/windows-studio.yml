@@ -174,12 +174,14 @@ jobs:
         if: env.HAMZA_STABLE == 'true'
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod 'https://api.github.com/repos/jedisct1/minisign/releases/tags/0.12'
-          $asset = $release.assets | Where-Object name -eq 'minisign-0.12-win64.zip'
-          if ($asset.digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'No verified signing tool digest' }
+          # minisign 0.12 predates GitHub's asset digests, so the release API reports none.
+          # The archive is pinned by hash instead; it is immutable on a published tag.
+          $expected = '37b600344e20c19314b2e82813db2bfdcc408b77b876f7727889dbd46d539479'
           $archive = Join-Path $env:RUNNER_TEMP 'minisign.zip'
           Invoke-WebRequest 'https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip' -OutFile $archive
-          if ("sha256:$((Get-FileHash $archive -Algorithm SHA256).Hash)" -ne $asset.digest) { throw 'Signing tool mismatch' }
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Signing tool sha256 $actual"
+          if ($actual -ne $expected) { throw 'Signing tool mismatch' }
           $dir = Join-Path $env:RUNNER_TEMP 'minisign'
           Expand-Archive $archive $dir
           $exe = Get-ChildItem $dir -Recurse -Filter minisign.exe | Where-Object FullName -Match 'x86_64' | Select-Object -First 1
