@@ -4,7 +4,7 @@
   <p><strong>مشغّل محلي للصوت والفيديو يعمل دون اتصال بالإنترنت</strong><br/>
   A lightweight local audio &amp; video player for Windows and Android</p>
   <p>
-    <img src="https://img.shields.io/badge/v1.16.0-3dc479?style=for-the-badge" alt="v1.16.0" />
+    <img src="https://img.shields.io/badge/v1.2.0-3dc479?style=for-the-badge" alt="v1.2.0" />
     <img src="https://img.shields.io/badge/Windows-0f2d1d?style=for-the-badge&logo=windows" alt="Windows" />
     <img src="https://img.shields.io/badge/Android-0f2d1d?style=for-the-badge&logo=android" alt="Android" />
     <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-1f6f46?style=for-the-badge&logo=rust" alt="Rust + Tauri v2" />
@@ -17,7 +17,7 @@
  
 ## تطوير همزة على ويندوز
 
-النسخة المعتمدة للتطوير على `main` هي **Hamza Studio 2.0.3**. رابط التنزيل أعلاه يخص الإصدار المنشور سابقاً. يبني [مسار ويندوز](../../actions/workflows/windows-studio.yml) نسخة المعاينة ويختبرها دون نشر إصدار. تظل المعاينة مستقلة عن التثبيت السابق.
+النسخة المعتمدة للتطوير على `main` هي **Hamza Studio 1.2.0**. رابط التنزيل أعلاه يخص الإصدار المنشور سابقاً. يبني [مسار ويندوز](../../actions/workflows/windows-studio.yml) نسخة المعاينة ويختبرها، وينشر إصداراً كاملاً عند التشغيل اليدوي مع تحديد رقم الإصدار. تظل المعاينة مستقلة عن التثبيت السابق.
 
 تبدأ الإعدادات بالخيارات الأساسية. للوصول إلى أوامر القوائم الإضافية اختر «المتقدمة». من «البيانات والخصوصية» يمكنك إدارة تذكّر الأذونات وتنظيف النسخ المؤقتة. يتطلب استئناف الوصول إلى الملفات بعد الخروج تفعيل تذكّر الأذونات قبل فتحها. تُحفظ الكلمات والترجمات في النسخة الاحتياطية مع مسارات الملفات، لذا احتفظ بها في مكان خاص.
 
