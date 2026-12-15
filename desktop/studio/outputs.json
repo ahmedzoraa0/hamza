@@ -1,8 +1,8 @@
 {
-  "app/index.html": "03b83ab0d5647922f55acb1a1e59d1fbd4077f184ee06c32832775f604232eac",
+  "app/index.html": "de3783e2570a844062a7ed3c88c565cc34a3f650b9e1c12f724c54dd7369815e",
   "src-tauri/src/lib.rs": "cc08bd580c6929d5aa2b7b5d94f49751017ec4da59659fd629f5e421ba91e194",
   "src-tauri/Cargo.toml": "277882717a25e7acf2e8b64c8fc391b6b628204dc78f8fb98b2c6c7f3c77028d",
-  "app/js/app/player-app.js": "c31f940c0a4cb983a3af987ff49cfe07c86d1bce1eb8326b94852b5ab58e0674",
+  "app/js/app/player-app.js": "54e8929eda04d24be9b7abdbbf8bde6a6ff4dcb493769df16c678c397b0f2c6d",
   "app/js/core/desktop-bridge.js": "73048da9daf8fb985b039ac39182611f5fabd08da6d26b81805ce746c3785406",
   "app/js/main.js": "d581e6dfdefef7bbbd34ebe9c90debd42650467b91f4e498e05a88bae4d8980e",
   "app/js/modules/lyrics-panel.js": "c87b0a0f0b38c3a7f156dd84b66e1d861c61bb10ef4b5f89105fea51abed5e99",
