@@ -30,7 +30,7 @@
                <button type="button" class="menu-action" data-cmd="check-updates"><span class="menu-action-label" data-i18n="cmdCheckUpdates">Check for Updates...</span></button>
                <button type="button" class="menu-action" data-cmd="show-shortcuts"><span class="menu-action-label" data-i18n="cmdShortcuts">Keyboard Shortcuts</span><span class="menu-shortcut">?</span></button>
                <div class="menu-sep"></div>
--              <div class="menu-heading" id="menuVersionLabel">همزة v1.16.0</div>
+-              <div class="menu-heading" id="menuVersionLabel">همزة v1.2.0</div>
 +              <div class="menu-heading" id="menuVersionLabel">همزة v__STUDIO_VERSION__</div>
              </div>
            </div>
@@ -50,7 +50,7 @@
            <div class="settings-row settings-row-stack">
              <div class="settings-label-col">
 -              <span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>
--              <span class="settings-sub" id="setAppVersionLabel">همزة v1.16.0</span>
+-              <span class="settings-sub" id="setAppVersionLabel">همزة v1.2.0</span>
 +              <span class="settings-label">Hamza Studio</span>
 +              <span class="settings-sub" id="setAppVersionLabel">همزة v__STUDIO_VERSION__</span>
              </div>
@@ -292,7 +292,7 @@
 @@ -1,6 +1,6 @@
  [package]
  name = "aaz-player"
--version = "1.16.0"
+-version = "1.2.0"
 +version = "__STUDIO_VERSION__"
  description = "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player"
  authors = ["AAZ"]
