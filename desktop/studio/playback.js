@@ -1,5 +1,7 @@
 // One playback owner per tab. Discard results from older loads, including A -> B -> A.
-const cache=new WeakMap();
+function retire(job){
+  if(job&&window.__TAURI_INTERNALS__)void invoke('studio_retire',{job}).catch(()=>{});
+}
 let active;
 const invoke=(cmd,args)=>(window.__TAURI__||window.parent.__TAURI__).core.invoke(cmd,args);
 function native(path,action,options={}){
@@ -9,7 +11,7 @@ const msg=(ar,en)=>document.documentElement.lang==='ar'?ar:en;
 export function beginPlayback(track,player,source,autoPlay,startTime,current,notify){
   stopConversion();
   const abort=new AbortController(),signal=abort.signal;
-  const url=cache.get(track)||source;
+  const url=source;
   const session=active={track,player,current,notify,abort,autoPlay,startTime,source:url,original:source,
     level:url===source?0:1,busy:false,elapsed:0,firstFrame:false,verifiedAudio:false};
   let timer;
@@ -44,7 +46,7 @@ export function beginPlayback(track,player,source,autoPlay,startTime,current,not
     on('playing',arm);on('play',arm);on('seeked',arm);on('pause',stop);
     document.addEventListener('visibilitychange',arm,{signal});
   }
-  signal.addEventListener('abort',()=>stopPreview(session));
+  signal.addEventListener('abort',()=>{stopPreview(session);retire(session.lease)});
   on('pause',()=>{if(!session.busy&&!player.error)session.autoPlay=false});
   on('playing',()=>{if(session.preview)session.previewStarted=true;session.autoPlay=true;session.startTime=0});
   return url;
@@ -108,7 +110,11 @@ export async function recoverPlayback(track,reason='error'){
   s.busy=true;
   player.pause();
   const ticket=s.job=crypto.randomUUID();
-  const cancel=()=>{if(s.job===ticket)void invoke('studio_cancel',{job:ticket}).catch(()=>{})};
+  const cancel=()=>{
+    // A switch may race registration on the blocking worker.
+    const stop=()=>void invoke('studio_cancel',{job:ticket}).catch(()=>{});
+    stop();setTimeout(()=>{if(s.job===ticket)stop()},250);
+  };
   s.abort.signal.addEventListener('abort',cancel,{once:true});
   notify(msg('جارٍ تجهيز الملف للتشغيل…','Preparing compatible playback…'));
   try{
@@ -125,12 +131,12 @@ export async function recoverPlayback(track,reason='error'){
     const conversion=native(track.fullPath,mode,{job:ticket,audio:s.audio??null,video:s.video??null,stream:Boolean(mime)});
     if(mime)void preview(s,ticket,mime,duration,resume);
     const url=await conversion;
-    if(!owns(s))return true;
+    if(!owns(s)){retire(ticket);return true}
     if(s.preview){
       pos=player.currentTime||pos;
       if(s.previewStarted&&!player.error)resume=!player.paused;
     }
-    cache.set(track,url);
+    retire(s.lease);s.lease=ticket;
     s.firstFrame=false;s.verifiedAudio=false;s.busy=false;s.source=url;
     player.src=url;stopPreview(s);
     if(pos>0)player.addEventListener('loadedmetadata',()=>{

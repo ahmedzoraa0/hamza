@@ -45,3 +45,4 @@ async function main(){
  console.log('Studio large library, checkpoint, lyrics, malformed import, quota and rollback checks passed');
 }
 main().catch(err=>{console.error(err);process.exitCode=1});
+require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'interaction.mjs')],{stdio:'inherit'});

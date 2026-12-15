@@ -131,7 +131,7 @@ pub fn restore(state:&AppState){
     }
 }
 #[tauri::command]
-pub fn studio_privacy(app:AppHandle,state:State<'_,AppState>,action:String)->Result<serde_json::Value,String>{
+pub fn studio_privacy(app:AppHandle,action:String)->Result<serde_json::Value,String>{
     let _guard=LOCK.lock().map_err(|e|e.to_string())?;
     let path=registry().ok_or("Missing app data")?;
     let marker=consent(&path);
@@ -151,7 +151,7 @@ pub fn studio_privacy(app:AppHandle,state:State<'_,AppState>,action:String)->Res
     }
     let cache=app.path().app_cache_dir().map_err(|e|e.to_string())?.join("studio");
     let mut bytes=0u64;
-    let protected=state.authorized_files.lock().map_err(|e|e.to_string())?.clone();
+    let protected=LEASES.lock().map_err(|e|e.to_string())?.iter().map(|(_,p)|p.clone()).collect::<HashSet<_>>();
     if let Ok(entries)=fs::read_dir(cache){
         for entry in entries.flatten(){
             let name=entry.file_name();
@@ -170,6 +170,18 @@ struct Job {
     cancelled:Arc<AtomicBool>,
 }
 static JOBS:Mutex<Vec<Job>>=Mutex::new(Vec::new());
+// Track completed temporary outputs separately from user-selected paths.
+static LEASES:Mutex<Vec<(String,PathBuf)>>=Mutex::new(Vec::new());
+#[tauri::command]
+pub fn studio_retire(state:State<'_,AppState>,job:String){
+    let path=LEASES.lock().ok().and_then(|mut items|{
+        let idx=items.iter().position(|(id,_)|*id==job)?;
+        Some(items.swap_remove(idx).1)
+    });
+    if let Some(p)=path{
+        if let Ok(mut files)=state.authorized_files.lock(){files.remove(&p);}
+    }
+}
 fn busy(path:&Path)->bool{
     JOBS.lock().map(|jobs|jobs.iter().any(|j|fs::canonicalize(&j.dest).is_ok_and(|value|value==path))).unwrap_or(true)
 }
@@ -243,8 +255,10 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
             if jobs.len()>=2||jobs.iter().any(|j|j.id==id){return Err("BUSY".into())}
             jobs.push(Job{id:id.clone(),dest:dest.clone(),cancelled:stop.clone()});
         }
-        let _ticket=Ticket(id);
+        let _ticket=Ticket(id.clone());
         compat::convert(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action,audio,video,stream.unwrap_or(false),||stop.load(Ordering::Acquire))?;
+        let canon=fs::canonicalize(&dest).map_err(|e|e.to_string())?;
+        LEASES.lock().map_err(|e|e.to_string())?.push((id,canon));
         Ok((build_media_url(&dest),Some(dest)))
     }).await.map_err(|e|e.to_string())??;
     if let Some(file)=output {authorize_file_path(&state,&file);}

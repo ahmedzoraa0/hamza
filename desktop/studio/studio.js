@@ -1,5 +1,5 @@
 import {selectStream,stopConversion} from './playback.js';
-import {symbol,feedback} from './interface.js';
+import {symbol,feedback,accessibleNames} from './interface.js';
 import {videoEdges} from './ambient.js';
 import {preferences} from './preferences.js';
 import {controls} from './controls.js';
@@ -39,6 +39,7 @@ function write(key,value){
   }
 }
 export function shell(active){
+  accessibleNames();
   const hide=()=>invoke('studio_hide').catch(()=>window.alert(tr('تعذّر التصغير بجوار الساعة. ستظل النافذة مفتوحة.','Could not minimize to tray. The window will stay open.')));
   document.addEventListener('pointerdown',()=>{
     const doc=active()?.document;
@@ -84,6 +85,7 @@ function paint(){
   new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:['data-skin']});
 }
 export function studio(api){
+  accessibleNames();
   window.addEventListener('pagehide',stopConversion);
   const {state,getCurrentTrack:current,showInfo,applySkin}=api;
   const player=$('mediaEngine'),stage=$('audioStage'),hero=q('.audio-hero-inner');
