@@ -226,3 +226,18 @@ html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
 #appShell #mediaEngine{background:transparent}
 #menuBar .menu-action[data-studio]{text-align:start}
 #settingsModal .settingsExtras .settingsAction[aria-checked=true]{color:var(--accent)}
+
+/* Settings hierarchy and keyboard focus */
+#settingsModal .studioLevel{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent);margin:0 0 10px;flex-wrap:wrap}
+#settingsModal .studioLevel button{flex:1;min-height:36px;background:transparent;border:0;color:inherit}
+#settingsModal .studioLevel [aria-pressed=true]{background:color-mix(in srgb,var(--tone) 22%,transparent);box-shadow:inset 0 0 0 1px var(--tone)}
+#settingsModal .storageTools{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+#settingsModal .storageTools label{grid-column:1/-1}
+#settingsModal .storageNote{font-size:.9em;line-height:1.65;margin:0;overflow-wrap:anywhere}
+#settingsModal .settingsExtras h3{font-size:1em;margin:12px 0 0}
+#settingsModal .settingsExtras .studioBtn{height:auto;white-space:normal;min-height:40px}
+#settingsModal .careful{border-inline-start:3px solid #cf7359}
+.studioFeedback{position:sticky;top:0;z-index:4;background:var(--bg-primary,#152532);color:#fff;padding:10px 14px;border-radius:12px;line-height:1.6;border-inline-start:4px solid var(--tone);overflow-wrap:anywhere}
+.studioFeedback[role=alert]{border-color:#f28b72}
+:is(#settingsModal,#studioDialog,.studioHome,.studioRail) :is(button,summary,input):focus-visible{outline:2px solid var(--tone);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.studioHome *,.studioRail *,#studioDialog *,#settingsModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

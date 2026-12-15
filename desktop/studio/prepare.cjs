@@ -31,13 +31,13 @@ edit('src-tauri/src/lib.rs',[
  ['mod taskbar;', 'mod taskbar;\nmod studio;'],
  ['let app_state = AppState::default();','$&\n    studio::restore(&app_state);'],
  ['setup(|app| {','$&\n        studio::setup(app)?;'],
- ['            aaz_get_app_version,','            studio::studio_hide, studio::studio_media,\n$&'],
+ ['            aaz_get_app_version,','            studio::studio_privacy, studio::studio_hide, studio::studio_media,\n$&'],
  ['Some(inspect_path_list(paths))','studio::remember(paths.iter().map(String::as_str).collect());\n        $&'],
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
 ]);
 edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
-for(const name of ['studio.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
+for(const name of ['studio.js','interface.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
  const file=font+'-arabic-400-normal.woff2';
@@ -67,7 +67,7 @@ edit('app/js/app/player-app.js',[
  ["el.playlistTitle.textContent = state.folderName || t('currentQueue');", "el.playlistTitle.textContent = state.studioFavorites ? (state.lang==='ar'?'المفضلة':'Favorites') : state.folderName || t('currentQueue');"],
  ["const queue = getModeQueue();\n        const q = state.searchQuery", "const queue = state.studioFavorites ? state.allTracks.filter(t=>state.starredKeys.has(t.key)) : getModeQueue();\n        const q = state.searchQuery"],
  ['if (state.allTracks.length === 0) {\n          lastRenderedVisibleQueue = null;', 'if (!state.studioFavorites && state.allTracks.length === 0) {\n          lastRenderedVisibleQueue = null;'],
- [": state.playlistMode === 'starred'\n              ? 'No starred tracks yet.'",": state.studioFavorites || state.playlistMode === 'starred'\n              ? (state.lang==='ar'?'مفيش مقاطع في المفضلة لسه. اضغط على النجمة بجوار المقطع لإضافته.':'No favorites yet. Select the star next to a track to add it.')"],
+ [": state.playlistMode === 'starred'\n              ? 'No starred tracks yet.'",": state.studioFavorites || state.playlistMode === 'starred'\n              ? (state.lang==='ar'?'لا توجد مقاطع في المفضلة بعد. اضغط على النجمة بجوار المقطع لإضافته.':'No favorites yet. Select the star next to a track to add it.')"],
  ['else state.starredKeys.add(trackKey);', '$&\n        if(state.studioFavorites)updatePlaylistHeader();'],
  ['displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,','displayName: found.title || meta?.displayName || found.displayName,'],
  [/el\.trackSubpath\.textContent = track\.folderPath[\s\S]*?;/,'el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;'],
@@ -102,6 +102,7 @@ fs.appendFileSync('app/js/modules/visualizer.js',"\nimport {drawThemeSpectrum} f
 
 edit('app/js/ui/phase3-controller.js',[[/Playback Settings/g,'Settings'],[/إعدادات التشغيل/g,'الإعدادات']]);
 require('./windows.cjs')(edit,fs);
+require('./windows.cjs').ui(edit);
 
 for(const weight of [400,700]){
  const face='el-messiri-arabic-'+weight+'-normal.woff2';

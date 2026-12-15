@@ -1,3 +1,4 @@
+import {dataPanel,feedback,symbol} from './interface.js';
 import {menuCommands} from './commands.js';
 const $=id=>document.getElementById(id);
 const q=s=>document.querySelector(s);
@@ -6,11 +7,12 @@ const captions={
   Main:['شريط التشغيل','Playback bar'],Mini:['المشغل المصغر','Mini player'],Fullscreen:['ملء الشاشة','Fullscreen'],
   Profiles:['التصميمات','Layouts'],Menu:['القوائم','Menus'],Style:['المظهر','Appearance'],
   Media:['الوسائط','Media'],Playback:['التشغيل','Playback'],Audio:['الصوت','Audio'],Video:['الفيديو','Video'],
-  Subtitles:['الترجمة','Subtitles'],View:['العرض','View'],System:['النظام','System'],Help:['المساعدة','Help'],
+  Subtitles:['الترجمة','Subtitles'],View:['العرض','View'],System:['البيانات والخصوصية','Data & privacy'],Help:['المساعدة','Help'],
   Essential:['الأساسي','Essential'],Standard:['القياسي','Standard'],Professional:['الاحترافي','Professional'],
   Cinema:['السينما','Cinema'],Music:['الموسيقى','Music'],Study:['الدراسة','Study']
 };
 const labels={
+  muteBtn:'كتم الصوت',volumeSlider:'مستوى الصوت',toggleSidebarBtn:'إظهار القائمة أو إخفاؤها',closeSettingsBtn:'إغلاق الإعدادات',
   shuffleBtn:'تشغيل عشوائي',abLoopBtn:'تكرار جزء',prevBtn:'السابق',skipBackBtn:'ترجيع',playPauseBtn:'تشغيل وإيقاف مؤقت',
   skipForwardBtn:'تقديم',nextBtn:'التالي',repeatBtn:'التكرار',lyricsToggleBtn:'الكلمات',speedCycleBtn:'السرعة',
   eqToggleBtn:'معادل الصوت',addBookmarkBtn:'إضافة علامة',audioOutputBtn:'مخرج الصوت',dockFullscreenBtn:'ملء الشاشة',
@@ -22,7 +24,7 @@ const labels={
   miniPlayerBtn:'المشغل المصغر',pinWindowBtn:'التثبيت في المقدمة',themeToggleBtn:'الوضع الفاتح والداكن',langToggleBtn:'اللغة',
   openSettingsBtn:'الإعدادات',miniCloseBtn:'إغلاق',miniMinBtn:'تصغير',miniExpandBtn:'استعادة النافذة',fsExitBtn:'مغادرة ملء الشاشة'
 };
-export function preferences({api,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes}){
+export function preferences({api,invoke,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes}){
   const text=key=>tr(...captions[key]);
   const en={fsTimeLabel:'Time',fsTitleLabel:'Title',fsLyricsBtn:'Lyrics',lyricsToggleBtn:'Lyrics',
     langToggleBtn:'Language',themeToggleBtn:'Light / dark mode',rotateVideoBtn:'Rotate video',openSettingsBtn:'Settings',
@@ -171,7 +173,9 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
         name.maxLength=64;name.setAttribute('aria-label',name.placeholder);
         button(row,tr('حفظ','Save'),()=>{
           const title=name.value.trim();if(!title){name.focus();return}
-          write('profiles',[...saved.filter(p=>p.name!==title),{name:title,layout:options}]);render(key);
+          if(saved.some(p=>p.name===title)&&!confirm(tr('استبدال التصميم المحفوظ بهذا الاسم؟','Replace the layout with this name?')))return;
+          if(!write('profiles',[...saved.filter(p=>p.name!==title),{name:title,layout:options}]))return;
+          render(key);feedback(box,tr('حُفظ التصميم','Layout saved'));
         });
         function reset(value){
           for(const k in options)delete options[k];
@@ -230,7 +234,7 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
             for(const d of [-1,1]){
               const other=active[active.indexOf(id)+d];
               const b=button(line,d===1?'↓':'↑',()=>swap(id,other));
-              b.title=(d===1?tr('لأسفل','Move down'):tr('لأعلى','Move up'))+' · '+label(id);
+              symbol(b,d===1?'↓':'↑');b.title=(d===1?tr('لأسفل','Move down'):tr('لأعلى','Move up'))+' · '+label(id);
               b.setAttribute('aria-label',b.title);b.disabled=!input.checked||!other;
             }
             line.draggable=input.checked;
@@ -251,6 +255,23 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
     Video:['setDefaultAspect','setHwBadge'],Subtitles:['setSubtitleLang','setOpenSubStyleBtn'],View:['setOpenThemesBtn'],
     Help:['setAppVersionLabel'],System:[]
   };
+  let advanced=read('advanced',false)===true;
+  const level=node('div',null,null,'studioLevel');
+  level.setAttribute('role','group');
+  body.before(level);
+  function levels(){
+    level.replaceChildren();
+    level.setAttribute('aria-label',tr('نطاق الإعدادات','Settings scope'));
+    for(const [value,ar,en] of [[false,'الأساسية','Basic'],[true,'المتقدمة','Advanced']]){
+      const b=button(level,tr(ar,en),()=>{
+        advanced=value;write('advanced',value);
+        levels();render(active());body.scrollTop=0;
+        level.querySelector('[aria-pressed=true]').focus();
+      });
+      b.dataset.level=value?'advanced':'basic';b.setAttribute('aria-pressed',String(advanced===value));
+    }
+  }
+  levels();
   const panels={};
   for(const [k,ids] of Object.entries(rows)){
     const panel=panels[k]=node('section',body,null,'prefsPanel');
@@ -268,6 +289,11 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
       const extra=node('div',panel,null,'settingsExtras');
       if(k==='System'){
         toggle(extra,tr('عند الإغلاق، استمر في التشغيل بجوار الساعة','Keep playing in the tray on close'),'tray');
+        dataPanel({extra,tr,node,button,invoke,api});
+        continue;
+      }
+      if(!advanced){
+        if(key==='View')button(extra,tr('تخصيص الواجهة','Customize interface'),()=>{close();customize()});
         continue;
       }
       menuCommands({api,node,button,tr,panel,key:k,extra,close});
@@ -275,9 +301,9 @@ export function preferences({api,node,button,tr,groups,options,presets,preset,es
   }
   const active=()=>nav.querySelector('[aria-pressed=true]')?.dataset.tab||'Media';
   const makeNav=initial=>tabs(body,Object.keys(rows),initial,render);
-  let nav=makeNav('Media');
+  let nav=makeNav('Playback');
   new MutationObserver(()=>{
-    localize();
+    localize();levels();
     const k=active();nav.remove();nav=makeNav(k);
   }).observe(root,{attributes:true,attributeFilter:['lang']});
   new MutationObserver(()=>{
