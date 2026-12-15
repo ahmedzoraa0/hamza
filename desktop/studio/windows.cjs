@@ -73,7 +73,7 @@ module.exports.ui=function ui(edit){
   ]);
   edit('app/js/modules/lyrics-panel.js',[
     ['جِب الكلمات','البحث عن الكلمات'],['بيدوّر على الكلمات','جارٍ البحث عن الكلمات'],['الكلمات اتلاقت.','تم العثور على الكلمات.'],
-    ['مفيش كلمات اتلاقت. هفتح بحث في المتصفح.','لم نعثر على كلمات مطابقة. سيُفتح البحث في المتصفح.'],
+    ['مفيش كلمات اتلاقت. هفتح بحث في المتصفح.','لم نعثر على كلمات مطابقة.'],
     ["notify('Lyrics file is too large (200 KB max).')","notify(lang()==='ar'?'اختر ملف كلمات أصغر من 200 كيلوبايت.':'Choose a lyrics file up to 200 KB.')"],
     ["notify('Could not read this lyrics file.')","notify(lang()==='ar'?'تعذّرت قراءة الكلمات. اختر ملف TXT أو LRC.':'Cannot read lyrics. Choose a TXT or LRC file.')"]
   ]);
