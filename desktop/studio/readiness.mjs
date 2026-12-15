@@ -103,3 +103,20 @@ const { discoverOutputs } = await import('../app/audio-outputs.js');
   assert.equal(opened, 2);
   console.log('Output discovery consent, filtering, denial and track shutdown passed');
 }
+
+const { matrix, defaults, detector } = await import('../app/channel-tools.js');
+for (const side of ['left','right']) {
+  const detect = detector();
+  const levels = side === 'left' ? [0.22, 0] : [0, 0.22];
+  for (let i = 0; i < 5; i++) assert.equal(detect(...levels), '');
+  assert.equal(detect(...levels), side);
+  const mix = matrix({...defaults, repair:true}, side);
+  assert.deepEqual(mix, side === 'left' ? [1,0,1,0] : [0,1,0,1]);
+  assert.equal(detect(.2, .15), '');
+  assert.equal(detect(0, 0), '');
+}
+assert.deepEqual(matrix(defaults), [1,0,0,1]);
+assert.deepEqual(matrix({...defaults, mono:true}), [.5,.5,.5,.5]);
+assert.deepEqual(matrix({...defaults, swap:true}), [0,1,1,0]);
+assert.deepEqual(matrix({...defaults, balance:100}), [0,0,0,1]);
+console.log('Stereo, one-sided repair, swap, balance and mono passed');

@@ -93,8 +93,6 @@ html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
  width:auto;min-width:0;max-width:100%;height:auto;gap:var(--studio-gap,6px)
 }
 
-
-
 #appShell .dock-controls :is(.dock-center,.dock-right)>*{flex:none;max-width:100%;margin:0}
 #appShell .dock-controls :is(.dock-center,.dock-right)>button:not(#playPauseBtn),#appShell #audioOutputBtn{
  min-width:max(36px,calc(var(--studio-size,18px) + 14px));height:36px;width:auto;min-height:36px;
@@ -379,7 +377,7 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
 #appShell #mediaStage:has(>.transport-dock) #audioStage {bottom:var(--dock-clearance);height:auto}
 #appShell #mediaStage:has(>.transport-dock) .fs-volume-audio {display:none!important}
 
-@media(max-width:1050px) {
+@media(max-width:1210px) {
   #appShell .transport-end {display:contents}
   #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/3;justify-self:end}
   #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:2/1/auto/-1}
@@ -390,6 +388,10 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
 }
 @media(max-width:590px) {
   #appShell .dock-controls, #appShell #fsBottomHud .fs-hud-row {grid-template-columns:minmax(0,1fr) auto}
+  /* Fit all eleven standard-size Professional tools at the Windows minimum. */
+  #appShell .dock-controls .dock-right {column-gap:min(3px,var(--studio-gap,6px))}
+  #appShell .dock-controls .dock-right>button:not(#playPauseBtn),
+  #appShell .dock-right #audioOutputBtn {padding-inline:4px}
   #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/2}
   #appShell .dock-controls .dock-center, #appShell .fs-transport {grid-area:2/1/auto/-1;justify-content:center}
   #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:3/1/auto/-1}
@@ -414,3 +416,45 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
 #appShell #audioOutputFooter button {width:100%;min-height:32px;white-space:normal}
 #appShell #audioOutputFooter[hidden], #appShell #audioOutputFooter button[hidden] {display:none}
 #appShell #audioOutputList button {flex-shrink:0}
+
+/* Channel shortcuts live above the existing frequency controls. */
+#appShell #eqDrawer {
+  max-height:min(360px,48vh);
+  overflow:auto;
+  margin:4px 10px 8px;
+  padding:10px 14px;
+  overscroll-behavior:contain;
+  container-type:inline-size;
+}
+#appShell .channelTools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding-block:8px;
+  border-block:1px solid var(--border-hairline);
+}
+#appShell .channelTools label {
+  display:flex;
+  gap:7px;
+  align-items:center;
+  cursor:pointer;
+  min-height:34px;
+  font-size:13px;
+  font-weight:600;
+  border:1px solid var(--border-hairline);
+  border-radius:var(--shape);
+  padding:3px 10px;
+  color:var(--text-primary);
+  background:var(--bg-inset);
+}
+#appShell .channelTools label:has(:checked) {border-color:var(--accent);background:var(--accent-soft)}
+#appShell .channelTools label:has(:disabled) {opacity:.55;cursor:default}
+#appShell .channelTools input {accent-color:var(--accent);margin:0;cursor:inherit}
+#appShell .channelTools input[type=checkbox] {appearance:auto;width:16px;height:16px}
+#appShell .channelTools label:has([type=range]) {flex:1 1 42%;min-width:min(235px,100%)}
+#appShell .channelTools input[type=range] {direction:ltr;min-width:30px;flex:1;width:0;appearance:auto}
+#appShell .channelTools output {min-width:70px;text-align:end;font-variant-numeric:tabular-nums}
+@container(max-width:435px) {
+  #appShell #eqDrawer .eq-bands-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #appShell .channelTools label {flex-grow:1}
+}
