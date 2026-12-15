@@ -164,13 +164,44 @@ pub fn studio_privacy(app:AppHandle,state:State<'_,AppState>,action:String)->Res
     }
     Ok(serde_json::json!({"bytes":bytes,"remember":marker.is_file(),"count":choices(&path).len()}))
 }
-static OUTPUTS:Mutex<Vec<PathBuf>>=Mutex::new(Vec::new());
+struct Job {
+    id:String,
+    dest:PathBuf,
+    cancelled:Arc<AtomicBool>,
+}
+static JOBS:Mutex<Vec<Job>>=Mutex::new(Vec::new());
 fn busy(path:&Path)->bool{
-    OUTPUTS.lock().map(|jobs|jobs.iter().any(|p|fs::canonicalize(p).is_ok_and(|value|value==path))).unwrap_or(true)
+    JOBS.lock().map(|jobs|jobs.iter().any(|j|fs::canonicalize(&j.dest).is_ok_and(|value|value==path))).unwrap_or(true)
+}
+struct Ticket(String);
+impl Drop for Ticket{
+    fn drop(&mut self){
+        if let Ok(mut jobs)=JOBS.lock(){jobs.retain(|j|j.id!=self.0);}
+    }
 }
 #[tauri::command]
-pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,action:String) -> Result<String,String> {
-    if !matches!(action.as_str(),"info"|"convert"|"reveal"|"audio"|"encode"|"sound") {return Err("Unsupported action".into())}
+pub fn studio_cancel(job:String){
+    if let Ok(jobs)=JOBS.lock(){
+        if let Some(item)=jobs.iter().find(|v|v.id==job){item.cancelled.store(true,Ordering::Release);}
+    }
+}
+// Only an active conversion ticket can be read. Never accept a path from the frontend.
+#[tauri::command]
+pub fn studio_chunk(job:String,offset:u64)->Result<tauri::ipc::Response,String>{
+    let path={
+        let jobs=JOBS.lock().map_err(|e|e.to_string())?;
+        jobs.iter().find(|v|v.id==job).ok_or("Finished")?.dest.clone()
+    };
+    let mut data=Vec::<u8>::new();
+    if let Ok(mut file)=File::open(path){
+        file.seek(SeekFrom::Start(offset)).map_err(|e|e.to_string())?;
+        file.take(512*1024).read_to_end(&mut data).map_err(|e|e.to_string())?;
+    }
+    Ok(tauri::ipc::Response::new(data))
+}
+#[tauri::command]
+pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,action:String,job:Option<String>,audio:Option<u32>,video:Option<u32>,stream:Option<bool>,subtitle:Option<u32>) -> Result<String,String> {
+    if !matches!(action.as_str(),"info"|"subtitle"|"convert"|"reveal"|"audio"|"encode"|"sound") {return Err("Unsupported action".into())}
     let source = {
         let files = state.authorized_files.lock().map_err(|e|e.to_string())?;
         let dirs = state.authorized_dirs.lock().map_err(|e|e.to_string())?;
@@ -190,14 +221,30 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
             let data=cmd.args(["-show_format","-show_streams","-show_chapters","-of","json"]).arg(source).output().map_err(|e|e.to_string())?;
             return Ok((String::from_utf8_lossy(&data.stdout).into_owned(),None));
         }
+        if action=="subtitle"{
+            let idx=subtitle.ok_or("Missing subtitle index")?;
+            let mut child=cmd.args(["-nostdin","-i"]).arg(source).arg("-map").arg(format!("0:{idx}"))
+                .args(["-c:s","webvtt","-f","webvtt","pipe:1"]).stdout(std::process::Stdio::piped()).spawn().map_err(|e|e.to_string())?;
+            let mut data=Vec::new();
+            let read=child.stdout.take().ok_or("Missing pipe")?.take(8*1024*1024+1).read_to_end(&mut data);
+            if read.is_err()||data.len()>8*1024*1024{let _=child.kill();let _=child.wait();return Err("Subtitle too large".into())}
+            if !child.wait().map_err(|e|e.to_string())?.success(){return Err("Unsupported subtitle".into())}
+            return Ok((String::from_utf8_lossy(&data).into_owned(),None))
+        }
         fs::create_dir_all(&folder).map_err(|e|e.to_string())?;
         let mut nonce=[0u8;16];
         getrandom::getrandom(&mut nonce).map_err(|e|e.to_string())?;
         let dest=folder.join(format!("transcode-{:032x}.mp4",u128::from_le_bytes(nonce)));
-        OUTPUTS.lock().map_err(|e|e.to_string())?.push(dest.clone());
-        let result=compat::prepare(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action);
-        if let Ok(mut outputs)=OUTPUTS.lock(){outputs.retain(|p|p!=&dest);}
-        result?;
+        let id=job.ok_or("Missing ticket")?;
+        if id.len()!=36||!id.bytes().all(|b|b.is_ascii_hexdigit()||b==b'-'){return Err("Invalid ticket".into())}
+        let stop=Arc::new(AtomicBool::new(false));
+        {
+            let mut jobs=JOBS.lock().map_err(|e|e.to_string())?;
+            if jobs.len()>=2||jobs.iter().any(|j|j.id==id){return Err("BUSY".into())}
+            jobs.push(Job{id:id.clone(),dest:dest.clone(),cancelled:stop.clone()});
+        }
+        let _ticket=Ticket(id);
+        compat::convert(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action,audio,video,stream.unwrap_or(false),||stop.load(Ordering::Acquire))?;
         Ok((build_media_url(&dest),Some(dest)))
     }).await.map_err(|e|e.to_string())??;
     if let Some(file)=output {authorize_file_path(&state,&file);}

@@ -75,6 +75,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           .\codecs\ffprobe.exe -version
           if ($LASTEXITCODE) { exit 1 }
+          npm run check:studio
+          if ($LASTEXITCODE) { exit 1 }
           node studio/prepare.cjs
           if ($LASTEXITCODE) { exit 1 }
           node studio/regression.cjs

@@ -11,6 +11,10 @@ function fixtures(){
 use std::path::Path;
 fn main(){
  let args=std::env::args().collect::<Vec<_>>();
+ if args[3]=="stream" {
+   compat::convert(Path::new("codecs"),Path::new(&args[1]),Path::new(&args[2]),"encode",None,None,true,||false).unwrap();
+   return;
+ }
  compat::prepare(Path::new("codecs"),Path::new(&args[1]),Path::new(&args[2]),&args[3]).unwrap();
 }`);
   execFileSync('rustc',['--edition=2021','check.rs','-o',exe]);
@@ -47,6 +51,18 @@ module.exports=async function verify(page,ui){
    execFileSync(exe,[input,target,'audio'],{timeout:30000});
    assert.equal(JSON.parse(execFileSync(compactProbe,['-v','error','-show_streams','-of','json',target],{encoding:'utf8'})).streams[0].codec_name,'aac');
  }
+ const multi=path.join(dir,'multi.mkv'),converted=path.join(dir,'multi.mp4'),fragmented=path.join(dir,'fragments.mp4');
+ const sub=path.join(dir,'text.srt');
+ fs.writeFileSync(sub,'1\n00:00:00,000 --> 00:00:01,200\nHamza caption\n');
+ execFileSync(path.resolve('ffmpeg.exe'),['-v','error','-i',path.join(dir,'sample.mp4'),'-i',sub,'-map','0:v','-map','0:a','-map','0:a','-map','1:s','-c','copy',multi]);
+ execFileSync(exe,[multi,converted,'convert'],{timeout:30000});
+ const probe=file=>JSON.parse(execFileSync(compactProbe,['-v','error','-show_streams','-of','json',file],{encoding:'utf8'})).streams;
+ assert.equal(probe(converted).filter(v=>v.codec_type==='audio').length,2);
+ execFileSync(exe,[multi,fragmented,'stream'],{timeout:30000});
+ assert.ok(fs.readFileSync(fragmented).includes(Buffer.from('moof')));
+ const vtt=execFileSync(path.resolve('codecs','ffmpeg.exe'),['-v','error','-protocol_whitelist','file','-i',multi,'-map','0:3','-c:s','webvtt','-f','webvtt','pipe:1'],{encoding:'utf8'});
+ assert.ok(vtt.includes('Hamza caption'));
+ console.log('Multiple audio tracks, fragmented playback and text subtitle extraction passed');
  console.log('Offline encode and probe passed',exts.length,'video samples and 4 audio samples');
  await page.exposeFunction('prepareMedia',({path:name,action})=>{
    assert.ok(exts.includes(name));

@@ -31,7 +31,7 @@ edit('src-tauri/src/lib.rs',[
  ['mod taskbar;', 'mod taskbar;\nmod studio;'],
  ['let app_state = AppState::default();','$&\n    studio::restore(&app_state);'],
  ['setup(|app| {','$&\n        studio::setup(app)?;'],
- ['            aaz_get_app_version,','            studio::studio_privacy, studio::studio_hide, studio::studio_media,\n$&'],
+ ['            aaz_get_app_version,','            studio::studio_chunk, studio::studio_cancel, studio::studio_privacy, studio::studio_hide, studio::studio_media,\n$&'],
  ['Some(inspect_path_list(paths))','studio::remember(paths.iter().map(String::as_str).collect());\n        $&'],
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
@@ -57,6 +57,7 @@ edit('app/js/app/player-app.js',[
  [/key,\s*name: item.name,\s*displayName: stripExtension\(item.name\),/,'...item, key, name:item.name, displayName: item.title || stripExtension(item.name),'],
  ['size: item.size || null, duration: null','size: item.size || null, duration: item.duration || null'],
  ["if (['video', 'audio'].includes(saved.videoDisplayMode)) state.videoDisplayMode = saved.videoDisplayMode;", "state.videoDisplayMode = 'video';"],
+ [/state\.currentKey = '';/g, "stopConversion(); $&"],
  ['state.currentKey = track.key;', "$&\n          if(track.kind==='video')state.videoDisplayMode='video';\n          el.resumeBanner.hidden=true;\n          srcUrl=beginPlayback(track,el.media,srcUrl,autoPlay,startTime,getCurrentTrack,showInfo);"],
  ['function refreshResumeBanner() {', "let resumeOffered=false;\n      function refreshResumeBanner(initial=false) {\n        if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}\n        if(!initial||resumeOffered)return;\n        resumeOffered=true;"],
  ['if (IS_INITIAL_TAB || !IS_TAB_FRAME) {\n          refreshResumeBanner();', 'refreshResumeBanner(true);\n        if (IS_INITIAL_TAB || !IS_TAB_FRAME) {'],
@@ -80,9 +81,9 @@ edit('app/js/app/player-app.js',[
  [/\(17\)/g,'(11)'],
  [/17 (Styles|curated|شكلاً|عالماً)/g,'11 $1'],
  ['async function handleExternalOpenPaths(paths, options = {}) {', 'state.studioOpen = handleExternalOpenPaths;\n        $&'],
- ['      init();',"      init().then(()=>studio({reopen:state.studioOpen,library:()=>phase3, applyTheme,applyLanguage,setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
+ ['      init();',"      init().then(()=>studio({attachSubtitleVttText,reopen:state.studioOpen,library:()=>phase3, applyTheme,applyLanguage,setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));"]
 ]);
-fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices} from '../../studio.js';\nimport {beginPlayback,recoverPlayback} from '../../playback.js';\n");
+fs.appendFileSync('app/js/app/player-app.js',"\nimport {studio,restoreChoices} from '../../studio.js';\nimport {beginPlayback,recoverPlayback,stopConversion} from '../../playback.js';\n");
 edit('app/js/modules/lyrics-panel.js',[
  ['searching = true;', 'const owner=currentKey, tab=activeTab; $&'],
  ['if (found && found.text)', 'if(currentKey!==owner || activeTab!==tab)return;\n    $&'],
