@@ -237,7 +237,7 @@ html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
 #settingsModal .settingsExtras h3{font-size:1em;margin:12px 0 0}
 #settingsModal .settingsExtras .studioBtn{height:auto;white-space:normal;min-height:40px}
 #settingsModal .careful{border-inline-start:3px solid #cf7359}
-.studioFeedback{position:sticky;top:0;z-index:4;background:var(--bg-primary,#152532);color:#fff;padding:10px 14px;border-radius:12px;line-height:1.6;border-inline-start:4px solid var(--tone);overflow-wrap:anywhere}
+.studioFeedback{position:sticky;top:0;z-index:4;background:#152532;color:#fff;padding:10px 14px;border-radius:12px;line-height:1.6;border-inline-start:4px solid var(--tone);overflow-wrap:anywhere}
 .studioFeedback[role=alert]{border-color:#f28b72}
 :is(#settingsModal,#studioDialog,.studioHome,.studioRail) :is(button,summary,input):focus-visible{outline:2px solid var(--tone);outline-offset:-2px}
 @media(prefers-reduced-motion:reduce){.studioHome *,.studioRail *,#studioDialog *,#settingsModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

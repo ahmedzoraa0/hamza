@@ -70,3 +70,46 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
   clear.classList.add('careful');
   refresh();
 }
+
+// Retain each control's English name across language changes. Dynamic names
+// (play/pause, repeat and favorites) are handled by the player's own updates.
+const arabicNames={
+  'همزة Tabs':'تبويبات همزة','Open new tab':'فتح تبويب جديد','Split view':'تقسيم العرض',
+  'Application Menu Bar':'شريط القوائم','Desktop Menus':'قوائم التطبيق','Theme Styles':'السمات',
+  'Media Viewport':'منطقة عرض الوسائط','Hide this update until the next version':'إخفاء هذا التحديث حتى الإصدار التالي',
+  'Dismiss saved session':'إخفاء الجلسة المحفوظة','Dismiss message':'إغلاق الرسالة',
+  'Mini Player Controls':'أدوات المشغّل المصغّر','Mini Player Seek':'موضع التشغيل المصغّر',
+  'Mini Player Volume':'صوت المشغّل المصغّر','Player Context Menu':'قائمة المشغّل','Reset zoom':'إعادة ضبط التكبير',
+  'Fullscreen seek bar':'موضع التشغيل في ملء الشاشة','Mute / Unmute':'كتم الصوت أو تشغيله','Volume':'مستوى الصوت',
+  'Visual style':'النمط المرئي','Visualizer style':'نمط المؤثرات الصوتية المرئية',
+  'Visualizer colours':'ألوان المؤثرات المرئية','Sensitivity':'الحساسية','5-Band Studio Equalizer':'معادل الصوت خماسي النطاقات',
+  'Preamp Boost':'تضخيم أولي','Track Bookmarks':'علامات المقطع','Resize playlist sidebar':'تغيير عرض القائمة',
+  'Playlist and Library Sidebar':'قائمة التشغيل والمكتبة','Sidebar View':'عرض الشريط الجانبي',
+  'Playlist Power Tools':'أدوات قائمة التشغيل','New saved playlist name':'اسم القائمة الجديدة',
+  'Cancel save':'إلغاء الحفظ','Playlist media filter':'تصفية وسائط القائمة','Filter playlist tracks':'البحث في القائمة',
+  'Loaded media items':'الوسائط المحمّلة','Search saved playlists':'البحث في القوائم المحفوظة',
+  'Saved Playlists Library':'القوائم المحفوظة','Rescan all folders':'إعادة فحص جميع المجلدات',
+  'Library media type filter':'تصفية المكتبة حسب النوع','Search library files':'البحث في المكتبة',
+  'Media Library Files':'ملفات المكتبة','Playback Controls Dock':'شريط التشغيل','Seek timeline':'موضع التشغيل',
+  'Star track':'إضافة إلى المفضلة','Repeat mode: Off':'التكرار متوقف','Select audio output device':'اختيار مخرج الصوت',
+  'Audio Output Device':'مخرج الصوت','Refresh audio devices':'تحديث أجهزة الصوت','Return to player':'العودة إلى المشغّل',
+  'Close shortcuts':'إغلاق الاختصارات','Close subtitle settings':'إغلاق إعدادات الترجمة',
+  'Installed fonts':'الخطوط المثبتة','Playlist Track Menu':'خيارات المقطع','Saved Playlist Menu':'خيارات القائمة المحفوظة',
+  'Close cast panel':'إغلاق لوحة البث','Color Mode':'نمط الألوان','Close theme studio':'إغلاق السمات',
+  'Theme styles':'السمات','Lyrics and translation':'الكلمات والترجمة','Lock Screen Orientation':'قفل اتجاه الشاشة',
+  'Open lyrics':'فتح الكلمات','Close lyrics':'إغلاق الكلمات','Mobile Navigation':'التنقل'
+};
+export function accessibleNames(){
+  const entries=[];
+  for(const el of document.querySelectorAll('[aria-label]')){
+    const name=el.getAttribute('aria-label'),ar=arabicNames[name];
+    if(ar)entries.push([el,name,ar]);
+  }
+  const sync=()=>{
+    for(const [el,en,ar] of entries){
+      const current=el.getAttribute('aria-label');
+      if(current===en||current===ar)el.setAttribute('aria-label',document.documentElement.lang==='ar'?ar:en);
+    }
+  };
+  sync();new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+}

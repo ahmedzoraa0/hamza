@@ -53,6 +53,11 @@ module.exports=function data(edit,fs){
           if (!el.media.paused && !el.media.ended && state.currentKey) {
             try{checkpoint(localStorage,state.currentKey,el.media.currentTime,el.media.duration);checkpointWarned=false}
             catch{if(!checkpointWarned)showNotice(state.lang==='ar'?'تعذّر حفظ موضع التشغيل. حرّر مساحة.':'Resume point not saved. Free storage.',true);checkpointWarned=true}`],
+    ["const source = latestList.length > 0 ? latestList : state.savedPlaylists;", "const source = latestList.slice();"],
+    ["state.savedPlaylists = source;","if(!StateStore.saveSavedPlaylists(source))return; state.savedPlaylists = source;"],
+    ["await HandleStore.deleteHandle(playlistId);\n        StateStore.saveSavedPlaylists(state.savedPlaylists);", "await HandleStore.deleteHandle(playlistId);"],
+    ["state.lastDeletedSavedPlUndo = null;\n        const latestList", "const latestList"],
+    ["state.savedPlaylists = list;\n        StateStore.saveSavedPlaylists(state.savedPlaylists);\n        renderSavedPlaylists();\n        updateSidebarCounts();\n        showNotice(t('savedRestoredNotice'", "if(!StateStore.saveSavedPlaylists(list))return;state.lastDeletedSavedPlUndo=null;state.savedPlaylists=list;renderSavedPlaylists();updateSidebarCounts();showNotice(t('savedRestoredNotice'"],
     ['pl.name = cleanName;\n        pl.updatedAt = Date.now();','pl.name = cleanName;\n        pl.updatedAt = Date.now();\n        if(!StateStore.saveSavedPlaylists(list))return;'],
     ["StateStore.saveSavedPlaylists(state.savedPlaylists);\n        renderSavedPlaylists();\n        showNotice(t('savedRenamedNotice'", "renderSavedPlaylists();\n        showNotice(t('savedRenamedNotice'"],
     ["errorHandler.log('storage.persistPlaybackState'", "if(!checkpointWarned)showNotice(state.lang==='ar'?'تعذّر حفظ الجلسة. حرّر مساحة.':'Session not saved. Free storage.',true);checkpointWarned=true;\n          $&"]
