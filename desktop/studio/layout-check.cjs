@@ -1,0 +1,173 @@
+const assert=require('node:assert/strict');
+exports.layout=async(page,ui,thumbnail)=>{
+  const command=key=>require('./experience-check.cjs').openView(ui,key);
+  const tab=k=>ui.locator('#studioDialog [data-tab='+k+']');
+  await ui.locator('#openSettingsBtn').click();
+  for(const key of ['Media','Audio','Playback','Video','Subtitles','Help','System','View']){
+    await ui.locator('#settingsModal [data-tab='+key+']').click();
+    assert.equal(await ui.locator('#settingsModal .prefsPanel:visible').count(),1);
+  }
+  const viewRow=await ui.locator('#setOpenThemesBtn').evaluate(b=>b.closest('.settings-row').getBoundingClientRect().height);
+  assert.ok(viewRow<100,'Unexpected whitespace in settings: '+viewRow);
+  await page.screenshot({path:'captures/Settings.png'});
+  await thumbnail('settings');
+  await ui.locator('#closeSettingsBtn').click();
+  await command('customize');
+  await ui.locator('[data-preset=Professional]').click();
+  for(const key of ['Main','Video','Mini','Menu','Style','Fullscreen'])await tab(key).click();
+  await tab('Style').click();
+  const density=ui.locator('[data-choice-key=density]');
+  const option=v=>ui.locator('#studioChoices [data-value="'+v+'"]');
+  await density.click();
+  assert.equal(await ui.locator('#studioChoices [role=option]').count(),3);
+  assert.ok(await option('compact').evaluate(b=>{
+    const r=b.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===b;
+  }));
+  await page.screenshot({path:'captures/Queue-density.png'});
+  await thumbnail('density');
+  await option('compact').click();
+  await page.keyboard.press('Escape');await command('customize');await tab('Style').click();
+  assert.equal(await density.getAttribute('data-value'),'compact');
+  await density.click();await page.keyboard.press('End');await page.keyboard.press('Enter');
+  assert.equal(await ui.locator('html').getAttribute('data-density'),'detailed');
+  await density.click();await option('comfortable').click();
+  await page.setViewportSize({width:460,height:540});
+  await ui.locator('[data-choice-key=font]').click();
+  assert.ok(await option('El Messiri').isVisible());await page.keyboard.press('Escape');
+  assert.ok(await density.isVisible());
+  await page.setViewportSize({width:1280,height:800});
+  await tab('Mini').click();await ui.locator('[data-choice-key=mini]').click();await option('standard').click();
+  console.log('Dropdown hit testing, keyboard, close and persistence passed');
+  await tab('Fullscreen').click();
+  const lyrics=ui.locator('[data-control=fsLyricsBtn]');
+  assert.equal(await lyrics.isChecked(),false);
+  await lyrics.check();assert.ok(await lyrics.isChecked());
+  await lyrics.uncheck();
+  await page.keyboard.press('Escape');
+  for(const width of [460,640,800,1024,1280]){
+    await page.setViewportSize({width,height:width===460?540:760});
+    await page.waitForTimeout(250);
+    const bad=await ui.locator('.dock-controls').evaluate(el=>{
+      const boxes=[...el.querySelectorAll('button,#volumeSlider')].filter(b=>b.getClientRects().length).map(b=>[b.id||b.className,b.getBoundingClientRect()]);
+      const errors=[];
+      for(const [id,a] of boxes){
+        if(a.left<-.5||a.right>innerWidth+.5||a.bottom>innerHeight+1)errors.push('offscreen '+id);
+        for(const [other,b] of boxes){
+          if(a===b)continue;
+          if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5)errors.push(id+' / '+other);
+        }
+      }
+      if(boxes.length<14)errors.push('missing controls '+boxes.length);
+      return errors;
+    });
+    if(width===460)await thumbnail('narrow');
+    assert.deepEqual(bad,[],width+'px '+bad);
+    await page.screenshot({path:'captures/Professional-'+width+'.png'});
+  }
+  await page.setViewportSize({width:1280,height:800});
+  await command('customize');
+  await ui.locator('[data-preset=Standard]').click();
+  await page.keyboard.press('Escape');
+  await command('themes');
+  await ui.locator('[data-scheme=light]').click();
+  const cards=ui.locator('.studioGrid button');
+  assert.equal(await cards.count(),11);
+  assert.equal(await cards.first().getAttribute('data-world'),'foliage');
+  assert.ok((await cards.first().boundingBox()).x>(await cards.nth(1).boundingBox()).x);
+  for(let i=0;i<11;i++){
+    await cards.nth(i).click();
+    assert.equal(await ui.locator('html').getAttribute('data-theme'),'light');
+    await page.waitForTimeout(180);
+    const key=await ui.locator('html').getAttribute('data-skin')||'foliage';
+    await page.screenshot({path:'captures/Light-'+key+'.png'});
+    if(i===0)await thumbnail('light');
+    await command('themes');
+  }
+  await ui.locator('[data-scheme=dark]').click();
+  await cards.first().click();
+  console.log('Settings, 11 light themes and Professional layout at five sizes passed');
+};
+
+exports.saved=async(page,ui,thumbnail)=>{
+  const body=ui.locator('body');
+  const inspect=()=>body.evaluate(()=>window.savedFixture.inspect());
+  const connect=mode=>body.evaluate(async(el,mode)=>{
+    const data=Uint8Array.from(atob(await window.prepareMedia({path:'mp4',action:'original'})),c=>c.charCodeAt(0));
+    const file=()=>URL.createObjectURL(new Blob([data],{type:'video/mp4'}));
+    const make=(name,base)=>({kind:'video',ext:'mp4',fullPath:base+name,name,fileUrl:file(),size:data.length});
+    const names=['001.mp4','002.mp4'];
+    const list=names.map(n=>make(n,'D:\\موسيقى\\'));
+    window.confirm=()=>mode==='relocate';
+    window.savedFixture.connect({
+      inspectPaths:async(paths)=>({entries:mode==='relocate'?[]:paths.slice(0,mode==='partial'?1:2).reverse().map(p=>make(p.split('\\').pop(),'\\\\?\\d:\\موسيقى\\'))}),
+      selectFolder:async()=>({entries:names.map(n=>make(n,'E:\\Moved\\'))}),
+      findNearbySubtitle:async()=>null
+    });
+    if(mode==='save'){
+      await window.studioTestOpen(list);
+      await window.savedFixture.save('SONGS');
+    }
+  },mode);
+  const reopen=async mode=>{
+    await connect(mode);
+    await ui.locator('.studioRail [data-drawer=saved]').click();
+    await ui.locator('.saved-pl-card .saved-pl-name').first().click();
+    await ui.locator('#sidebarPane[data-drawer=queue]').waitFor({timeout:4500});
+    await body.evaluate(()=>window.savedFixture.flush());
+    const result=await inspect();
+    console.log('Reopened',mode,JSON.stringify(result));
+    assert.equal(result.active,'001.mp4');
+    assert.deepEqual(result.tracks,mode==='partial'?['001.mp4']:['001.mp4','002.mp4']);
+    assert.equal(result.saved[0].length,2);
+    if(mode==='relocate')assert.ok(result.saved[0].every(p=>p.startsWith('E:\\Moved\\')));
+  };
+  await connect('save');await reopen('same');
+  for(const mode of ['restart','partial','relocate']){
+    await page.reload();await ui.locator('.studioRail').waitFor();
+    await reopen(mode);
+  }
+  console.log('Saved playlist after reload, partial and relocation passed');
+  await ui.locator('.studioRail [data-drawer=queue]').click();
+  assert.ok(await ui.locator('.transport-dock #videoToolbar #subtitleBtn').isVisible());
+  await ui.locator('#mediaEngine').evaluate(media=>media.pause());
+  await require('./experience-check.cjs').edges(page,ui,thumbnail);
+  await page.mouse.move(400,360);
+  await body.evaluate(()=>window.savedFixture.full(true));
+  await page.mouse.move(470,310);
+  assert.equal(await ui.locator('#fsLyricsBtn').isVisible(),false);
+  assert.ok(await ui.locator('#fsBottomHud #rotateVideoBtn').isVisible());
+  assert.equal(await ui.locator('#fsOrientLockBtn').isVisible(),false);
+  await page.screenshot({path:'captures/Fullscreen.png'});
+  await thumbnail('fullscreen');
+  await ui.locator('#videoFrame.is-fs-idle').waitFor({timeout:4500});
+  await page.waitForTimeout(300);
+  assert.equal(await ui.locator('#fsBottomHud').isVisible(),false);
+  assert.equal(await ui.locator('#mediaEngine').evaluate(el=>getComputedStyle(el).cursor),'none');
+  await page.mouse.move(600,310);
+  await ui.locator('#fsBottomHud').waitFor({state:'visible',timeout:2200});
+  assert.notEqual(await ui.locator('#mediaEngine').evaluate(el=>getComputedStyle(el).cursor),'none');
+  await body.evaluate(()=>window.savedFixture.full(false));
+  console.log('Fullscreen idle cursor, video tools and wake passed');
+  await require('./experience-check.cjs').openView(ui,'customize');
+  await ui.locator('#studioDialog [data-tab=Fullscreen]').click();
+  await ui.locator('[data-control=fsLyricsBtn]').check();
+  await page.keyboard.press('Escape');
+  await body.evaluate(()=>window.savedFixture.full(true));
+  await ui.locator('#fsLyricsBtn').waitFor({state:'visible',timeout:3000});
+  await body.evaluate(()=>window.savedFixture.full(false));
+  await page.setViewportSize({width:460,height:330});
+  await body.evaluate(()=>window.savedFixture.mini(true));
+  const mini=ui.locator('#miniPlayerHud .miniTools');
+  await mini.click({timeout:5000});
+  await ui.locator('#miniPlayerHud #videoToolbar #subtitleBtn').waitFor({state:'visible',timeout:2500});
+  await ui.locator('#miniPlayerHud #rotateVideoBtn').click({timeout:3500});
+  assert.equal(await ui.locator('#mediaEngine').evaluate(e=>e.style.rotate),'90deg');
+  await page.screenshot({path:'captures/Mini-tools.png'});
+  await thumbnail('mini');
+  await mini.click({timeout:5000});
+  assert.equal(await ui.locator('#videoToolbar').isVisible(),false);
+  await body.evaluate(()=>window.savedFixture.mini(false));
+  await page.setViewportSize({width:1280,height:800});
+  await ui.locator('.transport-dock #videoToolbar').waitFor({state:'visible',timeout:3000});
+  console.log('Opt-in fullscreen lyrics and mini player video controls passed');
+};
