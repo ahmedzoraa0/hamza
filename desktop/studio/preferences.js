@@ -46,6 +46,7 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
     if(mini)mini.textContent=tr('المشغّل المصغّر','Mini player');
     for(const [id,ar] of Object.entries(labels)){
       const el=$(id);if(!el||id.endsWith('Label'))continue;
+      if((id==='subtitleBtn'||id==='rotateVideoBtn')&&el.dataset.gestureHint)continue;
       original[id]??=el.getAttribute('aria-label')||el.title||id;
       el.title=tr(ar,en[id]||original[id]);el.setAttribute('aria-label',el.title);
     }

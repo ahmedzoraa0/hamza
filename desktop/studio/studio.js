@@ -382,7 +382,7 @@ export function studio(api){
       ['subtitleBtn','الترجمة · انقر مرتين لفتح إعدادات الترجمة','Subtitles · Double-click for subtitle settings'],
       ['rotateVideoBtn','تدوير الفيديو · انقر مرتين لإعادة ضبط الدوران','Rotate video · Double-click to reset rotation']
     ]){
-      const b=$(id);b.setAttribute('aria-label',b.title=tr(ar,en));
+      const b=$(id);b.dataset.gestureHint='1';b.setAttribute('aria-label',b.title=tr(ar,en));
     }
     lookup.title=tr('بحث','Search');more.title=tr('أدوات التشغيل','Playback controls');
     for(const b of [lookup,more])b.setAttribute('aria-label',b.title);

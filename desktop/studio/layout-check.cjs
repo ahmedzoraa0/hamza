@@ -149,6 +149,16 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.ok(await ui.locator('.transport-dock #videoToolbar #subtitleBtn').isVisible());
   await ui.locator('#mediaEngine').evaluate(media=>media.pause());
   await require('./experience-check.cjs').edges(page,ui,thumbnail);
+  await page.waitForTimeout(350);
+  assert.ok(await ui.locator('.transport-dock #studioFileInfo').isEnabled());
+  await ui.locator('#subtitleInput').setInputFiles({
+    name:'screen.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:50,000\nترجمة تجريبية · Hamza Studio\n')
+  });
+  const cue=ui.locator('#subtitleOverlay .subtitle-cue-box').first();
+  await cue.waitFor({timeout:5000});
+  const cueSize=()=>cue.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+  const windowSize=await cueSize();
+  await page.screenshot({path:'captures/Subtitle-window.png'});
   await page.mouse.move(400,360);
   await body.evaluate(()=>window.savedFixture.full(true));
   await page.mouse.move(470,310);
@@ -159,7 +169,9 @@ exports.saved=async(page,ui,thumbnail)=>{
   await ui.locator('#subtitleBtn').dblclick({timeout:3500});
   const modal=ui.locator('#mediaStage #subtitleModal');
   await modal.waitFor({timeout:3500});
+  await page.waitForTimeout(300);
   const before=await size();
+  assert.ok(await cueSize()>windowSize,'Caption should grow in fullscreen');
   await modal.locator('#subFontSizeRange').evaluate(e=>{e.value=42;e.dispatchEvent(new Event('input'))});
   assert.ok(await size()>before);
   await modal.locator('[data-sub-offset="0.5"]').click({timeout:3500});
@@ -180,6 +192,8 @@ exports.saved=async(page,ui,thumbnail)=>{
   await ui.locator('#fsBottomHud').waitFor({state:'visible',timeout:2200});
   assert.notEqual(await ui.locator('#mediaEngine').evaluate(el=>getComputedStyle(el).cursor),'none');
   await body.evaluate(()=>window.savedFixture.full(false));
+  await page.waitForTimeout(250);
+  assert.ok(Math.abs(await cueSize()-windowSize)<.1,'Caption should return to original size');
   console.log('Fullscreen idle cursor, video tools and wake passed');
   await require('./experience-check.cjs').openView(ui,'customize');
   await ui.locator('#studioDialog [data-tab=Fullscreen]').click();
@@ -197,6 +211,8 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.equal(await ui.locator('#mediaEngine').evaluate(e=>e.style.rotate),'90deg');
   await page.screenshot({path:'captures/Mini-tools.png'});
   await thumbnail('mini');
+  await ui.locator('#miniPlayerHud #rotateVideoBtn').dblclick({timeout:3500});
+  assert.equal(await ui.locator('#mediaEngine').evaluate(e=>e.style.rotate),'0deg');
   await mini.click({timeout:5000});
   assert.equal(await ui.locator('#videoToolbar').isVisible(),false);
   await body.evaluate(()=>window.savedFixture.mini(false));

@@ -42,7 +42,11 @@ export function styleCaptions(el,s,rgba){
   overlay.style.setProperty('--sub-bottom',bottom+'px');
   overlay.style.setProperty('--sub-width',Math.max(0,width*.94)+'px');
   preview.classList.add('subtitle-cue-box');
-  preview.parentElement.style.setProperty('--preview-position',s.bottomOffset+'%');
+  const stage=preview.parentElement;
+  if(stage.clientHeight){
+    const spare=Math.max(0,stage.clientHeight-12-preview.offsetHeight);
+    preview.style.bottom=Math.round(spare*s.bottomOffset/100)+'px';
+  }
   el.subFontSizeRange.setAttribute('aria-valuetext',s.fontSize+' / 720p');
 }
 export function watchCaptions(el,apply){
@@ -51,7 +55,7 @@ export function watchCaptions(el,apply){
     if(!pending)pending=requestAnimationFrame(()=>{pending=null;apply()});
   };
   const observer=new ResizeObserver(schedule);
-  for(const target of [el.videoFrame,el.media,document.getElementById('fsBottomHud')]){
+  for(const target of [el.videoFrame,el.media,el.subPreviewBox,document.getElementById('fsBottomHud')]){
     if(target)observer.observe(target);
   }
   const changes=new MutationObserver(schedule);
