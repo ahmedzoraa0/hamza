@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readCues } from '../app/subtitles.js';
+import { searchLyrics } from '../app/lyrics-search.js';
+import { sessionWriter } from '../app/session.js';
+import { applyCheckpoint } from '../app/data.js';
+import { watchFailures, useErrorHandler } from '../app/diagnostics.js';
+
+const root = fileURLToPath(new URL('../app/', import.meta.url));
+const config = JSON.parse(fs.readFileSync(path.resolve(root, '../src-tauri/tauri.conf.json')));
+assert.doesNotMatch(config.app.security.csp, /127\.0\.0\.1:\*|unsafe-eval/);
+assert.match(config.app.security.csp, /script-src 'self';/);
+assert.match(config.app.security.csp, /https:\/\/lrclib\.net/);
+for (const name of fs.readdirSync(root, { recursive: true }).filter(n => n.endsWith('.js'))) {
+  const js = fs.readFileSync(path.join(root, name), 'utf8');
+  assert.doesNotMatch(js, /getUserMedia\s*\(/, name);
+  assert.doesNotMatch(js, /\.innerHTML\s*[+]?=\s*`[^`]*\$\{/, name);
+  assert.doesNotMatch(js, /catch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\)\s*=>\s*\{\s*\}/, name);
+}
+const good = '1\r\n00:00:01,000 --> 00:00:02,000\r\nهمزة';
+for (const raw of ['', 'bad', '99:99:99,999 --> 99:99:99,999\nwrong',
+  '00:02.000 --> 00:01.000\nreverse', '00:01.000 --> 00:02.000\n  ']) {
+  assert.equal(readCues(raw).count, 0);
+}
+const mixed = readCues(good + '\n\n2\n00:00:04,000 --> 00:00:01,000\nwrong');
+assert.deepEqual([mixed.count, mixed.rejected], [1, 1]);
+assert.match(mixed.vtt, /همزة/);
+assert.match(readCues('WEBVTT\n\n00:01.000 --> 00:02.000 align:start\nA').vtt, /align:start/);
+
+const local = new Map();
+const clock = { setTimeout: fn => (clock.task = fn), clearTimeout: () => { clock.task = null; } };
+const state = { allTracks: Array.from({length:4000}, (_, i) => ({ key: String(i) })),
+  savedSession: { trackKey: '1' }, activeSavedPlaylistId: 'list' };
+let writes = 0;
+let item = { key:'1', name:'first' };
+const writer = sessionWriter({
+  storage: () => ({ setItem:(k, v) => local.set(k, v) }),
+  state, media:{duration:600}, track:()=>item, clock,
+  snapshot:()=>{ writes++; writer.committed(); }, onFailure:assert.fail
+});
+writer.selected(0);
+for (let i = 1; i <= 300; i++) writer.position(i);
+assert.equal(writes, 1);
+assert.ok(local.get('studio.resume').length < 512);
+item = {key:'2',name:'second'};
+writer.selected(12);
+writer.position(25);
+const restored = applyCheckpoint({getItem:k=>local.get(k)}, {
+  trackKey:'1', updatedAt:0, savedPlaylists:[{id:'list'}], activeSavedPlaylistId:'list', progressByKey:{}
+});
+assert.deepEqual([restored.trackKey,restored.currentTime,restored.savedPlaylists[0].lastTime], ['2',25,25]);
+clock.task();
+assert.equal(writes,2);
+const w = new EventTarget();
+let notified = 0;
+useErrorHandler({ log:()=>{}, notify:()=>notified++ });
+watchFailures(w);
+w.dispatchEvent(new Event('unhandledrejection'));
+w.dispatchEvent(new Event('unhandledrejection'));
+assert.equal(notified,1);
+const original = globalThis.fetch;
+const lookup = win => searchLyrics(win,{name:'Song.mp3'}, 100, rows=>rows[0]);
+try {
+  assert.equal((await lookup({navigator:{onLine:false}})).issue,'offline');
+  globalThis.fetch = async () => ({ok:false,status:503});
+  assert.equal((await lookup(globalThis)).issue,'service');
+  globalThis.fetch = async () => ({ok:true,json:async()=>[]});
+  assert.equal((await lookup(globalThis)).issue,'empty');
+  globalThis.fetch = async () => {throw Error('Network');};
+  assert.equal((await lookup(globalThis)).issue,'network');
+  assert.equal((await lookup({setTimeout:fn=>fn(),clearTimeout})).issue,'timeout');
+} finally {
+  globalThis.fetch = original;
+}
+console.log('Studio CSP, privacy, diagnostics, cue validation, 4000-track session and lyrics checks passed');

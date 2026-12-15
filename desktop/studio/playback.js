@@ -1,6 +1,7 @@
+import { report } from './diagnostics.js';
 // One playback owner per tab. Discard results from older loads, including A -> B -> A.
 function retire(job){
-  if(job&&window.__TAURI_INTERNALS__)void invoke('studio_retire',{job}).catch(()=>{});
+  if(job&&window.__TAURI_INTERNALS__)void invoke('studio_retire',{job}).catch(error => report('conversion.retire', error));
 }
 let active;
 const invoke=(cmd,args)=>(window.__TAURI__||window.parent.__TAURI__).core.invoke(cmd,args);
@@ -32,7 +33,7 @@ export function beginPlayback(track,player,source,autoPlay,startTime,current,not
       session.verifiedAudio=true;
       native(track.fullPath,'info').then(raw=>{
         if(owns(session)&&!player.paused&&player.webkitAudioDecodedByteCount===0&&JSON.parse(raw).streams?.some(s=>s.codec_type==='audio'))return recoverPlayback(track,'sound');
-      }).catch(()=>{});
+      }).catch(error => report('playback.preview', error));
     }
     if(!session.firstFrame||(!session.verifiedAudio&&player.webkitAudioDecodedByteCount===0)){
       session.elapsed+=1000;timer=setTimeout(check,1000);
@@ -92,7 +93,7 @@ async function preview(s,ticket,mime,duration,resume){
       if(!alive())return;
       if(!chunk.byteLength){await new Promise(done=>setTimeout(done,160));continue}
       buffer.appendBuffer(chunk);offset+=chunk.byteLength;
-      if(!started&&resume){started=true;void s.player.play().catch(()=>{})}
+      if(!started&&resume){started=true;void s.player.play().catch(error => report('playback.resume', error))}
       await new Promise(done=>setTimeout(done,25));
     }
   }catch{/* Fall back to the final file if the WebView cannot append fragments. */}
@@ -112,7 +113,7 @@ export async function recoverPlayback(track,reason='error'){
   const ticket=s.job=crypto.randomUUID();
   const cancel=()=>{
     // A switch may race registration on the blocking worker.
-    const stop=()=>void invoke('studio_cancel',{job:ticket}).catch(()=>{});
+    const stop=()=>void invoke('studio_cancel',{job:ticket}).catch(error => report('conversion.cancel', error));
     stop();setTimeout(()=>{if(s.job===ticket)stop()},250);
   };
   s.abort.signal.addEventListener('abort',cancel,{once:true});
@@ -152,7 +153,7 @@ export async function recoverPlayback(track,reason='error'){
     if(/NO_VIDEO|NO_AUDIO/.test(String(err))){
       s.firstFrame=true;s.verifiedAudio=true;
       if(String(err).includes('NO_VIDEO'))notify(msg('الملف يحتوي على صوت فقط','No video stream in this file'));
-      if(resume&&!player.error)await player.play().catch(()=>{});
+      if(resume&&!player.error)await player.play().catch(error => report('playback.resume', error));
       return !player.error;
     }
     notify(String(err).includes('BUSY')?msg('يجري تحويل ملفين. أعد المحاولة بعد انتهاء أحدهما.','Two conversions are running. Retry when one finishes.'):msg('تعذّر تجهيز الملف. تحقّق من مساحة القرص وأعد فتحه.','Cannot prepare this file. Check disk space and reopen it.'));

@@ -46,3 +46,4 @@ async function main(){
 }
 main().catch(err=>{console.error(err);process.exitCode=1});
 require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'interaction.mjs')],{stdio:'inherit'});
+require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'readiness.mjs')],{stdio:'inherit'});

@@ -298,3 +298,24 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
 #appShell #videoToolbar .video-tool-btn:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 #appShell :is(#miniPlayerHud,#fsBottomHud) #videoToolbar .video-tool-btn{color:white}
 #appShell :is(#miniPlayerHud,#fsBottomHud) #videoToolbar .video-tool-btn.is-active{color:#07151f;background:var(--tone)}
+
+.studioTicker[data-repeat]:hover{animation-play-state:paused}
+.lyrics-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;
+ color:var(--text-primary);background:var(--bg-surface-elevated);overflow-wrap:anywhere}
+@media(max-width:420px){
+ #studioDialog:has(.studioGrid){padding:10px;max-height:94vh}
+ #studioDialog:has(.studioGrid)>header{margin-bottom:4px}
+ html #studioDialog[open]:has(.studioGrid)>header strong{line-height:30px}
+ #studioDialog .studioGrid{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #studioDialog .studioGrid button{gap:4px;padding:8px 4px}
+ #studioDialog .studioGrid span{height:32px;width:32px}
+}
+@media(max-width:319px){
+ #appShell .topbar-right{display:none!important}
+ #appShell .topbar{padding-inline:8px}
+ #appShell .topbar-left{min-width:0;max-width:100%}
+ #appShell #menuOverflow{display:inline-flex;flex:none}
+}
+@media(max-width:260px){
+ #studioDialog .studioGrid{grid-template-columns:1fr}
+}

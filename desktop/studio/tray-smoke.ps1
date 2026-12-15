@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
   throw 'Use the hosted Windows CI job for this check.'
 }
 $binary = Get-ChildItem -LiteralPath '.\installer-inspection' -Recurse -Filter '*.exe' |
-  Where-Object { $_.Name -in @('aaz-player.exe','Hamza Studio Preview.exe') } | Select-Object -First 1
+  Where-Object { $_.Name -in @('aaz-player.exe','Hamza Studio Preview.exe','Hamza Studio.exe') } | Select-Object -First 1
 if (-not $binary) { throw 'The extracted app was not found' }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes

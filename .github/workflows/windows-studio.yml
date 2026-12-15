@@ -3,6 +3,11 @@ on:
   push:
     branches: [main, windows/hamza-2-studio]
   workflow_dispatch:
+    inputs:
+      signed_package:
+        description: 'Stage signed Studio files on main only. Does not publish.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -40,6 +45,8 @@ jobs:
             media-build/codecs/*.txt
           if-no-files-found: error
   windows:
+    env:
+      HAMZA_STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main' }}
     needs: codecs
     runs-on: windows-latest
     steps:
@@ -82,6 +89,16 @@ jobs:
           node studio/prepare.cjs
           if ($LASTEXITCODE) { exit 1 }
           node studio/regression.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Studio-source-review
+          path: |
+            desktop/studio/windows.patch
+            desktop/studio/outputs.json
+            desktop/app/js
+            desktop/app/*.js
+            desktop/src-tauri/src/lib.rs
+          if-no-files-found: error
       - name: Check Studio update feed without downloading installers
         working-directory: desktop
         run: |
@@ -128,11 +145,6 @@ jobs:
           if ($LASTEXITCODE) { throw "Packaged FFmpeg needs an external dependency" }
           & $probe.FullName -v error -show_entries stream=codec_name -of csv samples/sample.mp4
           if ($LASTEXITCODE) { throw "Packaged FFprobe smoke check failed" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Hamza-2-Windows-Preview
-          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
       - name: Verify saved playlist access across fresh Windows sessions
         working-directory: desktop/src-tauri
         run: cargo test --release --lib playlist_access_restart
@@ -141,3 +153,36 @@ jobs:
         timeout-minutes: 2
         shell: powershell
         run: ./studio/tray-smoke.ps1
+
+      - name: Prepare verified signing tool
+        if: env.HAMZA_STABLE == 'true'
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod 'https://api.github.com/repos/jedisct1/minisign/releases/tags/0.12'
+          $asset = $release.assets | Where-Object name -eq 'minisign-0.12-win64.zip'
+          if ($asset.digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'No verified signing tool digest' }
+          $archive = Join-Path $env:RUNNER_TEMP 'minisign.zip'
+          Invoke-WebRequest 'https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip' -OutFile $archive
+          if ("sha256:$((Get-FileHash $archive -Algorithm SHA256).Hash)" -ne $asset.digest) { throw 'Signing tool mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'minisign'
+          Expand-Archive $archive $dir
+          $exe = Get-ChildItem $dir -Recurse -Filter minisign.exe | Where-Object FullName -Match 'x86_64' | Select-Object -First 1
+          if (!$exe) { throw 'Missing signing tool' }
+          $exe.DirectoryName >> $env:GITHUB_PATH
+      - name: Stage Windows preview
+        if: env.HAMZA_STABLE != 'true'
+        working-directory: desktop
+        run: ./studio/package.ps1
+      - name: Stage signed Windows installer
+        if: env.HAMZA_STABLE == 'true'
+        working-directory: desktop
+        env:
+          AAZ_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
+          AAZ_UPDATER_SIGNING_KEY: ${{ secrets.AAZ_UPDATER_SIGNING_KEY }}
+          AAZ_UPDATER_SIGNING_KEY_PASSWORD: ${{ secrets.AAZ_UPDATER_SIGNING_KEY_PASSWORD }}
+        run: ./studio/package.ps1 -Sign
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ env.HAMZA_STABLE == 'true' && 'Hamza-Studio-Signed' || 'Hamza-2-Windows-Preview' }}
+          path: desktop/studio-out/
+          if-no-files-found: error

@@ -1,0 +1,2431 @@
+--- a/app/index.html
++++ b/app/index.html
+@@ -12,11 +12,11 @@
+   <meta name="twitter:card" content="summary_large_image" />
+   <link rel="stylesheet" href="./fonts/fonts.css" />
+   <link rel="stylesheet" href="./css/styles.css" />
+-  <link rel="stylesheet" href="./css/themes.css" />
+-  <link rel="stylesheet" href="./css/world.css" />
+-  <link rel="stylesheet" href="./css/world-line.css" />
+-  <link rel="stylesheet" href="./css/cursors.css" />
+-</head>
++  
++  
++  
++  
++<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>
+ <body>
+   <!-- Browser-Style Multi-Tab Workspace Shell (Active only in top-level frame!) -->
+   <div class="workspace-shell" id="workspaceShell" hidden>
+@@ -297,7 +297,7 @@
+             <button type="button" class="menu-trigger" aria-haspopup="true" aria-expanded="false" data-i18n="menuView">View</button>
+             <div class="menu-dropdown" role="menu">
+               <button type="button" class="menu-action" data-cmd="toggle-theme"><span class="menu-action-label" data-i18n="cmdToggleTheme">Switch Light / Dark Mode</span></button>
+-              <button type="button" class="menu-action" data-cmd="open-themes"><span class="menu-action-label" data-i18n="cmdThemes">Theme Styles (21)...</span></button>
++              <button type="button" class="menu-action" data-cmd="open-themes"><span class="menu-action-label" data-i18n="cmdThemes">Theme Styles (11)...</span></button>
+               <button type="button" class="menu-action" data-cmd="toggle-lang"><span class="menu-action-label" data-i18n="cmdToggleLang">Switch Language (عربي / EN)</span></button>
+               <div class="menu-sep"></div>
+               <button type="button" class="menu-action" data-cmd="toggle-sidebar"><span class="menu-action-label" data-i18n="cmdToggleSidebar">Show / Hide Playlist Sidebar</span></button>
+@@ -317,7 +317,7 @@
+               <button type="button" class="menu-action" data-cmd="check-updates"><span class="menu-action-label" data-i18n="cmdCheckUpdates">Check for Updates...</span></button>
+               <button type="button" class="menu-action" data-cmd="show-shortcuts"><span class="menu-action-label" data-i18n="cmdShortcuts">Keyboard Shortcuts</span><span class="menu-shortcut">?</span></button>
+               <div class="menu-sep"></div>
+-              <div class="menu-heading" id="menuVersionLabel">همزة v1.16.0</div>
++              <div class="menu-heading" id="menuVersionLabel">همزة v__STUDIO_VERSION__</div>
+             </div>
+           </div>
+         </nav>
+@@ -1444,8 +1444,8 @@
+           <div class="settings-group-title" data-p3-i18n="setGrpAbout">App &amp; updates</div>
+           <div class="settings-row settings-row-stack">
+             <div class="settings-label-col">
+-              <span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>
+-              <span class="settings-sub" id="setAppVersionLabel">همزة v1.16.0</span>
++              <span class="settings-label">Hamza Studio</span>
++              <span class="settings-sub" id="setAppVersionLabel">همزة v__STUDIO_VERSION__</span>
+             </div>
+             <div class="settings-control">
+               <button type="button" class="btn btn-primary" id="setCheckUpdatesBtn" style="height:30px;font-size:12px" data-i18n="cmdCheckUpdates">Check for Updates...</button>
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -24,6 +24,7 @@
+ 
+ mod media_core;
+ mod taskbar;
++mod studio;
+ 
+ use media_core::{
+     parse_http_range, HttpRangeError, HTTP_HEADER_TIMEOUT_SECS, MAX_HTTP_HEADERS,
+@@ -864,6 +865,7 @@
+         "avi" => "video/x-msvideo",
+         "ogv" => "video/ogg",
+         "3gp" => "video/3gpp",
++        "3g2" => "video/3gpp2",
+         "ts" | "mts" | "m2ts" => "video/mp2t",
+         "flv" => "video/x-flv",
+         "wmv" => "video/x-ms-wmv",
+@@ -1902,6 +1904,7 @@
+     .flatten();
+ 
+     if let Some(ref res) = result {
++        studio::remember(vec![res.folder_path.as_str()]);
+         authorize_dir_path(&state, Path::new(&res.folder_path));
+         for entry in &res.entries {
+             authorize_file_path(&state, Path::new(&entry.full_path));
+@@ -1935,6 +1938,7 @@
+             .into_iter()
+             .map(|p| p.to_string_lossy().into_owned())
+             .collect();
++        studio::remember(paths.iter().map(String::as_str).collect());
+         Some(inspect_path_list(paths))
+     })
+     .await
+@@ -2924,14 +2928,6 @@
+         }
+     };
+ 
+-    if let Err(err_msg) = get_configured_updater_pubkey() {
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "error", "message": err_msg }),
+-        );
+-        return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+-    }
+-
+     let url = format!("https://api.github.com/repos/{repo}/releases/latest");
+     let fetch_res = tauri::async_runtime::spawn_blocking(move || {
+         let agent = build_secure_http_agent(10, 20);
+@@ -2951,10 +2947,7 @@
+     let release = match fetch_res {
+         Ok(v) => v,
+         Err(msg) => {
+-            let _ = app.emit(
+-                "aaz:update-status",
+-                serde_json::json!({ "status": "error", "message": msg }),
+-            );
++
+             return Ok(serde_json::json!({ "status": "error", "message": msg }));
+         }
+     };
+@@ -2969,10 +2962,7 @@
+         .to_string();
+ 
+     if parse_semver(&remote_ver) <= parse_semver(&current_ver) {
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "not-available", "version": current_ver }),
+-        );
++
+         return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
+     }
+ 
+@@ -2982,36 +2972,19 @@
+         .cloned()
+         .unwrap_or_default();
+ 
+-    let selected_asset = assets
+-        .iter()
+-        .find(|a| {
+-            a.get("name")
+-                .and_then(|v| v.as_str())
+-                .map(|n| {
+-                    let low = n.to_lowercase();
+-                    low.ends_with(".exe") && low.contains("setup")
+-                })
+-                .unwrap_or(false)
+-        })
+-        .or_else(|| {
+-            assets.iter().find(|a| {
+-                a.get("name")
+-                    .and_then(|v| v.as_str())
+-                    .map(|n| {
+-                        let low = n.to_lowercase();
+-                        low.ends_with(".exe") && !low.contains("portable")
+-                    })
+-                    .unwrap_or(false)
+-            })
+-        });
+-
++    let setup = format!("Hamza-Studio-Setup-{remote_ver}.exe");
++    let selected_asset = assets.iter().find(|a| {
++        a.get("name").and_then(|n| n.as_str()).is_some_and(|name| name.eq_ignore_ascii_case(&setup))
++    });
+     let Some(asset) = selected_asset else {
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "not-available", "version": current_ver }),
+-        );
++
+         return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
+     };
++
++    if let Err(err_msg) = get_configured_updater_pubkey() {
++
++        return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
++    }
+ 
+     let asset_name = asset
+         .get("name")
+@@ -3025,10 +2998,7 @@
+         .to_string();
+ 
+     if let Err(err_msg) = validate_update_download_url(&dl_url, &repo) {
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "error", "message": err_msg }),
+-        );
++
+         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+     }
+ 
+@@ -3079,10 +3049,7 @@
+     let Some(verified_expected_sha256) = expected_sha256 else {
+         let err_msg =
+             "Update refused: release does not include a valid SHA-256 checksum.".to_string();
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "error", "message": err_msg }),
+-        );
++
+         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+     };
+ 
+@@ -3103,10 +3070,7 @@
+         let err_msg =
+             "Update refused: release does not include a required cryptographic signature (.minisig)."
+                 .to_string();
+-        let _ = app.emit(
+-            "aaz:update-status",
+-            serde_json::json!({ "status": "error", "message": err_msg }),
+-        );
++
+         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+     };
+ 
+@@ -3130,10 +3094,7 @@
+     let verified_sig_text = match sig_fetch {
+         Ok(s) => s,
+         Err(err_msg) => {
+-            let _ = app.emit(
+-                "aaz:update-status",
+-                serde_json::json!({ "status": "error", "message": err_msg }),
+-            );
++
+             return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+         }
+     };
+@@ -3154,16 +3115,9 @@
+         *g = Some(verified_sig_text);
+     }
+ 
+-    let _ = app.emit(
+-        "aaz:update-status",
+-        serde_json::json!({
+-            "status": "available",
+-            "version": remote_ver,
+-            "currentVersion": current_ver
+-        }),
+-    );
+-
+-    Ok(serde_json::json!({ "status": "started" }))
++
++
++    Ok(serde_json::json!({ "status":"available","version":remote_ver,"currentVersion":current_ver }))
+ }
+ 
+ struct AtomicFlagGuard<'a>(&'a AtomicBool);
+@@ -4824,7 +4778,9 @@
+     let initial_files = extract_supported_paths_from_argv(&initial_argv);
+ 
+     let app_state = AppState::default();
++    studio::restore(&app_state);
+     if !initial_files.is_empty() {
++        studio::remember(initial_files.iter().map(String::as_str).collect());
+         for raw in &initial_files {
+             let p = Path::new(raw);
+             if p.is_dir() {
+@@ -4839,6 +4795,7 @@
+     }
+ 
+     let builder = tauri::Builder::default().manage(app_state).setup(|app| {
++        studio::setup(app)?;
+         if let Some(win) = app.get_webview_window("main") {
+             taskbar::attach_taskbar_controls(&win);
+         }
+@@ -4850,6 +4807,7 @@
+         let files = extract_supported_paths_from_argv(&argv);
+         if !files.is_empty() {
+             let state = app.state::<AppState>();
++            studio::remember(files.iter().map(String::as_str).collect());
+             for raw in &files {
+                 let p = Path::new(raw);
+                 if p.is_dir() {
+@@ -4869,7 +4827,7 @@
+ 
+         if let Some(win) = target_win {
+             let _ = win.unminimize();
+-            let _ = win.set_focus();
++            if win.show().is_ok() { studio::restored(app,win.label()); } let _ = win.set_focus();
+             if !files.is_empty() {
+                 let _ = app.emit_to(win.label(), "aaz:open-external", files);
+             }
+@@ -4887,6 +4845,7 @@
+             handle_aazmedia_protocol(ctx.app_handle(), req)
+         })
+         .invoke_handler(tauri::generate_handler![
++            studio::studio_chunk, studio::studio_retire, studio::studio_cancel, studio::studio_privacy, studio::studio_save_access, studio::studio_hide, studio::studio_media,
+             aaz_get_app_version,
+             aaz_get_platform_info,
+             aaz_get_launch_files,
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "aaz-player"
+-version = "1.16.0"
++version = "__STUDIO_VERSION__"
+ description = "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player"
+ authors = ["AAZ"]
+ edition = "2021"
+@@ -13,7 +13,7 @@
+ tauri-build = { version = "2", features = [] }
+ 
+ [dependencies]
+-tauri = { version = "2", features = [] }
++tauri = { version = "2", features = ["tray-icon"] }
+ serde = { version = "1", features = ["derive"] }
+ serde_json = "1"
+ encoding_rs = "0.8"
+--- a/app/js/app/player-app.js
++++ b/app/js/app/player-app.js
+@@ -25,7 +25,6 @@
+ } from '../modules/playlist-io.js';
+ import { selectBestSubtitleCandidate } from '../modules/subtitle-matcher.js';
+ import {
+-  srtToWebVtt as convertSrtToWebVtt,
+   shiftWebVtt,
+ } from '../utils/time-utils.js';
+ import { appendQueryParam } from '../utils/file-utils.js';
+@@ -46,6 +45,9 @@
+   VIZ_MODES,
+ } from '../modules/visualizer.js';
+ import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
++import { sessionWriter } from '../../session.js';
++import { readCues, stageCues } from '../../subtitles.js';
++import { useErrorHandler } from '../../diagnostics.js';
+ import { createLyricsPanel } from '../modules/lyrics-panel.js';
+ import { getVirtualRange } from '../modules/virtual-list.js';
+ import { createPhase3Controller } from '../ui/phase3-controller.js';
+@@ -93,7 +95,7 @@
+       const IDB_VERSION = 1;
+       const IDB_STORE = 'handles';
+       const IDB_LAST_DIR_KEY = 'lastDirectoryHandle';
+-      const AUTOSAVE_INTERVAL_MS = 2000;
++      const AUTOSAVE_INTERVAL_MS = 2000; let checkpointWarned=false;
+       const SKIP_SECONDS = 5;
+       const FULLSCREEN_IDLE_MS = 2000;
+ 
+@@ -591,14 +593,14 @@
+           cmdPip: 'Picture-in-Picture',
+           cmdFullscreen: 'Fullscreen',
+           cmdToggleTheme: 'Switch Light / Dark Mode',
+-          cmdThemes: 'Theme Styles (17)...',
+-          themesBtnTitle: 'Theme Studio (17 Styles)',
+-          themesModalTitle: 'Theme Studio (17 Styles)',
+-          themesModalSub: 'Explore 17 curated worlds: the four seasons, classic games, creative materials, seasonal atmospheres and Ancient Egyptian Civilization — each with Dark and Light modes.',
++          cmdThemes: 'Theme Styles (11)...',
++          themesBtnTitle: 'Theme Studio (11 Styles)',
++          themesModalTitle: 'Theme Studio (11 Styles)',
++          themesModalSub: 'Explore 11 curated worlds: the four seasons, classic games, creative materials, seasonal atmospheres and Ancient Egyptian Civilization — each with Dark and Light modes.',
+           modeDark: 'Dark',
+           modeLight: 'Light',
+           setSkinLabel: 'Interface Style & Theme',
+-          setSkinBtn: 'Choose Theme Style (17)...',
++          setSkinBtn: 'Choose Theme Style (11)...',
+           skinAppliedNotice: 'Theme style: {name}',
+           cmdToggleLang: 'Switch Language (عربي / EN)',
+           cmdToggleSidebar: 'Show / Hide Playlist Sidebar',
+@@ -625,7 +627,7 @@
+           cmdSplitOpenTwo: 'Open Two Files Side by Side…',
+           splitOnlyTwoFiles: 'Choose at least two files to show them side by side.',
+           splitOpenWebHint: 'Pick two or more files — the second one opens in a split pane.',
+-          vizSpectrum: 'Symmetric Spectrum',
++          vizSpectrum: 'Theme spectrum',
+           vizSilk: 'Silk Wave',
+           vizHalo: 'Audio Halo',
+           vizStereo: 'Stereo Bars',
+@@ -696,7 +698,6 @@
+           updateDownloaded: 'Update v{v} downloaded — restart to install.',
+           updateLatest: 'You are already using the latest version of همزة.',
+           updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
+-          updatePreviewHint: 'This is a side-by-side preview build: updates are disabled, so it can never replace your installed همزة.',
+           updateBtnDownload: 'Download',
+           updateBtnLater: 'Later',
+           updateLaterLabel: 'Hide this update until the next version',
+@@ -707,7 +708,7 @@
+           outputTitle: 'Audio Output Channel',
+           outputSub: 'Independent for this window / tab',
+           outputDefault: 'System Default Output',
+-          outputUnlock: 'Select / Show Device Names...',
++          outputUnlock: 'Choose or refresh speakers…',
+           outputUnsupported: 'Audio output switching requires Chrome, Edge, or the Windows همزة app.',
+           outputSwitched: 'Audio output for this window: {name}',
+           outputFailed: 'Could not switch audio output device.',
+@@ -934,7 +935,7 @@
+           cmdSplitOpenTwo: 'فتح ملفين جنبًا إلى جنب…',
+           splitOnlyTwoFiles: 'اختر ملفين على الأقل لعرضهما جنبًا إلى جنب.',
+           splitOpenWebHint: 'اختر ملفين أو أكثر — الملف الثاني يُفتح في الجانب الآخر.',
+-          vizSpectrum: 'طيف متماثل',
++          vizSpectrum: 'طيف السمة',
+           vizSilk: 'موجة حريرية',
+           vizHalo: 'هالة صوتية',
+           vizStereo: 'أعمدة ستيريو',
+@@ -1005,7 +1006,6 @@
+           updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
+           updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
+           updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
+-          updatePreviewHint: 'دي نسخة معاينة جنب النسخة الأساسية: التحديثات مقفولة، فمش ممكن تستبدل همزة المثبتة عندك.',
+           updateBtnDownload: 'تحميل التحديث',
+           updateBtnLater: 'لاحقاً',
+           updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
+@@ -1016,7 +1016,7 @@
+           outputTitle: 'قناة إخراج الصوت',
+           outputSub: 'مستقلة لهذه النافذة أو التبويب فقط',
+           outputDefault: 'مخرج الصوت الافتراضي للنظام',
+-          outputUnlock: 'اختيار أو إظهار أسماء السماعات...',
++          outputUnlock: 'اختيار السماعات أو تحديث القائمة…',
+           outputUnsupported: 'تغيير مخرج الصوت يتطلب متصفح كروم أو إيدج أو برنامج ويندوز.',
+           outputSwitched: 'تم تحويل صوت هذه النافذة إلى: {name}',
+           outputFailed: 'تعذر تحويل مخرج الصوت لهذا الجهاز.',
+@@ -1163,14 +1163,14 @@
+           castSentNotice: 'جاري بث "{title}" على {device}.',
+           castFailedNotice: 'تعذر البث إلى {device}: {err}',
+           castBrowserUnsupported: 'بث المتصفح غير مدعوم هنا، استخدم اكتشاف الشاشات أو بث الواي فاي أو بث ويندوز اللاسلكي.',
+-          cmdThemes: 'أشكال الثيمات (17)...',
+-          themesBtnTitle: 'معرض الثيمات (17 شكلاً)',
+-          themesModalTitle: 'معرض الثيمات (17 شكلاً)',
+-          themesModalSub: 'استكشف 17 عالماً بصرياً منتقى: الفصول الأربعة والألعاب الكلاسيكية والخامات الإبداعية والواجهات القديمة والحضارة المصرية القديمة، مع الوضعين الداكن والفاتح.',
++          cmdThemes: 'أشكال الثيمات (11)...',
++          themesBtnTitle: 'معرض الثيمات (11 شكلاً)',
++          themesModalTitle: 'معرض الثيمات (11 شكلاً)',
++          themesModalSub: 'استكشف 11 عالماً بصرياً منتقى: الفصول الأربعة والألعاب الكلاسيكية والخامات الإبداعية والواجهات القديمة والحضارة المصرية القديمة، مع الوضعين الداكن والفاتح.',
+           modeDark: 'داكن',
+           modeLight: 'فاتح',
+           setSkinLabel: 'شكل وتصميم الواجهة',
+-          setSkinBtn: 'اختيار شكل الثيم (17)...',
++          setSkinBtn: 'اختيار شكل الثيم (11)...',
+           skinAppliedNotice: 'تم تفعيل الثيم: {name}'
+         }
+       };
+@@ -1963,6 +1963,7 @@
+         showToast: (msg, kind) => showNotice(msg, kind === 'error'),
+         getLang: () => state.lang,
+       });
++      useErrorHandler(errorHandler);
+ 
+       /* -----------------------------------------------------------------------
+          Playback engines: the HTML element (default) or the native Media3 player (Android, opt-in build).
+@@ -2106,10 +2107,6 @@
+           .replace(/'/g, '&apos;');
+       }
+ 
+-      function srtToWebVtt(rawText) {
+-        return convertSrtToWebVtt(rawText, 0);
+-      }
+-
+       function formatTime(seconds) {
+         if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+         const total = Math.floor(seconds);
+@@ -2373,9 +2370,7 @@
+       /* =======================================================================
+          7. Built-In Saved Playlists Library (Exact Snapshots, Reorder & Delete)
+          ======================================================================= */
+-      function normalizeFsPath(p) {
+-        return String(p || '').trim().replace(/\//g, '\\').toLowerCase();
+-      }
++      function normalizeFsPath(p){ return pathKey(p); }
+ 
+       function buildSavedTrackMeta(tr) {
+         return {
+@@ -2405,6 +2400,9 @@
+       function applyTracksSnapshotToSavedEntry(pl, tracks) {
+         if (!pl || !Array.isArray(tracks)) return;
+         const paths = tracks.map((tr) => tr.fullPath).filter(Boolean);
++        const oldPaths=new Set(pl.nativeFilePaths||[]);
++        const added=paths.filter(p=>!oldPaths.has(p));
++        if(added.length)void keepPlaylistFiles(added);
+         pl.trackKeys = tracks.map((tr) => tr.key);
+         pl.trackMeta = tracks.map(buildSavedTrackMeta);
+         pl.nativeFilePaths = paths;
+@@ -2418,6 +2416,22 @@
+         }
+       }
+ 
++      async function keepPlaylistFiles(paths){
++        if(!desktopBridge||!paths.length)return;
++        const core=(window.__TAURI__||window.parent.__TAURI__)?.core;
++        if(!core)return;
++        try{
++          for(let i=0;i<paths.length;i+=900){
++            if(await core.invoke('studio_save_access',{paths:paths.slice(i,i+900)})===false){
++              showInfo(state.lang==='ar'?'قد تحتاج لاختيار المجلد مرة أخرى. راجع أذونات القوائم في إعدادات الخصوصية.':'You may need to locate the folder again. Check saved playlist access in Privacy.');
++              return;
++            }
++          }
++        }catch(e){
++          errorHandler.log('savedPlaylist.permissions',e);
++          showInfo(state.lang==='ar'?'تعذر حفظ إذن فتح ملفات القائمة.':'Could not remember file access for this playlist.');
++        }
++      }
+       async function saveCurrentQueueToLibrary(customName) {
+         if (state.allTracks.length === 0) {
+           showNotice('Load a folder or files first before saving a playlist.', true);
+@@ -2475,6 +2489,7 @@
+         el.savePlBar.hidden = true;
+         el.savePlNameInput.value = '';
+         showNotice(t('savedUpdatedNotice', { name, n: tracks.length }));
++        await keepPlaylistFiles(nativeFilePaths);
+       }
+ 
+       function applySavedPlaylistOrder(tracks, savedKeys, strictFilter = false) {
+@@ -2501,68 +2516,60 @@
+           ? pl.nativeFilePaths.filter(Boolean)
+           : (Array.isArray(pl.trackMeta) ? pl.trackMeta.map((m) => m && m.fullPath).filter(Boolean) : []);
+ 
+-        if (desktopBridge && exactFilePaths.length > 0) {
+-          const res = await desktopBridge.inspectPaths(exactFilePaths);
+-          if (seq !== savedPlaylistOpenSeq) return;
+-          if (res && res.entries?.length) {
+-            const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
+-            const byNormPath = new Map();
+-            for (const tr of rawTracks) {
+-              if (tr.fullPath) byNormPath.set(normalizeFsPath(tr.fullPath), tr);
+-            }
+-            const metaByNormPath = new Map();
+-            if (Array.isArray(pl.trackMeta)) {
+-              for (const m of pl.trackMeta) {
+-                if (m && m.fullPath) metaByNormPath.set(normalizeFsPath(m.fullPath), m);
+-              }
+-            }
+-
+-            const orderedTracks = [];
+-            const usedKeys = new Set();
+-            const seenPaths = new Set();
+-            for (const fp of exactFilePaths) {
+-              const norm = normalizeFsPath(fp);
+-              if (!norm || seenPaths.has(norm)) continue;
+-              const found = byNormPath.get(norm);
+-              if (!found) continue;
+-              seenPaths.add(norm);
+-              const meta = metaByNormPath.get(norm);
+-              let finalKey = (meta && meta.key) ? meta.key : found.key;
+-              if (usedKeys.has(finalKey)) {
+-                let suffix = 2;
+-                while (usedKeys.has(`${finalKey} (${suffix})`)) suffix++;
+-                finalKey = `${finalKey} (${suffix})`;
+-              }
+-              usedKeys.add(finalKey);
+-              orderedTracks.push({
+-                ...found,
+-                key: finalKey,
+-                displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,
+-                folderPath: (meta && meta.folderPath) ? meta.folderPath : found.folderPath,
+-                duration: found.duration || (meta && meta.duration) || null
++        if(desktopBridge && (exactFilePaths.length || (!pl.nativeFolderPath && pl.trackMeta?.length))){
++          try{
++            const {rows,missing}=await resolveSaved(pl,desktopBridge,async n=>seq===savedPlaylistOpenSeq&&await ask(state.lang==='ar'?
++              'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?',state.lang==='ar'?'اختيار المجلد':'Locate folder'));
++            if(seq!==savedPlaylistOpenSeq)return;
++            if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
++            const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
++            // Persist successfully relinked items even when other drives are offline.
++            await keepPlaylistFiles(rows.map(row=>row.fullPath));
++            if(seq!==savedPlaylistOpenSeq)return;
++            if(rows.some(row=>pathKey(pl.trackMeta?.[row.savedIndex]?.fullPath||exactFilePaths[row.savedIndex])!==pathKey(row.fullPath))){
++              storageManager.update(latest=>{
++                const saved=latest.savedPlaylists?.find(p=>p.id===pl.id);
++                if(!saved)return latest;
++                const paths=[...(saved.nativeFilePaths||[])];
++                const meta=saved.trackMeta||[];
++                if(Math.max(paths.length,meta.length)!==rows.length+missing)return latest;
++                for(const row of rows){
++                  const index=row.savedIndex;
++                  const previous=meta[index];
++                  if(pathKey(paths[index]||previous?.fullPath)!==pathKey(exactFilePaths[index]||pl.trackMeta?.[index]?.fullPath))continue;
++                  paths[index]=row.fullPath;
++                  if(previous&&pathKey(previous.fullPath)!==pathKey(row.fullPath)){
++                    previous.fullPath=row.fullPath;
++                    previous.fileUrl=row.fileUrl;
++                    previous.folderPath=row.folderPath;
++                  }
++                }
++                saved.nativeFilePaths=paths.map((path,i)=>path||meta[i]?.fullPath).filter(Boolean);
++                return latest;
+               });
+             }
+-
+-            if (orderedTracks.length > 0) {
+-              state.sortMode = 'custom';
+-              updateSortButtonUI();
+-              state.activeSavedPlaylistId = pl.id;
+-              state.playlistMode = pl.playlistMode || 'all';
+-              updateModeTabsUI();
+-              await applyLoadedTracks(orderedTracks, subMap, pl.name, 'electron', {
+-                restoreSavedPosition: false,
+-                autoPlay: false,
+-                keepActiveSavedPlaylist: true,
+-                nativeFolderPath: ''
+-              });
+-              if (seq !== savedPlaylistOpenSeq) return;
+-              const match = orderedTracks.find((tr) => tr.key === targetTrackKey || tr.name === targetTrackName) || orderedTracks[0];
+-              if (match) await loadTrackByKey(match.key, { autoPlay: true, startTime: targetTime });
+-              switchSidebarTab('queue');
+-              renderSavedPlaylists();
+-              return;
+-            }
+-          }
++            const used=new Set();
++            for(const item of tracks){
++              if(item.savedKey&&!used.has(item.savedKey))item.key=item.savedKey;
++              used.add(item.key);
++            }
++            const named=tracks.filter(x=>x.name===targetTrackName);
++            const match=tracks.find(x=>x.key===targetTrackKey)||(named.length===1?named[0]:null);
++            state.sortMode='custom';updateSortButtonUI();
++            state.incompleteList=missing?pl.id:null;
++            state.activeSavedPlaylistId=pl.id;state.playlistMode='all';updateModeTabsUI();
++            await applyLoadedTracks(tracks,subMap,pl.name,'electron',{
++              restoreSavedPosition:false,autoPlay:true,keepActiveSavedPlaylist:true,
++              preferredKey:match?.key,startTime:match?targetTime:0
++            });
++            if(seq!==savedPlaylistOpenSeq)return;
++            switchSidebarTab('queue');renderSavedPlaylists();
++            if(missing)showInfo(state.lang==='ar'?'ملفات غير متاحة مؤقتاً: '+missing+'. القائمة محفوظة بالكامل.':missing+' files unavailable. The saved list is intact.');
++          }catch(e){
++            errorHandler.log('savedPlaylist.reopen',e);
++            showInfo(state.lang==='ar'?'تعذّر فتح القائمة. تأكد من اتصال القرص وإتاحة الملفات.':'Unable to reopen the playlist. Check the drive and file access.');
++          }
++          return;
+         }
+ 
+         // 2. PRIORITY 2 (Desktop): Fallback to saved nativeFolderPath ONLY when no exact file paths existed (F11)
+@@ -2585,7 +2592,7 @@
+             updateModeTabsUI();
+             await applyLoadedTracks(tracks, subMap, pl.name, 'electron', {
+               restoreSavedPosition: false,
+-              autoPlay: false,
++              autoPlay: true,
+               keepActiveSavedPlaylist: true,
+               nativeFolderPath: res.folderPath
+             });
+@@ -2633,7 +2640,7 @@
+                   updateModeTabsUI();
+                   await applyLoadedTracks(tracks, subMap, pl.name, 'fsa', {
+                     restoreSavedPosition: false,
+-                    autoPlay: false,
++                    autoPlay: true,
+                     keepActiveSavedPlaylist: true,
+                     nativeFolderPath: ''
+                   });
+@@ -2667,19 +2674,18 @@
+ 
+       async function deleteSavedPlaylist(playlistId) {
+         const latestList = StateStore.loadSavedPlaylists();
+-        const source = latestList.length > 0 ? latestList : state.savedPlaylists;
++        const source = latestList.slice();
+         const idx = source.findIndex((p) => p.id === playlistId);
+         if (idx === -1) return;
+         const [removed] = source.splice(idx, 1);
+ 
+-        state.savedPlaylists = source;
++        if(!StateStore.saveSavedPlaylists(source))return; state.savedPlaylists = source;
+         if (state.activeSavedPlaylistId === playlistId) {
+           state.activeSavedPlaylistId = null;
+         }
+         state.lastDeletedSavedPlUndo = { entry: removed, index: idx };
+ 
+         await HandleStore.deleteHandle(playlistId);
+-        StateStore.saveSavedPlaylists(state.savedPlaylists);
+         persistPlaybackState();
+         renderSavedPlaylists();
+         updateSidebarCounts();
+@@ -2689,18 +2695,13 @@
+       function undoLastSavedPlaylistDelete() {
+         const undo = state.lastDeletedSavedPlUndo;
+         if (!undo || !undo.entry) return;
+-        state.lastDeletedSavedPlUndo = null;
+         const latestList = StateStore.loadSavedPlaylists();
+         const list = latestList.length > 0 ? latestList : [...state.savedPlaylists];
+         if (!list.some((p) => p.id === undo.entry.id)) {
+           const insertAt = Math.min(Math.max(0, undo.index), list.length);
+           list.splice(insertAt, 0, undo.entry);
+         }
+-        state.savedPlaylists = list;
+-        StateStore.saveSavedPlaylists(state.savedPlaylists);
+-        renderSavedPlaylists();
+-        updateSidebarCounts();
+-        showNotice(t('savedRestoredNotice', { name: undo.entry.name }));
++        if(!StateStore.saveSavedPlaylists(list))return;state.lastDeletedSavedPlUndo=null;state.savedPlaylists=list;renderSavedPlaylists();updateSidebarCounts();showNotice(t('savedRestoredNotice', { name: undo.entry.name }));
+       }
+ 
+       function renameSavedPlaylist(playlistId, rawNewName) {
+@@ -2712,13 +2713,13 @@
+         if (!pl) return;
+         pl.name = cleanName;
+         pl.updatedAt = Date.now();
++        if(!StateStore.saveSavedPlaylists(list))return;
+         state.savedPlaylists = list;
+         if (state.activeSavedPlaylistId === playlistId) {
+           state.folderName = cleanName;
+           updatePlaylistHeader();
+           notifyShellTabState();
+         }
+-        StateStore.saveSavedPlaylists(state.savedPlaylists);
+         renderSavedPlaylists();
+         showNotice(t('savedRenamedNotice', { name: cleanName }));
+       }
+@@ -3277,7 +3278,7 @@
+       }
+ 
+       function getVisibleQueue() {
+-        const queue = getModeQueue();
++        const queue = state.studioFavorites ? state.allTracks.filter(t=>state.starredKeys.has(t.key)) : getModeQueue();
+         const q = state.searchQuery.trim().toLowerCase();
+         if (!q) return queue;
+         return queue.filter(
+@@ -3310,8 +3311,9 @@
+         const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
+           (state.electronFsFallback ? el.mediaStage : null);
+         if (fullscreenHost) {
++          if(!document.documentElement.classList.contains('allowFsLyrics')&&!lyricsDialog.hidden)document.getElementById('lyricsCloseBtn').click();
+           if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
+-          fullscreenHost.append(lyricsToggle, lyricsDialog);
++          fullscreenHost.append(lyricsDialog);
+           fullscreenHost.classList.add('has-lyrics-overlay');
+           lyricsOverlayHost = fullscreenHost;
+           return;
+@@ -3331,6 +3333,17 @@
+         const queue = getModeQueue();
+         return { queue, idx: queue.findIndex((tItem) => tItem.key === state.currentKey) };
+       }
++
++      const session = sessionWriter({
++        state, media: el.media, track: getCurrentTrack, storage: () => localStorage,
++        snapshot: persistPlaybackState,
++        onFailure(error) {
++          if (checkpointWarned) return;
++          checkpointWarned = true;
++          errorHandler.log('resume', error.name);
++          showNotice(state.lang === 'ar' ? 'تعذر حفظ موضع التشغيل.' : 'Resume point not saved.', true);
++        }
++      });
+ 
+       function persistPlaybackState(overrideTime = null) {
+         const track = getCurrentTrack();
+@@ -3353,7 +3366,7 @@
+               if (seen.has(norm)) continue;
+               seen.add(norm);
+               persistedNativeTrackPaths.push(tr.fullPath);
+-              if (persistedNativeTrackPaths.length >= 500) break;
++              
+             }
+           }
+         } else if (Array.isArray(state.savedSession?.nativeTrackPaths)) {
+@@ -3402,7 +3415,7 @@
+                 pl.lastTime = cleanTime;
+               }
+               pl.playlistMode = state.playlistMode;
+-              if (state.sortMode === 'custom') {
++              if (state.sortMode === 'custom' && state.incompleteList!==pl.id) {
+                 applyTracksSnapshotToSavedEntry(pl, state.allTracks);
+               }
+               pl.updatedAt = Date.now();
+@@ -3420,9 +3433,12 @@
+         });
+ 
+         if (res.ok) {
++          session.committed();
++          checkpointWarned = false;
+           state.savedSession = { ...sessionPatch, savedPlaylists: res.state.savedPlaylists };
+           if (state.sidebarTab === 'saved') renderSavedPlaylists();
+         } else {
++          if(!checkpointWarned)showNotice(state.lang==='ar'?'تعذّر حفظ الجلسة. حرّر مساحة.':'Session not saved. Free storage.',true);checkpointWarned=true;
+           errorHandler.log('storage.persistPlaybackState', new Error(res.error || 'Storage write failed'));
+         }
+       }
+@@ -3431,7 +3447,7 @@
+         stopAutosaveTimer();
+         state.autosaveTimer = window.setInterval(() => {
+           if (!el.media.paused && !el.media.ended && state.currentKey) {
+-            persistPlaybackState();
++            session.position();
+           }
+         }, AUTOSAVE_INTERVAL_MS);
+       }
+@@ -3538,14 +3554,12 @@
+               usedKeys,
+             });
+             tracks.push({
+-              key,
+-              name: item.name,
+-              displayName: stripExtension(item.name),
++              ...item, key, name:item.name, displayName: item.title || stripExtension(item.name),
+               folderPath: item.folderPath || extractParentFolderLabel(item.fullPath),
+               kind: item.kind, ext: item.ext,
+               fileHandle: null, file: null,
+               fileUrl: item.fileUrl, fullPath: item.fullPath || '',
+-              size: item.size || null, duration: null
++              size: item.size || null, duration: item.duration || null
+             });
+           }
+         }
+@@ -3555,7 +3569,7 @@
+         return { tracks, subMap };
+       }
+ 
+-      async function openFolderWithPersistence(autoPlayOnLoad = false) {
++      async function openFolderWithPersistence(autoPlayOnLoad = true) {
+         hideNotice();
+ 
+         if (desktopBridge) {
+@@ -3696,7 +3710,7 @@
+           const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+           if (tracks.length === 0) return;
+           await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'electron', {
+-            restoreSavedPosition: true, autoPlay: false, nativeFolderPath: ''
++            restoreSavedPosition: true, autoPlay: true, nativeFolderPath: ''
+           });
+           return;
+         }
+@@ -3789,7 +3803,7 @@
+ 
+           if (candidatePaths.length > 0) {
+             try {
+-              const res = await desktopBridge.inspectPaths(candidatePaths);
++              const res = await restoreChoices(desktopBridge,candidatePaths);
+               if (res && res.entries?.length) {
+                 const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
+                 const byNorm = new Map();
+@@ -3881,7 +3895,7 @@
+         state.subtitlesByBaseKey = subMap || new Map();
+         state.folderName = folderName;
+         state.sourceMode = sourceMode;
+-        state.currentKey = '';
++        stopConversion(); state.currentKey = '';
+         state.searchQuery = '';
+         el.searchInput.value = '';
+         el.resumeBanner.hidden = true;
+@@ -3909,7 +3923,7 @@
+           const seekTo = Number.isFinite(saved.currentTime) ? saved.currentTime : 0;
+           await loadTrackByKey(matched.key, { autoPlay, startTime: seekTo });
+         } else {
+-          const first = getModeQueue()[0] || tracks[0];
++          const first = tracks.find(x=>x.key===options.preferredKey) || getModeQueue()[0] || tracks[0];
+           const explicitStart = Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
+           if (first) await loadTrackByKey(first.key, { autoPlay, startTime: explicitStart });
+         }
+@@ -3928,44 +3942,14 @@
+         return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+       }
+ 
+-      function applySubtitleStyleToDOM() {
+-        const s = state.subtitleStyle;
+-        const fontStack = s.fontFamily ? `"${s.fontFamily.replace(/"/g, '')}", 'Cairo', 'Segoe UI', sans-serif` : `'Cairo', 'Segoe UI', sans-serif`;
+-        const bgRgba = hexToRgba(s.bgColor, s.bgOpacity);
+-        const shadowCss = s.shadowBlur > 0 ? `0 2px ${s.shadowBlur}px rgba(0, 0, 0, 0.92)` : 'none';
+-
+-        el.subtitleOverlay.style.setProperty('--sub-font', fontStack);
+-        el.subtitleOverlay.style.setProperty('--sub-size', `${s.fontSize}px`);
+-        el.subtitleOverlay.style.setProperty('--sub-weight', String(s.fontWeight));
+-        el.subtitleOverlay.style.setProperty('--sub-italic', s.italic ? 'italic' : 'normal');
+-        el.subtitleOverlay.style.setProperty('--sub-color', s.textColor);
+-        el.subtitleOverlay.style.setProperty('--sub-bg', bgRgba);
+-        el.subtitleOverlay.style.setProperty('--sub-border-color', s.borderColor);
+-        el.subtitleOverlay.style.setProperty('--sub-border-w', `${s.borderWidth}px`);
+-        el.subtitleOverlay.style.setProperty('--sub-radius', `${s.borderRadius}px`);
+-        el.subtitleOverlay.style.setProperty('--sub-outline-color', s.outlineColor);
+-        el.subtitleOverlay.style.setProperty('--sub-outline-w', `${s.outlineWidth}px`);
+-        el.subtitleOverlay.style.setProperty('--sub-shadow', shadowCss);
+-        el.subtitleOverlay.style.setProperty('--sub-bottom', `${s.bottomOffset}%`);
+-
+-        // Mirror exact styling on the Live Preview box inside the modal
+-        const p = el.subPreviewBox.style;
+-        p.fontFamily = fontStack;
+-        p.fontSize = `${Math.min(36, Math.max(15, s.fontSize * 0.78))}px`;
+-        p.fontWeight = String(s.fontWeight);
+-        p.fontStyle = s.italic ? 'italic' : 'normal';
+-        p.color = s.textColor;
+-        p.backgroundColor = bgRgba;
+-        p.border = `${s.borderWidth}px solid ${s.borderColor}`;
+-        p.borderRadius = `${s.borderRadius}px`;
+-        p.webkitTextStroke = `${s.outlineWidth}px ${s.outlineColor}`;
+-        p.textShadow = shadowCss;
+-      }
+-
++      function applySubtitleStyleToDOM(){
++        styleCaptions(el,state.subtitleStyle,hexToRgba);
++      }
++      watchCaptions(el,applySubtitleStyleToDOM);
+       function syncSubtitleControlsUI() {
+         const s = state.subtitleStyle;
+         el.subFontSizeRange.value = String(s.fontSize);
+-        el.subFontSizeVal.textContent = `${s.fontSize}px`;
++        el.subFontSizeVal.textContent = `${s.fontSize} / 720p`;
+         el.subFontWeightSelect.value = String(s.fontWeight);
+         el.subItalicBtn.classList.toggle('btn-primary', Boolean(s.italic));
+         el.subItalicBtn.setAttribute('aria-pressed', String(Boolean(s.italic)));
+@@ -4051,7 +4035,7 @@
+       }
+ 
+       async function loadSystemFonts(userTriggered = false) {
+-        const found = new Set(FALLBACK_FONTS);
++        const found = new Set([state.subtitleStyle.fontFamily,'El Messiri',...FALLBACK_FONTS]);
+         try {
+           if (desktopBridge && typeof desktopBridge.listSystemFonts === 'function') {
+             const sysList = await desktopBridge.listSystemFonts();
+@@ -4088,6 +4072,7 @@
+         applySubtitleStyleToDOM();
+         syncSubtitleControlsUI();
+         el.subtitleModal.hidden = false;
++        updateSubtitleOffsetUI();applySubtitleStyleToDOM();
+         if (!state.systemFontsLoaded) {
+           loadSystemFonts(false);
+         } else {
+@@ -4098,7 +4083,7 @@
+       function formatSubtitleOffset(sec) {
+         const clean = Math.round((Number(sec) || 0) * 100) / 100;
+         const sign = clean > 0 ? '+' : '';
+-        return `${sign}${clean.toFixed(1)}s`;
++        return `${sign}${clean.toFixed(2)}s`;
+       }
+ 
+       function updateSubtitleOffsetUI() {
+@@ -4109,16 +4094,14 @@
+         state.subtitleOffsetSec = Math.max(-60, Math.min(60, Math.round((state.subtitleOffsetSec + deltaSec) * 100) / 100));
+         updateSubtitleOffsetUI();
+         renderActiveSubtitleCues();
+-        if (showToast) {
+-        }
++        if(showToast)showInfo(formatSubtitleOffset(state.subtitleOffsetSec));
+       }
+ 
+       function resetSubtitleOffset(showToast = true) {
+         state.subtitleOffsetSec = 0;
+         updateSubtitleOffsetUI();
+         renderActiveSubtitleCues();
+-        if (showToast) {
+-        }
++        if(showToast)showInfo(formatSubtitleOffset(state.subtitleOffsetSec));
+       }
+ 
+       async function readSubtitleFileSmart(file) {
+@@ -4176,7 +4159,7 @@
+           const effectiveTime = el.media.currentTime - state.subtitleOffsetSec;
+           for (let i = 0; i < track.cues.length; i++) {
+             const c = track.cues[i];
+-            if (effectiveTime >= c.startTime && effectiveTime <= c.endTime) {
++            if (effectiveTime >= c.startTime && effectiveTime < c.endTime) {
+               matchedCues.push(c);
+             }
+           }
+@@ -4210,7 +4193,7 @@
+         el.subtitleOverlay.hidden = el.subtitleCueStack.children.length === 0;
+       }
+ 
+-      function clearActiveSubtitles({ cancelPending = true } = {}) {
++      function clearActiveSubtitles({ cancelPending = true, keep = null } = {}) {
+         if (cancelPending) subtitleOpGen += 1;
+         if (state.activeSubtitleUrl) {
+           URL.revokeObjectURL(state.activeSubtitleUrl);
+@@ -4219,7 +4202,7 @@
+         state.activeSubtitleVtt = null;
+         state.subtitleOffsetSec = 0;
+         updateSubtitleOffsetUI();
+-        el.media.querySelectorAll('track').forEach((tr) => tr.remove());
++        el.media.querySelectorAll('track').forEach(tr => { if (tr !== keep) tr.remove(); });
+         el.subtitleCueStack.innerHTML = '';
+         el.subtitleOverlay.hidden = true;
+         el.subtitleBtn.classList.remove('is-active');
+@@ -4233,34 +4216,29 @@
+         clearActiveSubtitles({ cancelPending: false });
+       }
+ 
+-      function attachSubtitleVttText(vttSourceText, label = 'Subtitles') {
+-        clearActiveSubtitles({ cancelPending: false });
+-        const vtt = srtToWebVtt(vttSourceText);
+-        state.activeSubtitleVtt = vtt;
+-        const blob = new Blob([vtt], { type: 'text/vtt;charset=utf-8' });
+-        state.activeSubtitleUrl = URL.createObjectURL(blob);
+-
+-        const trackEl = document.createElement('track');
+-        trackEl.kind = 'subtitles';
+-        trackEl.label = label;
+-        trackEl.src = state.activeSubtitleUrl;
+-        trackEl.default = true;
+-        el.media.appendChild(trackEl);
+-
+-        state.subtitlesEnabled = true;
+-        const bindTrack = () => {
+-          const tt = trackEl.track || (el.media.textTracks && el.media.textTracks[0]);
+-          if (tt) {
+-            // Keep native cue rendering 'hidden' so our custom styled overlay renders with full fonts/borders/colors & timing sync!
+-            tt.mode = 'hidden';
+-            tt.removeEventListener('cuechange', renderActiveSubtitleCues);
+-            tt.addEventListener('cuechange', renderActiveSubtitleCues);
++      function attachSubtitleVttText(source, label = 'Subtitles', automatic = false) {
++        const operation = ++subtitleOpGen;
++        const owner = state.currentKey;
++        const result = readCues(source);
++        const fail = () => showNotice(state.lang === 'ar'
++          ? 'لا توجد سطور ترجمة قابلة للعرض. راجع الملف والتوقيتات.'
++          : 'No readable subtitles. Check the file and timestamps.', true);
++        if (!result.count) return fail();
++        stageCues(el.media, result, label,
++          () => operation === subtitleOpGen && state.currentKey === owner,
++          (track, url) => {
++            clearActiveSubtitles({ cancelPending: false, keep: track });
++            state.activeSubtitleVtt = result.vtt;
++            state.activeSubtitleUrl = url;
++            state.subtitlesEnabled = true;
++            track.track.addEventListener('cuechange', renderActiveSubtitleCues);
+             renderActiveSubtitleCues();
+-          }
+-        };
+-        trackEl.addEventListener('load', bindTrack);
+-        bindTrack();
+-        el.subtitleBtn.classList.add('is-active');
++            el.subtitleBtn.classList.add('is-active');
++            if (automatic && !result.rejected) showNotice(t('subAutoLoaded', { name: label }));
++            if (result.rejected) showInfo(state.lang === 'ar'
++              ? 'تم تخطي مقاطع ترجمة غير صالحة عددها ' + result.rejected
++              : 'Skipped invalid subtitle blocks: ' + result.rejected);
++          }, fail);
+       }
+ 
+       function getPreferredSubtitleLang() {
+@@ -4316,8 +4294,7 @@
+             const found = await desktopBridge.findNearbySubtitle(track.fullPath, preferredLang, state.lang);
+             if (!isStillCurrent()) return;
+             if (found && found.text) {
+-              attachSubtitleVttText(found.text, found.name || 'Subtitles');
+-              showNotice(t('subAutoLoaded', { name: found.name || '' }));
++              attachSubtitleVttText(found.text, found.name || 'Subtitles', true);
+             }
+           } catch (err) {
+             errorHandler.log('subtitle.findNearby', err);
+@@ -4394,6 +4371,9 @@
+           if (gen !== trackLoadGen) return;
+ 
+           state.currentKey = track.key;
++          if(track.kind==='video')state.videoDisplayMode='video';
++          el.resumeBanner.hidden=true;
++          srcUrl=beginPlayback(track,el.media,srcUrl,autoPlay,startTime,getCurrentTrack,showInfo);
+           state.pendingSeekTime = startTime > 0 ? startTime : null;
+ 
+           // Register loadedmetadata/error listener BEFORE el.media.load() so fast loads never miss it (F09)
+@@ -4442,7 +4422,7 @@
+           setRangeFill(el.seekBar, 0);
+           setRangeFill(el.fsSeekBar, 0);
+ 
+-          persistPlaybackState(startTime);
++          session.selected(startTime);
+           await autoLoadMatchingSubtitle(track, subGen);
+           if (gen !== trackLoadGen) return;
+ 
+@@ -4492,7 +4472,7 @@
+             if (AudioStudio.needsAudioGraph()) AudioStudio.ensureInit(false);
+             await el.media.play();
+           } catch (err) {
+-            showNotice(`Playback failed: ${err?.message || 'Could not start media'}`, true);
++            showNotice(state.lang==='ar'?'تعذّر التشغيل. تحقّق من الملف ومخرج الصوت ثم أعد المحاولة.':'Playback failed. Check the file and audio output, then retry.',true);
+           }
+         } else {
+           el.media.pause();
+@@ -4553,7 +4533,7 @@
+         const clamped = Math.max(0, Math.min(el.media.duration, targetSeconds));
+         el.media.currentTime = clamped;
+         updateSeekUI();
+-        persistPlaybackState(clamped);
++        session.position(clamped);
+       }
+ 
+       function skipBySeconds(delta) {
+@@ -5030,6 +5010,7 @@
+         if (!trackKey) return;
+         if (state.starredKeys.has(trackKey)) state.starredKeys.delete(trackKey);
+         else state.starredKeys.add(trackKey);
++        if(state.studioFavorites)updatePlaylistHeader();
+         updateModeCounts();
+         updateStarButtonsUI();
+         renderPlaylist();
+@@ -5102,7 +5083,7 @@
+           del.type = 'button';
+           del.className = 'bookmark-del';
+           del.textContent = '×';
+-          del.setAttribute('aria-label', `Remove bookmark at ${formatTime(sec)}`);
++          del.setAttribute('aria-label', (state.lang==='ar'?'حذف العلامة عند ':'Remove bookmark at ')+formatTime(sec));
+           del.addEventListener('click', () => removeBookmark(track.key, sec));
+ 
+           item.append(jump, del);
+@@ -5196,11 +5177,13 @@
+ 
+         if (isSaved) renderSavedPlaylists();
+         if (isLibrary && phase3) phase3.renderLibrary();
++        state.onDrawerChange?.();
+       }
+ 
+       function toggleSidebar() {
+         state.sidebarHidden = !state.sidebarHidden;
+         el.shell.classList.toggle('is-sidebar-hidden', state.sidebarHidden);
++        state.onDrawerChange?.();
+         el.toggleSidebarBtn.classList.toggle('is-active', !state.sidebarHidden);
+         el.toggleSidebarBtn.setAttribute('aria-pressed', String(!state.sidebarHidden));
+         requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+@@ -5383,7 +5366,7 @@
+ 
+         state.allTracks = [];
+         state.subtitlesByBaseKey.clear();
+-        state.currentKey = '';
++        stopConversion(); state.currentKey = '';
+         state.folderName = '';
+         state.nativeFolderPath = '';
+         state.currentDirHandle = null;
+@@ -5461,9 +5444,7 @@
+         el.trackTitle.textContent = track.displayName;
+         el.trackTitle.classList.remove('is-empty');
+         if (el.audioStage) el.audioStage.classList.add('has-track');
+-        el.trackSubpath.textContent = track.folderPath
+-          ? `${state.folderName} / ${track.folderPath} · ${track.name}`
+-          : `${state.folderName} · ${track.name}`;
++        el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;
+ 
+         el.dockNowTitle.textContent = track.displayName;
+         el.dockNowTitle.title = track.name;
+@@ -5529,7 +5510,7 @@
+         el.pauseIcon.style.display = playing ? 'block' : 'none';
+         el.fsPlayIcon.style.display = playing ? 'none' : 'block';
+         el.fsPauseIcon.style.display = playing ? 'block' : 'none';
+-        el.playPauseBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
++        el.playPauseBtn.setAttribute('aria-label', state.lang==='ar'?(playing?'إيقاف مؤقت':'تشغيل'):(playing?'Pause':'Play'));
+         notifyShellTabState();
+       }
+ 
+@@ -5649,7 +5630,7 @@
+       function updatePlaylistHeader() {
+         const total = state.allTracks.length;
+         const visible = getVisibleQueue().length;
+-        el.playlistTitle.textContent = state.folderName || t('currentQueue');
++        el.playlistTitle.textContent = state.studioFavorites ? (state.lang==='ar'?'المفضلة':'Favorites') : state.folderName || t('currentQueue');
+         if (total === 0) {
+           el.playlistMeta.textContent = `0 ${t('itemsWord')}`;
+         } else {
+@@ -5760,7 +5741,7 @@
+             revokeMediaUrls();
+             clearABLoop();
+             AudioStudio.stopVisualizer();
+-            state.currentKey = '';
++            stopConversion(); state.currentKey = '';
+           }
+         }
+ 
+@@ -6137,7 +6118,7 @@
+       function renderPlaylist(visibleOverride = null) {
+         const previousScrollTop = el.playlistList.scrollTop;
+         el.playlistList.innerHTML = '';
+-        if (state.allTracks.length === 0) {
++        if (!state.studioFavorites && state.allTracks.length === 0) {
+           lastRenderedVisibleQueue = null;
+           el.playlistList.classList.remove('is-virtualized');
+           playlistVirtualRenderedScrollTop = 0;
+@@ -6153,8 +6134,8 @@
+           msg.className = 'no-results';
+           msg.textContent = state.searchQuery.trim()
+             ? `No files matching "${state.searchQuery.trim()}"`
+-            : state.playlistMode === 'starred'
+-              ? 'No starred tracks yet.'
++            : state.studioFavorites || state.playlistMode === 'starred'
++              ? (state.lang==='ar'?'لا توجد مقاطع في المفضلة بعد. اضغط على النجمة بجوار المقطع لإضافته.':'No favorites yet. Select the star next to a track to add it.')
+               : `No ${state.playlistMode} files in this playlist.`;
+           el.playlistList.appendChild(msg);
+           return;
+@@ -6244,7 +6225,7 @@
+           if (track.kind === 'video') subParts.push('Video');
+           subParts.push(track.ext);
+           if (hasSub) subParts.push('CC');
+-          if (track.folderPath) subParts.push(track.folderPath);
++          if(track.artist) subParts.unshift(track.artist); if(track.album) subParts.push(track.album);
+ 
+           const subSpan = document.createElement('span');
+           subSpan.className = 'track-sub';
+@@ -6254,8 +6235,9 @@
+           const starBtn = document.createElement('button');
+           starBtn.type = 'button';
+           starBtn.className = `track-star-btn${isStarred ? ' is-starred' : ''}`;
+-          starBtn.setAttribute('aria-label', isStarred ? 'Unstar track' : 'Star track');
+-          starBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="${isStarred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
++          starBtn.setAttribute('aria-label', state.lang==='ar'?(isStarred?'إزالة من المفضلة':'إضافة إلى المفضلة'):(isStarred?'Unstar track':'Star track'));
++          starBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
++          starBtn.querySelector('svg').setAttribute('fill', isStarred ? 'currentColor' : 'none');
+           starBtn.addEventListener('click', (e) => {
+             e.stopPropagation();
+             toggleStarKey(track.key);
+@@ -6506,7 +6488,11 @@
+         }
+       }
+ 
+-      function refreshResumeBanner() {
++      let resumeOffered=false;
++      function refreshResumeBanner(initial=false) {
++        if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}
++        if(!initial||resumeOffered)return;
++        resumeOffered=true;
+         const saved = state.savedSession;
+         const hasSavedPl = Boolean(
+           saved?.activeSavedPlaylistId && state.savedPlaylists.some((p) => p.id === saved.activeSavedPlaylistId)
+@@ -6752,7 +6738,7 @@
+         }
+ 
+         switch (cmd) {
+-          case 'open-folder': openFolderWithPersistence(false); break;
++          case 'open-folder': openFolderWithPersistence(true); break;
+           case 'open-files': openFilesPicker(); break;
+           case 'new-tab': postToShell('aaz-new-tab'); break;
+           case 'split-toggle': postToShell('aaz-split-request', { action: 'toggle' }); break;
+@@ -7167,59 +7153,19 @@
+         } else if (status === 'not-available') {
+           showInfo(t('updateLatest'));
+         } else if (status === 'error') {
++          if(state.updateState==='downloading'&&state.updateOfferedVersion){
++            handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
++          }
+           errorHandler.notify(ErrorCategory.UPDATE, message || t('updateError'));
+         }
+       }
+ 
+-      const UPDATE_LAST_CHECK_KEY = 'aaz_update_last_check';
+-      const UPDATE_DISMISSED_KEY = 'aaz_update_dismissed_ver';
+-      const UPDATE_AUTO_INTERVAL_MS = 6 * 60 * 60 * 1000;
+-      const UPDATE_AUTO_DELAY_MS = 6000;
+-
+-      function readDismissedUpdateVersion() {
+-        try { return localStorage.getItem(UPDATE_DISMISSED_KEY) || ''; } catch { return ''; }
+-      }
+-
+-      // Silent check shortly after launch (Windows and Android): shows the update banner only when a
+-      // newer version exists; stays quiet when up to date or offline. Once per launch, at most every 6 hours.
+-      async function runStartupUpdateCheck() {
+-        // Only the first tab (or the single Android view) checks, so tabs do not repeat it.
+-        if (!(IS_INITIAL_TAB || !IS_TAB_FRAME) || state.startupUpdateChecked) return;
+-        state.startupUpdateChecked = true;
+-        if (!desktopBridge || !desktopBridge.checkForUpdates) return;
+-        try {
+-          const last = Number(localStorage.getItem(UPDATE_LAST_CHECK_KEY) || 0);
+-          if (last && Date.now() - last >= 0 && Date.now() - last < UPDATE_AUTO_INTERVAL_MS) return;
+-        } catch { /* storage unavailable: check anyway */ }
+-        state.updateSilent = true;
+-        try {
+-          const res = await desktopBridge.checkForUpdates();
+-          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode' && res.status !== 'preview') {
+-            try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); } catch { /* ignore */ }
+-          }
+-        } catch (err) {
+-          errorHandler.log('update.startupCheck', err);
+-        } finally {
+-          window.setTimeout(() => { state.updateSilent = false; }, 1500);
+-        }
+-      }
+-
+-      async function triggerUpdateCheck() {
+-        state.updateSilent = false;
+-        if (!desktopBridge || !desktopBridge.checkForUpdates) {
+-          showInfo(t('updateDevHint'));
+-          return;
+-        }
+-        showInfo(t('updateChecking'));
+-        const res = await desktopBridge.checkForUpdates();
+-        if (res?.status === 'preview') {
+-          showInfo(t('updatePreviewHint'));
+-        } else if (res?.status === 'dev-mode') {
+-          showInfo(t('updateDevHint'));
+-        } else if (res?.status === 'error') {
+-          errorHandler.notify(ErrorCategory.UPDATE, res.message || t('updateError'));
+-        }
+-      }
++      const UPDATE_DISMISSED_KEY='aaz_update_dismissed_ver';
++      const UPDATE_AUTO_DELAY_MS=1200;
++      function readDismissedUpdateVersion(){
++        try{return localStorage.getItem(UPDATE_DISMISSED_KEY)||''}catch{return ''}
++      }
++      const {runStartupUpdateCheck,triggerUpdateCheck}=updateChecks(desktopBridge,state,handleUpdateStatus,t);
+ 
+       /* =======================================================================
+          14C. Per-Window / Per-Tab Audio Output Routing (Speakers / Hands-Free)
+@@ -7587,17 +7533,9 @@
+             errorHandler.log('audio.selectAudioOutput', err);
+           }
+         }
+-        // Fallback: brief mic permission probe unlocks full Windows audiooutput device labels in Chromium
+-        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+-          try {
+-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+-            stream.getTracks().forEach((tr) => tr.stop());
+-            await refreshAudioOutputDevices();
+-          } catch (err) {
+-            errorHandler.log('audio.unlockDevices', err);
+-            showNotice(t('outputNoExtra'));
+-          }
+-        }
++        // Output-only fallback. Never acquire an input stream.
++        await refreshAudioOutputDevices();
++        if (!state.audioDevices.length) showInfo(t('outputNoExtra'));
+       }
+ 
+       /* =======================================================================
+@@ -7695,7 +7633,7 @@
+         stopAutosaveTimer();
+         AudioStudio.stopVisualizer();
+         syncStageMotion();
+-        if (state.currentKey) persistPlaybackState();
++        if (state.currentKey) session.position();
+       });
+ 
+       // Android background playback: when the app goes to the background (home, another app, screen off)
+@@ -7723,7 +7661,7 @@
+ 
+       el.media.addEventListener('seeked', () => {
+         if (state.activeSubtitleUrl && state.subtitlesEnabled) renderActiveSubtitleCues();
+-        if (state.currentKey) persistPlaybackState();
++        if (state.currentKey) session.position();
+       });
+ 
+       el.media.addEventListener('ended', () => {
+@@ -7797,7 +7735,8 @@
+         const code = el.media.error ? el.media.error.code : 0;
+         if (track && (code === 2 || code === 3 || code === 4)) {
+           // The WebView cannot decode it: hand the file to the native player (once) before anything else.
+-          if (await mediaEngine.fallbackAfterElementFailure(engineTrackFor(track), { autoPlay: true })) return;
++          if (track.fullPath && await recoverPlayback(track)) return;
++            if (await mediaEngine.fallbackAfterElementFailure(engineTrackFor(track), { autoPlay: true })) return;
+         }
+         if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
+           if (await retryTrackAsBlob(track)) return;
+@@ -7907,8 +7846,8 @@
+       });
+ 
+       // Source buttons (Clean & Deduplicated)
+-      el.openFolderBtn.addEventListener('click', () => openFolderWithPersistence(false));
+-      el.emptyOpenFolderBtn.addEventListener('click', () => openFolderWithPersistence(false));
++      el.openFolderBtn.addEventListener('click', () => openFolderWithPersistence(true));
++      el.emptyOpenFolderBtn.addEventListener('click', () => openFolderWithPersistence(true));
+       el.openFilesBtn.addEventListener('click', openFilesPicker);
+       el.emptyOpenFilesBtn.addEventListener('click', openFilesPicker);
+       el.savedImportBtn.addEventListener('click', () => {
+@@ -7972,7 +7911,15 @@
+         if (state.updateState === 'available' && desktopBridge.downloadUpdate) {
+           el.updateActionBtn.disabled = true;
+           try {
+-            await desktopBridge.downloadUpdate();
++            state.updateState='downloading';
++            try {
++              if(!await desktopBridge.downloadUpdate() && state.updateState==='downloading'){
++                handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
++              }
++            }catch(err){
++              handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
++              throw err;
++            }
+           } catch (err) {
+             el.updateActionBtn.disabled = false;
+             errorHandler.notify(ErrorCategory.UPDATE, err);
+@@ -8049,7 +7996,7 @@
+ 
+       el.dirInput.addEventListener('change', async (e) => {
+         const files = e.target.files;
+-        const shouldPlay = state.resumeAutoPlayPending;
++        const shouldPlay = true;
+         const isAppend = state.appendModePending === 'folder';
+         state.resumeAutoPlayPending = false;
+         state.appendModePending = null;
+@@ -8071,7 +8018,7 @@
+         const files = Array.from(e.target.files || []);
+         const isAppend = state.appendModePending === 'files';
+         state.appendModePending = null;
+-        const autoPlayLoaded = state.splitAutoPlayNext === true;
++        const autoPlayLoaded = !isAppend || state.splitAutoPlayNext === true;
+         state.splitAutoPlayNext = false;
+         const splitRequested = state.splitFileRequest === true;
+         state.splitFileRequest = false;
+@@ -8125,7 +8072,7 @@
+         }
+       });
+ 
+-      el.subtitleBtn.addEventListener('click', (e) => {
++      dualAction(el.subtitleBtn,(e)=>{
+         if (!e.shiftKey && state.activeSubtitleUrl) {
+           state.subtitlesEnabled = !state.subtitlesEnabled;
+           el.subtitleBtn.classList.toggle('is-active', state.subtitlesEnabled);
+@@ -8134,7 +8081,7 @@
+         }
+         el.subtitleInput.value = '';
+         el.subtitleInput.click();
+-      });
++      },openSubtitleStyleModal);
+ 
+       el.closeSubtitleModalBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
+       el.subDoneBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
+@@ -8170,7 +8117,7 @@
+       });
+       el.subOffsetResetBtn.addEventListener('click', () => resetSubtitleOffset(false));
+       el.subResetBtn.addEventListener('click', () => {
+-        updateSubtitleStyle({ ...SUBTITLE_STYLE_DEFAULTS }, true, true);
++        el.subFontSearchInput.value=''; resetSubtitleOffset(false); updateSubtitleStyle({ ...SUBTITLE_STYLE_DEFAULTS }, true, true);
+         renderFontPickerList();
+       });
+ 
+@@ -8190,16 +8137,7 @@
+ 
+       // Resume & Notice
+       el.resumeSessionBtn.addEventListener('click', handleResumeLastSession);
+-      el.dismissResumeBtn.addEventListener('click', async () => {
+-        await HandleStore.deleteHandle(IDB_LAST_DIR_KEY);
+-        StateStore.clearSessionOnly();
+-        state.savedDirHandle = null;
+-        if (state.savedSession) {
+-          state.savedSession.trackName = '';
+-          state.savedSession.nativeFolderPath = '';
+-        }
+-        el.resumeBanner.hidden = true;
+-      });
++      el.dismissResumeBtn.addEventListener('click',()=>{el.resumeBanner.hidden=true});
+       el.closeNoticeBtn.addEventListener('click', () => hideNotice());
+       if (el.videoZoomChip) {
+         el.videoZoomChip.addEventListener('click', (ev) => {
+@@ -8370,7 +8308,7 @@
+           const onMove = (ev) => {
+             // LTR: sidebar is on the right -> moving left increases sidebar width
+             // RTL: sidebar is on the left  -> moving right increases sidebar width
+-            const delta = isRtl ? (ev.clientX - startX) : (startX - ev.clientX);
++            const delta = startX - ev.clientX;
+             applySidebarWidth(startW + delta, false);
+           };
+           const onUp = () => {
+@@ -8679,7 +8617,7 @@
+         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+           e.preventDefault();
+           if (e.shiftKey) openFilesPicker();
+-          else openFolderWithPersistence(false);
++          else openFolderWithPersistence(true);
+           return;
+         }
+         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+@@ -8777,7 +8715,7 @@
+             const handle = await items[0].getAsFileSystemHandle();
+             if (handle && handle.kind === 'directory') {
+               state.activeSavedPlaylistId = null;
+-              await loadFromDirectoryHandle(handle, { saveHandle: true, restoreSavedPosition: true, autoPlay: false });
++              await loadFromDirectoryHandle(handle, { saveHandle: true, restoreSavedPosition: true, autoPlay: true });
+               return;
+             }
+           } catch (err) {
+@@ -8791,8 +8729,9 @@
+         if (droppedFiles.length === 1) {
+           const ext = getExtension(droppedFiles[0].name);
+           if (SUBTITLE_EXTENSIONS.has(ext)) {
+-            attachSubtitleVttText(await readSubtitleFileSmart(droppedFiles[0]), droppedFiles[0].name);
+-            showNotice(`Loaded subtitles: ${droppedFiles[0].name}`);
++            const request = ++subtitleOpGen;
++            const text = await readSubtitleFileSmart(droppedFiles[0]);
++            if (request === subtitleOpGen) attachSubtitleVttText(text, droppedFiles[0].name, true);
+             return;
+           }
+           if (PLAYLIST_EXTENSIONS.has(ext)) {
+@@ -8808,16 +8747,15 @@
+         }
+         state.currentDirHandle = null;
+         state.activeSavedPlaylistId = null;
+-        await applyLoadedTracks(tracks, subMap, folderName, 'input', { restoreSavedPosition: true, autoPlay: false });
++        await applyLoadedTracks(tracks, subMap, folderName, 'input', { restoreSavedPosition: true, autoPlay: true });
+       });
+ 
+       /* =======================================================================
+          18. Lifecycle Persistence & Initialization
+          ======================================================================= */
+-      window.addEventListener('beforeunload', () => { if (state.currentKey) persistPlaybackState(); });
+       window.addEventListener('pagehide', () => { if (state.currentKey) persistPlaybackState(); });
+       document.addEventListener('visibilitychange', () => {
+-        if (document.visibilityState === 'hidden' && state.currentKey) persistPlaybackState();
++        if (document.visibilityState === 'hidden' && state.currentKey) session.position();
+       });
+       window.addEventListener('resize', () => {
+         if (!el.audioStage.hidden && el.media.paused) AudioStudio.renderIdleFrame();
+@@ -8832,7 +8770,7 @@
+           el.media.muted = Boolean(saved.muted);
+           setPlaybackRate(saved.playbackRate || 1, false);
+           if (['all', 'audio', 'video', 'starred'].includes(saved.playlistMode)) state.playlistMode = saved.playlistMode;
+-          if (['video', 'audio'].includes(saved.videoDisplayMode)) state.videoDisplayMode = saved.videoDisplayMode;
++          state.videoDisplayMode = 'video';
+           if (['custom', 'asc', 'desc', 'type', 'duration'].includes(saved.sortMode)) state.sortMode = saved.sortMode;
+           state.shuffle = Boolean(saved.shuffle);
+           if (['off', 'all', 'one'].includes(saved.repeatMode)) state.repeatMode = saved.repeatMode;
+@@ -8853,10 +8791,11 @@
+           setPlaybackRate(1, false);
+         }
+ 
++        state.studioOpen = handleExternalOpenPaths;
+         async function handleExternalOpenPaths(paths, options = {}) {
+           const { startTime = 0 } = options;
+           if (!desktopBridge || !paths || !paths.length) return false;
+-          const inspected = await desktopBridge.inspectPaths(paths);
++          const inspected = await restoreChoices(desktopBridge,paths);
+           if (!inspected) return false;
+           if (inspected.playlists && inspected.playlists.length > 0) {
+             await handleImportedPlaylistContent(
+@@ -8874,8 +8813,7 @@
+             const subText = await desktopBridge.readTextFile(inspected.entries[0].fullPath);
+             if (opGen !== subtitleOpGen || state.currentKey !== expectedTrackKey) return true;
+             if (subText) {
+-              attachSubtitleVttText(subText, inspected.entries[0].name);
+-              showNotice(t('subAutoLoaded', { name: inspected.entries[0].name }));
++              attachSubtitleVttText(subText, inspected.entries[0].name, true);
+               return true;
+             }
+           }
+@@ -9477,7 +9415,7 @@
+           loadTrackByKey,
+           enqueueExternalPath: async (fullPath) => {
+             if (!desktopBridge || !fullPath || typeof desktopBridge.inspectPaths !== 'function') return false;
+-            const inspected = await desktopBridge.inspectPaths([fullPath]);
++            const inspected = await restoreChoices(desktopBridge,[fullPath]);
+             const entries = inspected?.entries || [];
+             if (!entries.length) return false;
+             const { tracks, subMap } = buildTracksFromElectronEntries(entries);
+@@ -9563,8 +9501,8 @@
+         phase3.applyTranslations();
+ 
+         state.savedDirHandle = await HandleStore.getHandle(IDB_LAST_DIR_KEY);
++        refreshResumeBanner(true);
+         if (IS_INITIAL_TAB || !IS_TAB_FRAME) {
+-          refreshResumeBanner();
+           window.setTimeout(() => { runStartupUpdateCheck(); }, UPDATE_AUTO_DELAY_MS);
+         }
+         notifyShellTabState();
+@@ -9583,5 +9521,14 @@
+         }
+       }
+ 
+-      init();
++      init().then(()=>studio({attachSubtitleVttText,reopen:state.studioOpen,library:()=>phase3, applyTheme,applyLanguage,setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));
+ }
++
++import {studio,restoreChoices} from '../../studio.js';
++import {beginPlayback,recoverPlayback,stopConversion} from '../../playback.js';
++
++import {pathKey,resolveSaved} from '../../restore.js';
++
++import {ask,dualAction} from '../../overlays.js';
++import {updateChecks} from '../../updates.js';
++import {styleCaptions,watchCaptions} from '../../captions.js';
+--- a/app/js/core/desktop-bridge.js
++++ b/app/js/core/desktop-bridge.js
+@@ -1,3 +1,4 @@
++import { report } from '../../diagnostics.js';
+ /**
+  * Native Rust / Tauri v2 & Android Kotlin Platform Bridge Adapter (window.aazDesktop).
+  * Safely attaches IPC commands on both Windows desktop (WebView2) and Android (WebView + Kotlin AAZAndroid bridge),
+@@ -626,7 +627,7 @@
+         Object.assign(bridge.capabilities, info.capabilities);
+       }
+     })
+-    .catch(() => {});
++    .catch(error => report('bridge.events', error));
+ 
+   win.aazDesktop = bridge;
+   return bridge;
+--- a/app/js/main.js
++++ b/app/js/main.js
+@@ -11,6 +11,8 @@
+ import { applyAndroidRules } from './core/android-rules.js';
+ import { initCustomSelect } from './ui/custom-select.js';
+ 
++import { watchFailures } from '../diagnostics.js';
++watchFailures(window);
+ const bridge = attachDesktopBridge(window);
+ const isAndroidApp = Boolean(bridge && bridge.isAndroid);
+ if (isAndroidApp) {
+--- a/app/js/modules/lyrics-panel.js
++++ b/app/js/modules/lyrics-panel.js
+@@ -1,8 +1,11 @@
++import { searchLyrics, showSearchIssue } from '../../lyrics-search.js';
+ /**
+  * Local lyrics and translation panel.
+  * Supports plain text and timestamped LRC, per-track local persistence,
+  * embedded tags on desktop, and explicit browser search by track metadata.
+  */
++import {ask} from '../../overlays.js';
++import {putLyrics} from '../../data.js';
+ export function parseLyricsText(input) {
+   const text = String(input || '').replace(/^\uFEFF/, '').replace(/\r/g, '').slice(0, 200000);
+   const lines = [];
+@@ -64,7 +67,7 @@
+   return { text: scored[0].text, synced: scored[0].synced };
+ }
+ 
+-export function createLyricsPanel({ document: doc = globalThis.document, window: win = globalThis.window, mediaEl, getTrack, bridge, getLang = () => 'en', notify = () => {} } = {}) {
++export function createLyricsPanel({ confirmAction=ask, document: doc = globalThis.document, window: win = globalThis.window, mediaEl, getTrack, bridge, getLang = () => 'en', notify = () => {} } = {}) {
+   if (!doc || !mediaEl) return { destroy() {} };
+   const $ = (id) => doc.getElementById(id);
+   const panel = $('lyricsPanel'), toggle = $('lyricsToggleBtn'), content = $('lyricsContent');
+@@ -79,8 +82,8 @@
+   let activeTab = 'lyrics', currentKey = '', data = { lyrics: '', translation: '' }, parsed = { timed: false, lines: [] }, activeIndex = -1, searching = false;
+   const lang = () => getLang() === 'ar' ? 'ar' : 'en';
+   const labels = {
+-    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Find lyrics', searching:'Looking for lyrics…', found:'Lyrics found.', notFound:'No lyrics found online. Opening a browser search.', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', noTrack:'No track is selected.', audioOnly:'Lyrics are available for audio tracks. Switch to an audio track to use this panel.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
+-    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'جِب الكلمات', searching:'بيدوّر على الكلمات…', found:'الكلمات اتلاقت.', notFound:'مفيش كلمات اتلاقت. هفتح بحث في المتصفح.', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', noTrack:'لا يوجد ملف محدد حاليًا.', audioOnly:'الكلمات متاحة للملفات الصوتية. انتقل إلى ملف صوتي لاستخدام هذه النافذة.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
++    en: { title:'Lyrics', empty:'No lyrics loaded. Add text or open an LRC file.', edit:'Edit / Paste', load:'Open .LRC / .TXT', search:'Find lyrics', searching:'Looking for lyrics…', found:'Lyrics found.', saved:'Lyrics saved for this track.', missing:'Select an audio track first.', noTrack:'No track is selected.', audioOnly:'Lyrics are available for audio tracks. Switch to an audio track to use this panel.', lyrics:'Lyrics', translation:'Translation', searchQ:'lyrics' },
++    ar: { title:'الكلمات', empty:'لا توجد كلمات بعد. أضف النص أو افتح ملف LRC.', edit:'تعديل / لصق', load:'فتح ملف LRC / TXT', search:'البحث عن الكلمات', searching:'جارٍ البحث عن الكلمات…', found:'تم العثور على الكلمات.', saved:'تم حفظ الكلمات لهذا الملف.', missing:'شغّل ملفًا صوتيًا أولًا.', noTrack:'لا يوجد ملف محدد حاليًا.', audioOnly:'الكلمات متاحة للملفات الصوتية. انتقل إلى ملف صوتي لاستخدام هذه النافذة.', lyrics:'الكلمات', translation:'الترجمة', searchQ:'كلمات' },
+   };
+   const t = (key) => labels[lang()][key] || labels.en[key];
+   const getKey = (track) => String(track?.key || track?.fullPath || track?.path || track?.filePath || track?.name || '');
+@@ -88,32 +91,13 @@
+   function readStore() {
+     try { const all = JSON.parse(win.localStorage.getItem(storeKey) || '{}'); return all && typeof all === 'object' ? all : {}; } catch { return {}; }
+   }
+-  function saveStore() {
+-    const all = readStore();
+-    all[currentKey] = {
+-      lyrics: String(data.lyrics || '').slice(0, 100000),
+-      translation: String(data.translation || '').slice(0, 100000),
+-      updatedAt: Date.now(),
+-    };
+-    const entries = Object.entries(all).sort((a, b) => (Number(b[1]?.updatedAt) || 0) - (Number(a[1]?.updatedAt) || 0));
+-    const bounded = {};
+-    let budget = 1_500_000;
+-    for (const [key, value] of entries) {
+-      if (Object.keys(bounded).length >= 30 || budget <= 0) break;
+-      const safe = {
+-        lyrics: String(value?.lyrics || '').slice(0, 100000),
+-        translation: String(value?.translation || '').slice(0, 100000),
+-        updatedAt: Number(value?.updatedAt) || 0,
+-      };
+-      const cost = key.length + safe.lyrics.length + safe.translation.length + 64;
+-      if (key.length > 8192 || cost > budget) continue;
+-      bounded[key] = safe;
+-      budget -= cost;
+-    }
+-    try { win.localStorage.setItem(storeKey, JSON.stringify(bounded)); }
+-    catch { notify('Lyrics could not be saved in local storage.'); }
++  let revision=0;
++  function saveStore(){
++    try{putLyrics(win.localStorage,currentKey,data);revision++;return true}
++    catch{notify(lang()==='ar'?'تعذّر حفظ الكلمات. حرّر مساحة ثم أعد المحاولة.':'Lyrics not saved. Free storage and retry.');return false}
+   }
+   function render() {
++    panel.querySelector('.lyrics-result')?.remove();
+     const text = data[activeTab] || '';
+     parsed = parseLyricsText(text); activeIndex = -1; content.replaceChildren();
+     if (!text.trim()) {
+@@ -146,7 +130,7 @@
+   }
+   async function loadTrack() {
+     const track = getTrack?.(), key = getKey(track);
+-    currentKey = key; data = { lyrics: '', translation: '' };
++    const request=++revision; if(key!==currentKey)els.editorWrap.hidden=true;currentKey = key; data = { lyrics: '', translation: '' };
+     // The panel works for any loaded media, video included: blocking video only
+     // made the button look broken. With no track it explains the empty state.
+     [els.edit, els.load, els.search].forEach((button) => { if (button) button.disabled = !track; });
+@@ -157,14 +141,14 @@
+     if (!data.lyrics && bridge?.getEmbeddedLyrics) {
+       const filePath = track?.fullPath || track?.path || track?.filePath;
+       if (filePath) {
+-        try { const embedded = await bridge.getEmbeddedLyrics(filePath); if (currentKey === key && typeof embedded === 'string' && embedded.trim()) data.lyrics = embedded.slice(0, 200000); }
++        try { const embedded = await bridge.getEmbeddedLyrics(filePath); if (revision===request && currentKey === key && typeof embedded === 'string' && embedded.trim()) data.lyrics = embedded.slice(0, 200000); }
+         catch { /* embedded tags are optional; keep the panel usable */ }
+       }
+     }
+     render();
+   }
+   function setTab(tab) {
+-    activeTab = tab === 'translation' ? 'translation' : 'lyrics';
++    ++revision; els.editorWrap.hidden=true; activeTab = tab === 'translation' ? 'translation' : 'lyrics';
+     els.tabs.forEach((button) => { const on = button.dataset.lyricsTab === activeTab; button.classList.toggle('is-active', on); button.setAttribute('aria-pressed', String(on)); });
+     render();
+   }
+@@ -188,68 +172,40 @@
+   }
+   function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); applyLabels(); loadTrack(); }
+   function close() { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); els.editorWrap.hidden = true; }
+-  function edit() { els.editor.value = data[activeTab] || ''; els.editorWrap.hidden = false; els.editor.focus(); }
+-  function save() { data[activeTab] = els.editor.value.slice(0, 200000); saveStore(); els.editorWrap.hidden = true; render(); notify(t('saved')); }
+-  function openBrowserSearch(track) {
+-    const query = [track?.artist, track?.title || track?.name, 'lyrics'].filter(Boolean).join(' ');
+-    const url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+-    if (win?.open) win.open(url, '_blank', 'noopener,noreferrer');
+-  }
+-
+-  function trackSearchName(track) {
+-    const raw = String(track?.title || track?.name || '').trim();
+-    return raw.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ').trim();
+-  }
+-
+-  async function lookupLyrics(track) {
+-    const title = trackSearchName(track);
+-    if (!title || typeof fetch !== 'function') return null;
+-    const params = new URLSearchParams({ track_name: title.slice(0, 200) });
+-    const artist = String(track?.artist || '').trim();
+-    if (artist) params.set('artist_name', artist.slice(0, 200));
+-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+-    const timer = controller ? win.setTimeout(() => controller.abort(), 8000) : null;
+-    try {
+-      const response = await fetch('https://lrclib.net/api/search?' + params.toString(), {
+-        headers: { Accept: 'application/json' },
+-        signal: controller ? controller.signal : undefined,
+-      });
+-      if (!response.ok) return null;
+-      const payload = await response.json();
+-      const duration = Number(mediaEl?.duration);
+-      return pickLyricsCandidate(payload, Number.isFinite(duration) ? duration : null);
+-    } catch {
+-      return null;
+-    } finally {
+-      if (timer !== null) win.clearTimeout(timer);
+-    }
+-  }
+-
++  function edit() { ++revision; els.editor.value = data[activeTab] || ''; els.editorWrap.hidden = false; els.editor.focus(); }
++  function save() { data[activeTab] = els.editor.value.slice(0, 200000); if(!saveStore())return; els.editorWrap.hidden = true; render(); notify(t('saved')); }
+   async function search() {
+     const track = getTrack?.();
+     if (!track) { notify(t('missing')); return; }
+     if (searching) return;
++    const owner = currentKey, tab = activeTab, before = revision;
++    const allowed = await confirmAction(lang() === 'ar'
++      ? 'سيُرسل اسم المقطع والفنان إلى LRCLIB للبحث. هل تريد المتابعة؟'
++      : 'Send the track title and artist to LRCLIB for lookup?');
++    if (!allowed || before !== revision || owner !== currentKey || tab !== activeTab || searching) return;
++    const request = ++revision;
+     searching = true;
++    panel.querySelector('.lyrics-result')?.remove();
+     if (els.search) els.search.disabled = true;
+     notify(t('searching'));
+     let found = null;
+     try {
+-      found = await lookupLyrics(track);
++      found = await searchLyrics(win, track, Number(mediaEl?.duration), pickLyricsCandidate);
+     } finally {
+       searching = false;
+       if (els.search) els.search.disabled = !getTrack?.();
+     }
++    if(request!==revision||currentKey!==owner||activeTab!==tab)return;
+     if (found && found.text) {
+       data[activeTab] = found.text;
+-      saveStore();
++      if(!saveStore()){edit();return}
+       render();
+       notify(t('found'));
+       return;
+     }
+-    notify(t('notFound'));
+-    openBrowserSearch(track);
+-  }
+-  toggle.addEventListener('click', open); els.close?.addEventListener('click', close);
++    showSearchIssue(doc, panel, found.issue, track, lang(), notify);
++  }
++  toggle.addEventListener('click', () => panel.hidden ? open() : close()); els.close?.addEventListener('click', close);
+   els.tabs.forEach((button) => button.addEventListener('click', () => setTab(button.dataset.lyricsTab)));
+   els.edit?.addEventListener('click', edit); els.save?.addEventListener('click', save);
+   els.cancel?.addEventListener('click', () => { els.editorWrap.hidden = true; });
+@@ -257,9 +213,9 @@
+   els.load?.addEventListener('click', () => els.file?.click());
+   els.file?.addEventListener('change', async () => {
+     const file = els.file.files?.[0]; if (!file) return;
+-    if (file.size > 200000) { notify('Lyrics file is too large (200 KB max).'); els.file.value = ''; return; }
+-    try { data[activeTab] = (await file.text()).slice(0, 200000); saveStore(); render(); }
+-    catch { notify('Could not read this lyrics file.'); }
++    if (file.size > 200000) { notify(lang()==='ar'?'اختر ملف كلمات أصغر من 200 كيلوبايت.':'Choose a lyrics file up to 200 KB.'); els.file.value = ''; return; }
++    const request=++revision,owner=currentKey,tab=activeTab; try { const value=await file.text(); if(request!==revision||owner!==currentKey||tab!==activeTab)return; data[tab]=value.slice(0,200000); if(!saveStore()){edit();return} render(); }
++    catch { notify(lang()==='ar'?'تعذّرت قراءة الكلمات. اختر ملف TXT أو LRC.':'Cannot read lyrics. Choose a TXT or LRC file.'); }
+     els.file.value = '';
+   });
+   mediaEl.addEventListener('loadedmetadata', loadTrack);
+--- a/app/js/modules/storage-manager.js
++++ b/app/js/modules/storage-manager.js
+@@ -14,6 +14,7 @@
+ import { sanitizeVizMode, sanitizeVizPrefs } from './visualizer.js';
+ import { sanitizeSplitPrefs } from './split-view.js';
+ 
++import {readLyrics,validateBackup,replaceState,applyCheckpoint} from '../../data.js';
+ export const SCHEMA_VERSION = 4;
+ export const STORAGE_KEY = 'aaz_media_player_state_v4';
+ export const BACKUP_PRE_V4_KEY = 'aaz_media_player_backup_v3';
+@@ -25,7 +26,7 @@
+ ]);
+ 
+ const MAX_BOOKMARK_SECONDS = 86400 * 14; // 14 days upper bound for finite timestamps
+-const MAX_BACKUP_JSON_BYTES = 8 * 1024 * 1024; // 8 MB backup safety cap
++const MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024; // 32 MB backup safety cap
+ 
+ export const DEFAULT_PLAYBACK_SETTINGS = Object.freeze({
+   defaultPlaybackRate: 1,
+@@ -272,7 +273,7 @@
+     out.nativeTrackPaths = raw.nativeTrackPaths
+       .filter((p) => typeof p === 'string' && p.trim())
+       .map((p) => p.slice(0, 1024))
+-      .slice(0, 500);
++      ;
+   } else {
+     out.nativeTrackPaths = [];
+   }
+@@ -291,7 +292,7 @@
+   if (Array.isArray(raw.savedPlaylists)) {
+     out.savedPlaylists = raw.savedPlaylists
+       .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string')
+-      .slice(0, 250)
++      
+       .map((p) => ({
+         ...p,
+         id: p.id.slice(0, 128),
+@@ -324,7 +325,7 @@
+     out.mediaLibrary = {
+       folders: raw.mediaLibrary.folders
+         .filter((f) => f && typeof f === 'object' && typeof f.path === 'string' && f.path.trim())
+-        .slice(0, 60)
++        
+         .map((f) => ({
+           path: f.path.slice(0, 1024),
+           name: typeof f.name === 'string' && f.name.trim() ? f.name.slice(0, 200) : f.path,
+@@ -333,7 +334,7 @@
+           items: Array.isArray(f.items)
+             ? f.items
+                 .filter((it) => it && typeof it === 'object' && typeof it.name === 'string')
+-                .slice(0, 5000)
++                
+                 .map((it) => ({
+                   name: it.name.slice(0, 260),
+                   title: typeof it.title === 'string' ? it.title.slice(0, 260) : it.name.slice(0, 260),
+@@ -471,7 +472,7 @@
+     const v4Raw = safeGetItem(STORAGE_KEY);
+     if (v4Raw) {
+       try {
+-        return sanitizeState(JSON.parse(v4Raw));
++        return applyCheckpoint(storage,sanitizeState(JSON.parse(v4Raw)));
+       } catch {
+         // Fall through to legacy recovery if v4 was corrupted
+       }
+@@ -565,6 +566,7 @@
+       ? sanitizeSubtitleStyle(extraPrefs.subtitleStyle)
+       : null;
+     const payload = {
++      lyrics:readLyrics(storage),
+       app: 'همزة',
+       backupFormat: 'aaz-backup-v1',
+       schemaVersion: SCHEMA_VERSION,
+@@ -579,13 +581,13 @@
+         split: readSplitPrefs(),
+       },
+     };
+-    return JSON.stringify(payload, null, 2);
++    return JSON.stringify(payload);
+   }
+ 
+   function importBackupJson(jsonText) {
+     const rawText = String(jsonText || '');
+-    if (rawText.length > MAX_BACKUP_JSON_BYTES) {
+-      return { ok: false, error: 'Backup file exceeds maximum supported size (8 MB)' };
++    if (new TextEncoder().encode(rawText).length > MAX_BACKUP_JSON_BYTES) {
++      return { ok: false, error: 'Backup file exceeds maximum supported size (32 MB)' };
+     }
+     let parsed;
+     try {
+@@ -597,28 +599,11 @@
+       return { ok: false, error: 'Backup payload is not an object' };
+     }
+ 
+-    const rawState =
+-      parsed.backupFormat === 'aaz-backup-v1' && parsed.state && typeof parsed.state === 'object'
+-        ? parsed.state
+-        : parsed.savedPlaylists || parsed.progressByKey || parsed.watchHistory || parsed.mediaLibrary
+-          ? parsed
+-          : null;
+-
+-    if (!rawState) {
+-      return { ok: false, error: 'Unrecognized همزة backup structure' };
+-    }
+-
+-    // Save a pre-restore rollback snapshot before replacing user state
+-    const existingRaw = safeGetItem(STORAGE_KEY);
+-    if (existingRaw) {
+-      safeSetItem(BACKUP_PRE_RESTORE_KEY, existingRaw);
+-    }
+-
+-    const sanitized = migrateStateObject(rawState);
+-    const saved = save(sanitized);
+-    if (!saved) {
+-      return { ok: false, error: 'Storage quota exceeded or unavailable' };
+-    }
++    if(!validateBackup(parsed))return {ok:false,error:'Invalid or incomplete backup'};
++    const sanitized=migrateStateObject(parsed.state);
++    if(!replaceState(storage,STORAGE_KEY,BACKUP_PRE_RESTORE_KEY,sanitized,parsed.lyrics,save))
++      return {ok:false,error:'storage'};
++    storage.removeItem('studio.resume');
+ 
+     let cleanPrefs = null;
+     if (parsed.prefs && typeof parsed.prefs === 'object' && !Array.isArray(parsed.prefs)) {
+@@ -644,7 +629,7 @@
+       ok: true,
+       state: sanitized,
+       prefs: cleanPrefs,
+-      rollbackKey: existingRaw ? BACKUP_PRE_RESTORE_KEY : null,
++      rollbackKey: BACKUP_PRE_RESTORE_KEY,
+     };
+   }
+ 
+@@ -652,8 +637,10 @@
+     const prevRaw = safeGetItem(BACKUP_PRE_RESTORE_KEY);
+     if (!prevRaw) return { ok: false, error: 'No pre-restore backup available' };
+     try {
+-      const prevState = sanitizeState(JSON.parse(prevRaw));
+-      const ok = save(prevState);
++      const r=JSON.parse(prevRaw);
++      const prevState=sanitizeState(r.studioSnapshot===1?JSON.parse(r.before||'{}'):r);
++      const ok=replaceState(storage,STORAGE_KEY,BACKUP_PRE_RESTORE_KEY,prevState,r.studioSnapshot===1?JSON.parse(r.songs||'{}'):undefined,save);
++      if(ok)storage.removeItem('studio.resume');
+       return ok
+         ? { ok: true, state: prevState }
+         : { ok: false, error: 'Storage quota exceeded or unavailable' };
+--- a/app/js/modules/themes-catalog.js
++++ b/app/js/modules/themes-catalog.js
+@@ -7,115 +7,8 @@
+ export const DEFAULT_SKIN = 'foliage';
+ export const SKIN_STORAGE_KEY = 'aaz_skin';
+ 
+-export const SKINS = Object.freeze([
+-  Object.freeze({
+-    id: 'foliage',
+-    nameEn: 'Foliage Studio',
+-    nameAr: 'استوديو فولييج (الافتراضي)',
+-    descEn: 'Signature balanced studio panels, crisp hairline borders & Plus Jakarta Sans',
+-    descAr: 'تصميم الاستوديو الأصلي المتوازن بحواف ناعمة وحدود دقيقة',
+-    tagEn: 'Default',
+-    tagAr: 'الافتراضي',
+-  }),
+-  Object.freeze({
+-    id: 'minecraft',
+-    nameEn: 'Minecraft Craft',
+-    nameAr: 'ماينكرافت (بلوكات)',
+-    descEn: 'Grass-block trim, cobblestone 3D beveled slots, XP-bar scrubber & blocky pixel UI',
+-    descAr: 'شريط عشب أخضر ومربعات حجرية بارزة وشريط خبرة بطابع ماينكرافت',
+-    tagEn: 'Voxel Game',
+-    tagAr: 'ألعاب',
+-  }),
+-  Object.freeze({
+-    id: 'lego',
+-    nameEn: 'LEGO Brick',
+-    nameAr: 'ليجو (مكعبات)',
+-    descEn: 'Glossy clickable 3D bricks, circular stud textures, green baseplate & classic brick accents',
+-    descAr: 'مكعبات لامعة ثلاثية الأبعاد بنقشة دوائر الليجو وألوان المكعبات الكلاسيكية',
+-    tagEn: 'Toy Brick',
+-    tagAr: 'مكعبات',
+-  }),
+-  Object.freeze({
+-    id: 'mario',
+-    nameEn: 'Super Arcade 16-Bit',
+-    nameAr: 'سوبر أركيد 16-Bit',
+-    descEn: 'Glossy cartridge buttons, pipe-green hero controls, coin-gold & castle-sky accents',
+-    descAr: 'أزرار ألعاب كلاسيكية لامعة بلون الأنابيب الأخضر ولمسات ذهبية وحمراء',
+-    tagEn: '16-Bit',
+-    tagAr: 'كلاسيك',
+-  }),
+-  Object.freeze({
+-    id: 'retro95',
+-    nameEn: 'Classic OS 95',
+-    nameAr: 'كمبيوتر كلاسيك 95',
+-    descEn: 'Authentic 95 teal desktop, silver-gray 3D raised/sunken bevels, green titlebars & Tahoma',
+-    descAr: 'سطح مكتب تسعينياتي حقيقي بنوافذ رمادية ثلاثية الأبعاد وحواف حادة',
+-    tagEn: 'Classic OS',
+-    tagAr: 'ويندوز 95',
+-  }),
+-  Object.freeze({
+-    id: 'terminal',
+-    nameEn: 'Phosphor CRT',
+-    nameAr: 'شاشة تيرمينال CRT',
+-    descEn: 'Glowing phosphor CRT monitor with scanlines in Dark Mode & green-bar ledger paper in Light',
+-    descAr: 'شاشة تيرمينال فوسفورية مضيئة بخطوط المسح في الداكن وورق طابعة قديم في الفاتح',
+-    tagEn: 'CRT Tech',
+-    tagAr: 'تيرمينال',
+-  }),
+-  Object.freeze({
+-    id: 'cyber',
+-    nameEn: 'Cyber Tactical HUD',
+-    nameAr: 'سايبر ألعاب مستقبلي',
+-    descEn: '45° chamfered armor corners, obsidian-navy cockpit, laser emerald & cyan HUD trim',
+-    descAr: 'زوايا تكتيكية مقطوعة بزاوية 45 درجة مع إضاءة خضراء وسماوية مستقبلية',
+-    tagEn: 'Sci-Fi HUD',
+-    tagAr: 'مستقبلي',
+-  }),
+-  Object.freeze({
+-    id: 'hifi',
+-    nameEn: 'Hi-Fi Stereo',
+-    nameAr: 'جهاز استوديو Hi-Fi',
+-    descEn: 'Precision brushed-aluminium faceplate, warm walnut side panels, amber VU meters and tactile transport controls',
+-    descAr: 'واجهة ألومنيوم مصقولة وجوانب من خشب الجوز ومؤشرات صوتية كهرمانية وأزرار تحكم دقيقة',
+-    tagEn: 'Hardware',
+-    tagAr: 'صوتيات',
+-  }),
+-  Object.freeze({
+-    id: 'glass',
+-    nameEn: 'Aura Glass',
+-    nameAr: 'أورا جلاس',
+-    descEn: 'Layered translucent acrylic, responsive light refraction and a calm emerald glass atmosphere',
+-    descAr: 'طبقات زجاجية شفافة وانكسارات ضوئية متفاعلة وأجواء زمردية هادئة',
+-    tagEn: 'Frosted',
+-    tagAr: 'زجاجي',
+-  }),
+-  Object.freeze({
+-    id: 'editorial',
+-    nameEn: 'Royal Forest Editorial',
+-    nameAr: 'كلاسيك ملكي فاخر',
+-    descEn: 'Ivory parchment & velvet forest green, antique gold double borders & Georgia serif type',
+-    descAr: 'ورق عاجي وأخضر ملكي غامق بإطارات ذهبية مزدوجة وخط كلاسيكي فاخر',
+-    tagEn: 'Luxury',
+-    tagAr: 'فاخر',
+-  }),
+-  Object.freeze({
+-    id: 'clay',
+-    nameEn: 'Soft Toy Clay',
+-    nameAr: 'صلصال ناعم ثلاثي الأبعاد',
+-    descEn: 'Puffy 3D pillow buttons with glossy top highlights, plush curves & warm coral accents',
+-    descAr: 'أزرار منفوخة ناعمة ثلاثية الأبعاد بإضاءة لامعة وحواف دائرية مريحة',
+-    tagEn: 'Clay 3D',
+-    tagAr: 'مجسّم',
+-  }),
+-
+-  Object.freeze({ id:'winter', nameEn:'Winter Glass', nameAr:'شتاء بلوري', descEn:'Glacial blue, frosted glass, crystalline edges and quiet snowfall', descAr:'أزرق جليدي وزجاج متجمد وحواف بلورية وتساقط ثلجي هادئ', tagEn:'Seasonal · Winter', tagAr:'موسمي · الشتاء' }),
+-  Object.freeze({ id:'spring', nameEn:'Spring Bloom', nameAr:'ربيع مزهر', descEn:'Fresh botanical greens, blossom pinks, new leaves and gentle morning light', descAr:'أخضر نباتي نضر ووردي الأزهار وأوراق جديدة وضوء صباحي لطيف', tagEn:'Seasonal · Spring', tagAr:'موسمي · الربيع' }),
+-  Object.freeze({ id:'summer', nameEn:'Summer Solstice', nameAr:'صيف مشمس', descEn:'Sun-warmed amber, ocean teal, radiant highlights and subtle heat haze', descAr:'كهرماني دافئ وتركواز بحري ولمعان شمسي وتموجات حرارية خفيفة', tagEn:'Seasonal · Summer', tagAr:'موسمي · الصيف' }),
+-  Object.freeze({ id:'autumn', nameEn:'Autumn Ember', nameAr:'خريف نحاسي', descEn:'Copper, rust and maple tones with layered paper and warm wood textures', descAr:'نحاسي وقرميدي وألوان القيقب مع ملمس ورقي ودرجات خشبية دافئة', tagEn:'Seasonal · Autumn', tagAr:'موسمي · الخريف' }),
+-  Object.freeze({ id:'roblox', nameEn:'Roblox Block Party', nameAr:'روبلوكس المكعبات', descEn:'Toy-block geometry, bold primary accents, beveled tiles and snap-together interactions', descAr:'هندسة مكعبات مرحة وألوان أساسية وبلاطات بارزة وتفاعلات تشبه تركيب القطع', tagEn:'Block World', tagAr:'عالم المكعبات' }),
+-  Object.freeze({ id:'egyptian', nameEn:'Ancient Egyptian Civilization', nameAr:'الحضارة المصرية القديمة', descEn:'Papyrus, Nile blue, lapis lazuli, lotus, faience and carved architectural geometry', descAr:'بردي وأزرق النيل واللازورد واللوتس والخزف الأزرق وزخارف معمارية محفورة', tagEn:'Ancient World', tagAr:'حضارة عريقة' }),
+-
+-]);
++export { worlds as SKINS } from '../../worlds.js';
++import { worlds as SKINS } from '../../worlds.js';
+ 
+ export const SKIN_IDS = new Set(SKINS.map((s) => s.id));
+ 
+--- a/app/js/modules/visualizer.js
++++ b/app/js/modules/visualizer.js
+@@ -416,7 +416,7 @@
+         drawRipple(c);
+         break;
+       default:
+-        drawSpectrum(c);
++        drawThemeSpectrum(c);
+     }
+     ctx.restore();
+   }
+@@ -953,3 +953,5 @@
+     },
+   };
+ }
++
++import {drawThemeSpectrum} from '../../theme-visualizer.js';
+--- a/app/js/modules/window-layout.js
++++ b/app/js/modules/window-layout.js
+@@ -1,3 +1,4 @@
++import { report } from '../../diagnostics.js';
+ /**
+  * Window Layout Persistence & Mini Player Coordinator (Phase 3 Features 4 & 5).
+  *
+@@ -108,7 +109,7 @@
+   function scheduleGeometrySave(delayMs = 350) {
+     clearTimeout(saveTimer);
+     saveTimer = setTimeout(() => {
+-      captureAndSaveCurrentGeometry().catch(() => {});
++      captureAndSaveCurrentGeometry().catch(error => report('layout.save', error));
+     }, delayMs);
+   }
+ 
+@@ -143,7 +144,7 @@
+               }
+             });
+           }
+-        } catch {}
++        } catch (error) { report('layout.restore', error); }
+       }
+ 
+       if (desktopBridge && typeof desktopBridge.setMiniMode === 'function') {
+--- a/app/js/ui/phase3-controller.js
++++ b/app/js/ui/phase3-controller.js
+@@ -1,3 +1,5 @@
++import { report } from '../../diagnostics.js';
++import {ask} from '../../overlays.js';
+ /**
+  * Phase 3 Product Evolution Controller for Hamza.
+  *
+@@ -8,7 +10,7 @@
+  * 4. Mini Player Mode (compact floating HUD reusing the same playback engine)
+  * 5. Window Layout Persistence (delegated to workspace-shell / window-layout)
+  * 6. Media Library Sidebar Tab (user-selected folders, rescan, remove, search, filter, sort)
+- * 7. Playback Settings Modal (speed, volume, resume, subtitle lang, aspect, audio output, GPU readout, JSON backup/restore)
++ * 7. Settings Modal (speed, volume, resume, subtitle lang, aspect, audio output, GPU readout, JSON backup/restore)
+  * 8. UX Polish (buffering indicator, empty states, bilingual EN/AR sync)
+  */
+ 
+@@ -34,7 +36,7 @@
+     tabLibrary: 'Library',
+     menuOpenRecent: 'Open Recent / History',
+     miniBtnTitle: 'Mini Player Mode (Ctrl+Shift+M)',
+-    settingsBtnTitle: 'Playback Settings (Ctrl+,)',
++    settingsBtnTitle: 'Settings (Ctrl+,)',
+     miniReturn: 'Full Player',
+     miniPin: 'Always on Top',
+     miniSizePreset: 'Cycle Mini Size (S / M / L)',
+@@ -109,7 +111,7 @@
+     scUpdated: 'Updated shortcut for "{action}" to {key}.',
+     scResetOneDone: 'Restored default shortcut for "{action}" ({key}).',
+     scResetDone: 'All keyboard shortcuts restored to defaults.',
+-    settingsTitle: 'Playback Settings',
++    settingsTitle: 'Settings',
+     setGrpPlayback: 'Playback',
+     setGrpAppearance: 'Appearance & subtitles',
+     setGrpAudioPrivacy: 'Sound & privacy',
+@@ -146,7 +148,7 @@
+     tabLibrary: 'المكتبة',
+     menuOpenRecent: 'الملفات الأخيرة / السجل',
+     miniBtnTitle: 'المشغل المصغر (Ctrl+Shift+M)',
+-    settingsBtnTitle: 'إعدادات التشغيل (Ctrl+,)',
++    settingsBtnTitle: 'الإعدادات (Ctrl+,)',
+     miniReturn: 'الوضع الكامل',
+     miniPin: 'تثبيت في الأعلى',
+     miniSizePreset: 'تغيير حجم المصغر (S / M / L)',
+@@ -221,7 +223,7 @@
+     scUpdated: 'تم تحديث اختصار "{action}" إلى {key}.',
+     scResetOneDone: 'تمت استعادة الاختصار الافتراضي لـ "{action}" ({key}).',
+     scResetDone: 'تمت استعادة جميع الاختصارات الافتراضية.',
+-    settingsTitle: 'إعدادات التشغيل',
++    settingsTitle: 'الإعدادات',
+     setGrpPlayback: 'التشغيل',
+     setGrpAppearance: 'المظهر والترجمة',
+     setGrpAudioPrivacy: 'الصوت والخصوصية',
+@@ -249,7 +251,7 @@
+     setExportBackup: 'تصدير نسخة احتياطية (.json)',
+     setImportBackup: 'استعادة نسخة...',
+     setResetDefaults: 'استعادة الإعدادات',
+-    setSavedNotice: 'تم حفظ إعدادات التشغيل.',
++    setSavedNotice: 'تم حفظ الإعدادات.',
+     setSaveFailedNotice: 'تعذّر حفظ التغييرات — مساحة التخزين المحلية ممتلئة أو غير متاحة.',
+     setBackupExported: 'تم تصدير النسخة الاحتياطية بنجاح.',
+     setBackupRestored: 'تمت استعادة النسخة الاحتياطية بنجاح.',
+@@ -1111,12 +1113,12 @@
+     const norm = api.normalizeFsPath || ((p) => String(p || '').toLowerCase());
+     const activeNormPath = currentTrack?.fullPath ? norm(currentTrack.fullPath) : '';
+ 
+-    const rowHeight = 60;
++    const grid = dom.libList.classList.contains("studioGridView"); const rowHeight = grid ? 88 : 60;
+     const maxScrollTop = Math.max(0, items.length * rowHeight - dom.libList.clientHeight);
+     const safeScrollTop = Math.min(previousScrollTop, maxScrollTop);
+     if (safeScrollTop !== previousScrollTop) dom.libList.scrollTop = safeScrollTop;
+     const virtualRange = items.length > 120
+-      ? getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
++      ? grid ? gridRange(items.length,safeScrollTop,dom.libList.clientHeight) : getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
+       : { start: 0, end: items.length, topPadding: 0, bottomPadding: 0 };
+     if (virtualRange.topPadding > 0) {
+       const spacer = document.createElement('div');
+@@ -1647,7 +1649,7 @@
+   }
+ 
+   /* -------------------------------------------------------------------------
+-     6. Playback Settings Modal + Backup/Restore + Hardware Accel Readout
++     6. Settings Modal + Backup/Restore + Hardware Accel Readout
+      ------------------------------------------------------------------------- */
+   function syncSettingsModalUI() {
+     const cfg = settingsManager.get();
+@@ -1753,7 +1755,7 @@
+     api.media.addEventListener('timeupdate', () => {
+       syncMiniPlayerTimeUI();
+       const now = Date.now();
+-      if (now - uiState.lastHistoryPersistAt < 4000) return;
++      if (now - uiState.lastHistoryPersistAt < 30000) return;
+       const tr = api.getCurrentTrack();
+       if (!tr || api.media.paused) return;
+       uiState.lastHistoryPersistAt = now;
+@@ -1780,10 +1782,16 @@
+       });
+     }
+     if (dom.historyClearMenuBtn) {
+-      dom.historyClearMenuBtn.addEventListener('click', (e) => {
++      dom.historyClearMenuBtn.addEventListener('click', async (e) => {
+         e.stopPropagation();
+         if (historyManager.getEntries().length === 0) return;
+-        historyManager.clearAll();
++        if(window.__TAURI__||window.parent.__TAURI__){
++          if(!await ask(api.getLang()==='ar'?'مسح السجل ونسيان أذونات الملفات للجلسة التالية؟':'Clear history and forget saved file access for next session?'))return;
++          try{await (window.__TAURI__||window.parent.__TAURI__).core.invoke('studio_privacy',{action:'forget'})}
++          catch{api.showNotice(api.getLang()==='ar'?'تعذّر نسيان الأذونات. أعد المحاولة.':'Could not clear permissions. Retry.',true);return}
++        }
++        historyManager.clearAll();window.dispatchEvent(new Event('studio-history-reset'));
++        if(!lastPersistOk)return;
+         renderHistory();
+         if (api.closeAllMenus) api.closeAllMenus();
+         api.showNotice(p3t('histCleared'));
+@@ -1832,7 +1840,7 @@
+         libraryScrollFrame = requestAnimationFrame(() => {
+           libraryScrollFrame = 0;
+           if (api.desktopBridge?.isAndroid || libraryVirtualItemCount <= 120) return;
+-          const range = getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
++          const range = dom.libList.classList.contains("studioGridView") ? gridRange(libraryVirtualItemCount, dom.libList.scrollTop,dom.libList.clientHeight) : getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
+           const key = `${range.start}:${range.end}`;
+           if (key !== lastLibraryWindowKey) renderLibrary();
+         });
+@@ -1946,7 +1954,7 @@
+             api.desktopBridge
+               .startWindowDrag()
+               .then(() => api.postToShell('aaz-window-action', { action: 'mini-drag-end' }))
+-              .catch(() => {});
++              .catch(error => report('window.settings', error));
+           }
+         }
+       };
+@@ -2089,13 +2097,14 @@
+     // JSON Backup Export & Restore
+     if (dom.setExportBackupBtn) {
+       dom.setExportBackupBtn.addEventListener('click', async () => {
+-        const json = api.storageManager.exportBackupJson({
++        let json;try{json = api.storageManager.exportBackupJson({
+           theme: api.getTheme(),
+           skin: api.getSkin ? api.getSkin() : 'foliage',
+           lang: api.getLang(),
+           subtitleStyle: api.getSubtitleStyle(),
+         });
+-        const fileName = `aaz-player-backup-${new Date().toISOString().slice(0, 10)}.json`;
++        }catch{api.showNotice(api.getLang()==='ar'?'تعذّر تصدير جميع البيانات. تحقّق من التخزين.':'Cannot export all data. Check storage.',true);return}
++        const fileName = `Hamza-Studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+         if (api.desktopBridge?.isAndroid && typeof api.desktopBridge.saveTextFile === 'function') {
+           try {
+             const res = await api.desktopBridge.saveTextFile(fileName, json, 'application/json');
+@@ -2126,10 +2135,12 @@
+         const file = e.target.files?.[0];
+         if (!file) return;
+         try {
+-          const text = await file.text();
+-          const res = api.storageManager.importBackupJson(text);
++          if(file.size>32*1024*1024){api.errorHandler.notifyMessage('backupInvalid');return}
++          const text=await file.text();
++          if(!await ask(api.getLang()==='ar'?'استبدال المكتبة والقوائم والإعدادات ببيانات النسخة الاحتياطية؟':'Replace library, playlists and settings with the backup?'))return;
++          const res=api.storageManager.importBackupJson(text);
+           if (!res.ok) {
+-            api.errorHandler.notifyMessage('backupInvalid');
++            if(res.error==='storage')api.showNotice(api.getLang()==='ar'?'لا توجد مساحة كافية لحفظ نسخة الرجوع. حرّر مساحة.':'Not enough storage to restore safely. Free space and retry.',true);else api.errorHandler.notifyMessage('backupInvalid');
+             return;
+           }
+           storeCache = res.state;
+@@ -2188,3 +2199,5 @@
+     },
+   };
+ }
++
++function gridRange(count,top,height){const r=getVirtualRange(Math.ceil(count/2),top,height,176,4);return {...r,start:r.start*2,end:Math.min(count,r.end*2)}}
+--- a/app/js/ui/workspace-shell.js
++++ b/app/js/ui/workspace-shell.js
+@@ -1,3 +1,4 @@
++import { report } from '../../diagnostics.js';
+ /**
+  * Top-Level Multi-Tab Workspace Shell (Phase 1 Messaging Hardening + Phase 3 Window Layout & Mini Player).
+  */
+@@ -63,7 +64,7 @@
+     shellLang = localStorage.getItem('aaz_lang') || 'en';
+     shellSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+     shellThemeMotionEnabled = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
+-  } catch {}
++  } catch (error) { report('preferences.read', error); }
+ 
+   function syncWinMaxIcons(isMax) {
+     shellIsMaximized = Boolean(isMax);
+@@ -85,6 +86,7 @@
+ 
+   const tabs = [];
+   let activeTabId = null;
++  import('../../studio.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));
+   let tabSeq = 0;
+ 
+   function getTabBaseUrl() {
+@@ -105,7 +107,7 @@
+     const sig = `${payload.hasMedia ? 1 : 0}|${payload.isPlaying ? 1 : 0}|${payload.canPrev ? 1 : 0}|${payload.canNext ? 1 : 0}|${payload.lang}`;
+     if (sig === lastTaskbarSig) return;
+     lastTaskbarSig = sig;
+-    shellDesktop.updateTaskbarState(payload).catch(() => {});
++    shellDesktop.updateTaskbarState(payload).catch(error => report('taskbar.sync', error));
+   }
+ 
+   function updateWindowTitle() {
+@@ -223,7 +225,7 @@
+   try {
+     const rawSplit = localStorage.getItem(SPLIT_PREFS_KEY);
+     if (rawSplit) splitPrefs = sanitizeSplitPrefs(JSON.parse(rawSplit));
+-  } catch {}
++  } catch (error) { report('split.read', error); }
+   let splitDivider = null;
+   let splitMenu = null;
+   let splitDragShield = null;
+@@ -231,7 +233,7 @@
+   function saveSplitPrefs() {
+     try {
+       localStorage.setItem(SPLIT_PREFS_KEY, JSON.stringify(splitPrefs));
+-    } catch {}
++    } catch (error) { report('split.write', error); }
+   }
+ 
+   function splitTr(en, ar) {
+@@ -308,7 +310,7 @@
+       dragging = true;
+       try {
+         div.setPointerCapture(ev.pointerId);
+-      } catch {}
++      } catch (error) { report('divider.capture', error); }
+       splitDragShield.hidden = false;
+       div.classList.add('is-dragging');
+       ev.preventDefault();
+@@ -323,7 +325,7 @@
+       dragging = false;
+       try {
+         div.releasePointerCapture(ev.pointerId);
+-      } catch {}
++      } catch (error) { report('divider.release', error); }
+       splitDragShield.hidden = true;
+       div.classList.remove('is-dragging');
+       saveSplitPrefs();
+@@ -476,7 +478,7 @@
+     else {
+       try {
+         tabs.find((tb) => tb.id === tabId)?.iframe.contentWindow?.focus();
+-      } catch {}
++      } catch (error) { report('split.focus', error); }
+     }
+   }
+ 
+@@ -671,7 +673,7 @@
+     updateWindowTitle();
+     try {
+       target.iframe.contentWindow?.focus();
+-    } catch {}
++    } catch (error) { report('tab.focus', error); }
+   }
+ 
+   function createTab(options = {}) {
+@@ -718,7 +720,7 @@
+     const [removed] = tabs.splice(idx, 1);
+     try {
+       removed.iframe.src = 'about:blank';
+-    } catch {}
++    } catch (error) { report('tab.detach', error); }
+     removed.iframe.remove();
+     if (wasInSplit) {
+       // The surviving side becomes a normal full-size tab again.
+@@ -896,19 +898,19 @@
+     }
+ 
+     if (msg.type === 'aaz-tab-mini-mode') {
+-      applyShellMiniMode(msg.enabled, msg.alwaysOnTop).catch(() => {});
++      applyShellMiniMode(msg.enabled, msg.alwaysOnTop).catch(error => report('mini.toggle', error));
+       return;
+     }
+ 
+     if (msg.type === 'aaz-window-action') {
+       if (msg.action === 'minimize') {
+-        shellDesktop?.minimizeWindow?.().catch(() => {});
++        shellDesktop?.minimizeWindow?.().catch(error => report('window.minimize', error));
+       } else if (msg.action === 'close') {
+         windowLayout.captureAndSaveCurrentGeometry().finally(() => {
+-          shellDesktop?.closeWindow?.().catch(() => {});
++          shellDesktop?.closeWindow?.().catch(error => report('window.close', error));
+         });
+       } else if (msg.action === 'mini-preset' && msg.width && msg.height) {
+-        windowLayout.resizeMiniPreset(msg.width, msg.height).catch(() => {});
++        windowLayout.resizeMiniPreset(msg.width, msg.height).catch(error => report('mini.resize', error));
+       } else if (msg.action === 'mini-drag-end') {
+         windowLayout.scheduleGeometrySave(300);
+       }
+@@ -946,7 +948,7 @@
+         nextLang = localStorage.getItem('aaz_lang') || 'en';
+         nextSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
+         nextMotion = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
+-      } catch {}
++      } catch (error) { report('preferences.sync', error); }
+       applyShellPrefs(nextTheme, nextLang, nextSkin, nextMotion);
+       tabs.forEach((tb) => {
+         if (tb.iframe && tb.iframe.contentWindow) {
+@@ -994,11 +996,11 @@
+     if (winControls) winControls.hidden = false;
+ 
+     // Restore persisted window geometry safely across connected monitors
+-    windowLayout.restoreMainWindowOnStartup().catch(() => {});
++    windowLayout.restoreMainWindowOnStartup().catch(error => report('window.restore', error));
+ 
+     if (winMinBtn) {
+       winMinBtn.addEventListener('click', () => {
+-        shellDesktop.minimizeWindow?.().catch(() => {});
++        shellDesktop.minimizeWindow?.().catch(error => report('window.minimize', error));
+       });
+     }
+     if (winMaxBtn) {
+@@ -1006,13 +1008,13 @@
+         shellDesktop.toggleMaximize?.().then((isMax) => {
+           syncWinMaxIcons(isMax);
+           windowLayout.scheduleGeometrySave(200);
+-        }).catch(() => {});
++        }).catch(error => report('window.maximize', error));
+       });
+     }
+     if (winCloseBtn) {
+       winCloseBtn.addEventListener('click', async () => {
+         await windowLayout.captureAndSaveCurrentGeometry();
+-        shellDesktop.closeWindow?.().catch(() => {});
++        shellDesktop.closeWindow?.().catch(error => report('window.close', error));
+       });
+     }
+ 
+@@ -1024,7 +1026,7 @@
+       shellDesktop.toggleMaximize?.().then((isMax) => {
+         syncWinMaxIcons(isMax);
+         windowLayout.scheduleGeometrySave(200);
+-      }).catch(() => {});
++      }).catch(error => report('window.maximize', error));
+     };
+ 
+     const bindWindowDrag = (elNode, onlySelf = false) => {
+@@ -1050,7 +1052,7 @@
+           cleanupDrag();
+           shellDesktop.startWindowDrag?.().then(() => {
+             windowLayout.scheduleGeometrySave(450);
+-          }).catch(() => {});
++          }).catch(error => report('window.drag', error));
+         }
+       };
+ 
+@@ -1082,7 +1084,7 @@
+ 
+     let resizeSyncTimer = null;
+     const refreshMaximizedState = () => {
+-      shellDesktop.isMaximized?.().then(syncWinMaxIcons).catch(() => {});
++      shellDesktop.isMaximized?.().then(syncWinMaxIcons).catch(error => report('window.icons', error));
+     };
+     refreshMaximizedState();
+     window.addEventListener('resize', () => {
+@@ -1094,7 +1096,7 @@
+     });
+ 
+     window.addEventListener('beforeunload', () => {
+-      windowLayout.captureAndSaveCurrentGeometry().catch(() => {});
++      windowLayout.captureAndSaveCurrentGeometry().catch(error => report('window.geometry', error));
+     });
+ 
+     if (shellDesktop.onOpenExternal) {
+@@ -1147,7 +1149,7 @@
+         .then((paths) => {
+           if (Array.isArray(paths) && paths.length > 0) routeExternalFilesToTab(paths);
+         })
+-        .catch(() => {});
++        .catch(error => report('window.events', error));
+     }
+   }
+ 

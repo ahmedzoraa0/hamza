@@ -163,8 +163,8 @@ html:not(.focusMode):not(.cinemaMode):not(.is-mini-player):not(.looseQueue) #app
 .studioTicker[data-repeat]{animation:flowLeft 20s linear infinite}
 .studioTicker[data-repeat]::after{content:attr(data-repeat);position:absolute;inset-inline-start:calc(100% + 44px);top:0}
 .studioTicker[data-repeat]:dir(rtl){animation-name:flowRight}
-@keyframes flowLeft{to{transform:translateX(calc(-100% - 44px))}}
-@keyframes flowRight{to{transform:translateX(calc(100% + 44px))}}
+@keyframes flowLeft{0%,5%{transform:none}95%,100%{transform:translateX(calc(-100% - 44px))}}
+@keyframes flowRight{0%,5%{transform:none}95%,100%{transform:translateX(calc(100% + 44px))}}
 @media(max-width:860px){
   #appShell .workspace #sidebarResizer{display:block}
   #appShell .studioModes button{padding:6px 7px;font-size:12px}
