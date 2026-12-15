@@ -8,7 +8,14 @@ const server=require('node:http').createServer((req,res)=>{
   res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(dest)]||'application/octet-stream');
   // Fixture access is injected only in memory on this loopback test server.
   if(url.pathname==='/js/app/player-app.js'){
-    return res.end(fs.readFileSync(dest,'utf8').replace('const desktopBridge =','let desktopBridge =').replace('      init().then(()=>studio(',`
+    return res.end(fs.readFileSync(dest,'utf8')
+      .replace('updateChecks(desktopBridge,state,handleUpdateStatus,t)', `updateChecks({
+        async checkForUpdates() {
+          window.qaChecks = (window.qaChecks || 0) + 1;
+          return window.qaOffer || {status:'not-available'};
+        }
+      },state,handleUpdateStatus,t)`)
+      .replace('const desktopBridge =','let desktopBridge =').replace('      init().then(()=>studio(',`
       window.savedFixture={
         connect:bridge=>{desktopBridge=bridge},
         openFilesPicker,openFolderWithPersistence,
@@ -151,6 +158,25 @@ server.listen(0,'127.0.0.1',async()=>{
     await require('./media-check.cjs')(page,ui);
     await checks.saved(page,ui,thumbnail);
     if(errors.length)throw errors[0];
+    // Exercise the real initial-tab timer and both manual entry points in a fresh session.
+    const qa = await browser.newPage({viewport:{width:1280,height:800}});
+    await qa.goto('http://127.0.0.1:'+server.address().port);
+    const frame = qa.frameLocator('iframe').first();
+    await frame.locator('.studioRail button').first().waitFor({timeout:15000});
+    const body = frame.locator('body');
+    for(let i=0;i<60 && !(await body.evaluate(()=>window.qaChecks));i++) await qa.waitForTimeout(150);
+    assert.equal(await body.evaluate(()=>window.qaChecks),1);
+    assert.equal(await frame.locator('#updateBanner').isVisible(),false);
+    await body.evaluate(()=>{window.qaOffer={status:'available',version:'2.0.1'}});
+    await frame.locator('#setCheckUpdatesBtn').evaluate(b=>b.click());
+    await frame.locator('#updateBannerText').filter({hasText:'2.0.1'}).waitFor({timeout:4000});
+    assert.equal(await body.evaluate(()=>window.qaChecks),2);
+    await body.evaluate(()=>{window.qaOffer={status:'not-available'}});
+    await frame.locator('[data-cmd="check-updates"]').first().evaluate(b=>b.click());
+    await frame.locator('#updateBanner').waitFor({state:'hidden',timeout:4000});
+    assert.equal(await body.evaluate(()=>window.qaChecks),3);
+    await qa.close();
+    console.log('Player update QA passed: startup, manual settings and menu, new version and stale offer removal');
   }catch(err){console.error('StudioError',err.stack);process.exitCode=1}
   finally{await browser?.close();server.close()}
 });

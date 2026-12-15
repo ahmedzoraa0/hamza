@@ -30,7 +30,7 @@
                <button type="button" class="menu-action" data-cmd="check-updates"><span class="menu-action-label" data-i18n="cmdCheckUpdates">Check for Updates...</span></button>
                <button type="button" class="menu-action" data-cmd="show-shortcuts"><span class="menu-action-label" data-i18n="cmdShortcuts">Keyboard Shortcuts</span><span class="menu-shortcut">?</span></button>
                <div class="menu-sep"></div>
--              <div class="menu-heading" id="menuVersionLabel">همزة v1.2.0</div>
+-              <div class="menu-heading" id="menuVersionLabel">همزة v2.0.0</div>
 +              <div class="menu-heading" id="menuVersionLabel">همزة v__STUDIO_VERSION__</div>
              </div>
            </div>
@@ -50,8 +50,8 @@
            <div class="settings-row settings-row-stack">
              <div class="settings-label-col">
 -              <span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>
--              <span class="settings-sub" id="setAppVersionLabel">همزة v1.2.0</span>
-+              <span class="settings-label">Hamza Studio</span>
+-              <span class="settings-sub" id="setAppVersionLabel">همزة v2.0.0</span>
++              <span class="settings-label">همزة</span>
 +              <span class="settings-sub" id="setAppVersionLabel">همزة v__STUDIO_VERSION__</span>
              </div>
              <div class="settings-control">
@@ -90,10 +90,61 @@
          Some(inspect_path_list(paths))
      })
      .await
-@@ -2924,14 +2928,6 @@
+@@ -2901,6 +2905,49 @@
+     }
+ }
+ 
++// 1.2.0 clients require this exact asset convention, independent of the Windows display name.
++fn player_update<'a>(
++    release: &'a serde_json::Value,
++    current: &str,
++) -> Result<Option<(String, &'a serde_json::Value)>, &'static str> {
++    let tag = release["tag_name"].as_str().ok_or("missing tag")?;
++    let version = tag.strip_prefix('v').or_else(|| tag.strip_prefix('V')).unwrap_or(tag);
++    if version.split('.').count() != 3
++        || !version.split('.').all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n))
++    {
++        return Err("invalid version");
++    }
++    if parse_semver(version) <= parse_semver(current) {
++        return Ok(None);
++    }
++    let name = format!("Hamza-Studio-Setup-{version}.exe");
++    let asset = release["assets"].as_array().ok_or("missing assets")?
++        .iter().find(|a| a["name"].as_str() == Some(name.as_str()))
++        .ok_or("missing Windows installer")?;
++    Ok(Some((version.to_owned(), asset)))
++}
++
++#[test]
++fn player_update_qa() {
++    for tag in ["2.0.0", "v2.0.0"] {
++        let r = serde_json::json!({"tag_name":tag, "assets":[
++            {"name":"old-setup.exe"}, {"name":"Hamza-Studio-Setup-2.0.0.exe"}
++        ]});
++        for prior in ["1.2.0", "1.16.0"] {
++            let (version, asset) = player_update(&r, prior).unwrap().unwrap();
++            assert_eq!(version, "2.0.0");
++            assert_eq!(asset["name"], "Hamza-Studio-Setup-2.0.0.exe");
++        }
++        for current in ["2.0.0", "2.0.3"] {
++            assert!(player_update(&r, current).unwrap().is_none());
++        }
++    }
++    for tag in ["bad", "2.0.1"] {
++        let r = serde_json::json!({"tag_name":tag, "assets":[]});
++        assert!(player_update(&r, "2.0.0").is_err());
++    }
++}
++
+ #[tauri::command]
+ async fn aaz_check_updates(
+     app: AppHandle,
+@@ -2923,14 +2970,6 @@
+             }));
          }
      };
- 
+-
 -    if let Err(err_msg) = get_configured_updater_pubkey() {
 -        let _ = app.emit(
 -            "aaz:update-status",
@@ -101,11 +152,10 @@
 -        );
 -        return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
 -    }
--
+ 
      let url = format!("https://api.github.com/repos/{repo}/releases/latest");
      let fetch_res = tauri::async_runtime::spawn_blocking(move || {
-         let agent = build_secure_http_agent(10, 20);
-@@ -2951,10 +2947,7 @@
+@@ -2951,67 +2990,22 @@
      let release = match fetch_res {
          Ok(v) => v,
          Err(msg) => {
@@ -117,22 +167,30 @@
              return Ok(serde_json::json!({ "status": "error", "message": msg }));
          }
      };
-@@ -2969,10 +2962,7 @@
-         .to_string();
  
-     if parse_semver(&remote_ver) <= parse_semver(&current_ver) {
+-    let tag = release
+-        .get("tag_name")
+-        .and_then(|v| v.as_str())
+-        .unwrap_or("");
+-    let remote_ver = tag
+-        .trim_start_matches('v')
+-        .trim_start_matches('V')
+-        .to_string();
+-
+-    if parse_semver(&remote_ver) <= parse_semver(&current_ver) {
 -        let _ = app.emit(
 -            "aaz:update-status",
 -            serde_json::json!({ "status": "not-available", "version": current_ver }),
 -        );
-+
-         return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
-     }
- 
-@@ -2982,36 +2972,19 @@
-         .cloned()
-         .unwrap_or_default();
- 
+-        return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
+-    }
+-
+-    let assets = release
+-        .get("assets")
+-        .and_then(|v| v.as_array())
+-        .cloned()
+-        .unwrap_or_default();
+-
 -    let selected_asset = assets
 -        .iter()
 -        .find(|a| {
@@ -156,18 +214,18 @@
 -            })
 -        });
 -
-+    let setup = format!("Hamza-Studio-Setup-{remote_ver}.exe");
-+    let selected_asset = assets.iter().find(|a| {
-+        a.get("name").and_then(|n| n.as_str()).is_some_and(|name| name.eq_ignore_ascii_case(&setup))
-+    });
-     let Some(asset) = selected_asset else {
+-    let Some(asset) = selected_asset else {
 -        let _ = app.emit(
 -            "aaz:update-status",
 -            serde_json::json!({ "status": "not-available", "version": current_ver }),
 -        );
-+
-         return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
+-        return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
++    let (remote_ver, asset) = match player_update(&release, &current_ver) {
++        Ok(Some(pair)) => pair,
++        Ok(None) => return Ok(serde_json::json!({"status":"not-available","version":current_ver})),
++        Err(_) => return Ok(serde_json::json!({"status":"error"})),
      };
++    let assets = release["assets"].as_array().expect("validated release assets");
 +
 +    if let Err(err_msg) = get_configured_updater_pubkey() {
 +
@@ -176,7 +234,7 @@
  
      let asset_name = asset
          .get("name")
-@@ -3025,10 +2998,7 @@
+@@ -3025,10 +3019,7 @@
          .to_string();
  
      if let Err(err_msg) = validate_update_download_url(&dl_url, &repo) {
@@ -188,7 +246,7 @@
          return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
      }
  
-@@ -3079,10 +3049,7 @@
+@@ -3079,10 +3070,7 @@
      let Some(verified_expected_sha256) = expected_sha256 else {
          let err_msg =
              "Update refused: release does not include a valid SHA-256 checksum.".to_string();
@@ -200,7 +258,7 @@
          return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
      };
  
-@@ -3103,10 +3070,7 @@
+@@ -3103,10 +3091,7 @@
          let err_msg =
              "Update refused: release does not include a required cryptographic signature (.minisig)."
                  .to_string();
@@ -212,7 +270,7 @@
          return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
      };
  
-@@ -3130,10 +3094,7 @@
+@@ -3130,10 +3115,7 @@
      let verified_sig_text = match sig_fetch {
          Ok(s) => s,
          Err(err_msg) => {
@@ -224,7 +282,7 @@
              return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
          }
      };
-@@ -3154,16 +3115,9 @@
+@@ -3154,16 +3136,9 @@
          *g = Some(verified_sig_text);
      }
  
@@ -244,7 +302,7 @@
  }
  
  struct AtomicFlagGuard<'a>(&'a AtomicBool);
-@@ -4824,7 +4778,9 @@
+@@ -4824,7 +4799,9 @@
      let initial_files = extract_supported_paths_from_argv(&initial_argv);
  
      let app_state = AppState::default();
@@ -254,7 +312,7 @@
          for raw in &initial_files {
              let p = Path::new(raw);
              if p.is_dir() {
-@@ -4839,6 +4795,7 @@
+@@ -4839,6 +4816,7 @@
      }
  
      let builder = tauri::Builder::default().manage(app_state).setup(|app| {
@@ -262,7 +320,7 @@
          if let Some(win) = app.get_webview_window("main") {
              taskbar::attach_taskbar_controls(&win);
          }
-@@ -4850,6 +4807,7 @@
+@@ -4850,6 +4828,7 @@
          let files = extract_supported_paths_from_argv(&argv);
          if !files.is_empty() {
              let state = app.state::<AppState>();
@@ -270,7 +328,7 @@
              for raw in &files {
                  let p = Path::new(raw);
                  if p.is_dir() {
-@@ -4869,7 +4827,7 @@
+@@ -4869,7 +4848,7 @@
  
          if let Some(win) = target_win {
              let _ = win.unminimize();
@@ -279,7 +337,7 @@
              if !files.is_empty() {
                  let _ = app.emit_to(win.label(), "aaz:open-external", files);
              }
-@@ -4887,6 +4845,7 @@
+@@ -4887,6 +4866,7 @@
              handle_aazmedia_protocol(ctx.app_handle(), req)
          })
          .invoke_handler(tauri::generate_handler![
@@ -292,7 +350,7 @@
 @@ -1,6 +1,6 @@
  [package]
  name = "aaz-player"
--version = "1.2.0"
+-version = "2.0.0"
 +version = "__STUDIO_VERSION__"
  description = "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player"
  authors = ["AAZ"]
@@ -343,6 +401,15 @@
          chooseOutputNativeBtn: document.getElementById('chooseOutputNativeBtn'),
          muteBtn: document.getElementById('muteBtn'),
          volHighIcon: document.getElementById('volHighIcon'),
+@@ -520,7 +523,7 @@
+         videoPanX: 0,                 // touch pan while zoomed (px)
+         videoPanY: 0,
+         videoCrop: 'default',         // 'default' | '16:9' | '21:9' | '4:3' | '1:1' | 'fill'
+-        appVersion: '1.6.0',
++        appVersion: '__STUDIO_VERSION__',
+         updateState: 'idle',          // 'idle' | 'available' | 'downloading' | 'downloaded'
+         audioSinkId: '',              // '' = System Default, or specific audiooutput deviceId
+         audioSinkLabel: '',
 @@ -591,14 +594,14 @@
            cmdPip: 'Picture-in-Picture',
            cmdFullscreen: 'Fullscreen',
@@ -387,7 +454,7 @@
 -          outputUnlock: 'Select / Show Device Names...',
 +          outputUnlock: 'Choose an output…',
 +          outputDiscover: 'Show hidden audio outputs…',
-+          outputAccess: 'Windows may hide speakers until microphone access is allowed. Hamza will briefly activate the microphone to read the device list, then stop it. No audio is recorded or sent. Windows may remember your permission.',
++          outputAccess: 'Windows may hide speakers until microphone access is allowed. همزة will briefly activate the microphone to read the device list, then stop it. No audio is recorded or sent. Windows may remember your permission.',
 +          outputProceed: 'Allow discovery',
 +          outputDenied: 'Access denied. Check microphone privacy settings in Windows, then try again.',
 +          outputReadFailed: 'Could not read audio devices. Check connected devices and permissions.',
@@ -1266,7 +1333,19 @@
            case 'open-files': openFilesPicker(); break;
            case 'new-tab': postToShell('aaz-new-tab'); break;
            case 'split-toggle': postToShell('aaz-split-request', { action: 'toggle' }); break;
-@@ -7167,59 +7179,19 @@
+@@ -7138,6 +7150,11 @@
+         if (state.updateSilent && status === 'available' && version && version === readDismissedUpdateVersion()) return;
+ 
+         if (status === 'checking') {
++          if (state.updateState === 'available') {
++            state.updateState = 'idle';
++            state.updateOfferedVersion = '';
++            el.updateBanner.hidden = true;
++          }
+           showInfo(t('updateChecking'));
+         } else if (status === 'available') {
+           state.updateState = 'available';
+@@ -7167,59 +7184,19 @@
          } else if (status === 'not-available') {
            showInfo(t('updateLatest'));
          } else if (status === 'error') {
@@ -1335,7 +1414,7 @@
  
        /* =======================================================================
           14C. Per-Window / Per-Tab Audio Output Routing (Speakers / Hands-Free)
-@@ -7454,13 +7426,12 @@
+@@ -7454,13 +7431,12 @@
          updateAudioOutputButtonUI();
          renderAudioOutputList();
          notifyShellTabState();
@@ -1352,7 +1431,7 @@
          if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
            state.audioDevices = [];
            state.defaultAudioDevice = null;
-@@ -7469,7 +7440,8 @@
+@@ -7469,7 +7445,8 @@
            return;
          }
          try {
@@ -1362,7 +1441,7 @@
            const outputs = all.filter((d) => d.kind === 'audiooutput');
            const defaultEntry = outputs.find((d) => d.deviceId === 'default') || null;
            const seen = new Set();
-@@ -7497,17 +7469,14 @@
+@@ -7497,17 +7474,14 @@
                }
              }
            }
@@ -1382,7 +1461,7 @@
          }
          state.audioDevicesLoaded = true;
          updateAudioOutputButtonUI();
-@@ -7536,8 +7505,7 @@
+@@ -7536,8 +7510,7 @@
  
            btn.append(nameSpan, checkSpan);
            btn.addEventListener('click', async () => {
@@ -1392,7 +1471,7 @@
            });
            return btn;
          };
-@@ -7547,56 +7515,60 @@
+@@ -7547,56 +7520,60 @@
            : t('outputDefault');
          el.audioOutputList.appendChild(makeRow('', defaultRowLabel));
  
@@ -1484,7 +1563,7 @@
          }
        }
  
-@@ -7695,7 +7667,7 @@
+@@ -7695,7 +7672,7 @@
          stopAutosaveTimer();
          AudioStudio.stopVisualizer();
          syncStageMotion();
@@ -1493,7 +1572,7 @@
        });
  
        // Android background playback: when the app goes to the background (home, another app, screen off)
-@@ -7723,7 +7695,7 @@
+@@ -7723,7 +7700,7 @@
  
        el.media.addEventListener('seeked', () => {
          if (state.activeSubtitleUrl && state.subtitlesEnabled) renderActiveSubtitleCues();
@@ -1502,7 +1581,7 @@
        });
  
        el.media.addEventListener('ended', () => {
-@@ -7797,7 +7769,8 @@
+@@ -7797,7 +7774,8 @@
          const code = el.media.error ? el.media.error.code : 0;
          if (track && (code === 2 || code === 3 || code === 4)) {
            // The WebView cannot decode it: hand the file to the native player (once) before anything else.
@@ -1512,7 +1591,7 @@
          }
          if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
            if (await retryTrackAsBlob(track)) return;
-@@ -7907,8 +7880,8 @@
+@@ -7907,8 +7885,8 @@
        });
  
        // Source buttons (Clean & Deduplicated)
@@ -1523,7 +1602,7 @@
        el.openFilesBtn.addEventListener('click', openFilesPicker);
        el.emptyOpenFilesBtn.addEventListener('click', openFilesPicker);
        el.savedImportBtn.addEventListener('click', () => {
-@@ -7972,7 +7945,15 @@
+@@ -7972,7 +7950,15 @@
          if (state.updateState === 'available' && desktopBridge.downloadUpdate) {
            el.updateActionBtn.disabled = true;
            try {
@@ -1540,7 +1619,7 @@
            } catch (err) {
              el.updateActionBtn.disabled = false;
              errorHandler.notify(ErrorCategory.UPDATE, err);
-@@ -8034,7 +8015,8 @@
+@@ -8034,7 +8020,8 @@
        });
        el.audioOutputPopover.addEventListener('click', (e) => e.stopPropagation());
        el.refreshOutputsBtn.addEventListener('click', () => refreshAudioOutputDevices());
@@ -1550,7 +1629,7 @@
        document.addEventListener('click', () => {
          if (!el.audioOutputPopover.hidden) toggleAudioOutputPopover(false);
        });
-@@ -8049,7 +8031,7 @@
+@@ -8049,7 +8036,7 @@
  
        el.dirInput.addEventListener('change', async (e) => {
          const files = e.target.files;
@@ -1559,7 +1638,7 @@
          const isAppend = state.appendModePending === 'folder';
          state.resumeAutoPlayPending = false;
          state.appendModePending = null;
-@@ -8071,7 +8053,7 @@
+@@ -8071,7 +8058,7 @@
          const files = Array.from(e.target.files || []);
          const isAppend = state.appendModePending === 'files';
          state.appendModePending = null;
@@ -1568,7 +1647,7 @@
          state.splitAutoPlayNext = false;
          const splitRequested = state.splitFileRequest === true;
          state.splitFileRequest = false;
-@@ -8125,7 +8107,7 @@
+@@ -8125,7 +8112,7 @@
          }
        });
  
@@ -1577,7 +1656,7 @@
          if (!e.shiftKey && state.activeSubtitleUrl) {
            state.subtitlesEnabled = !state.subtitlesEnabled;
            el.subtitleBtn.classList.toggle('is-active', state.subtitlesEnabled);
-@@ -8134,7 +8116,7 @@
+@@ -8134,7 +8121,7 @@
          }
          el.subtitleInput.value = '';
          el.subtitleInput.click();
@@ -1586,7 +1665,7 @@
  
        el.closeSubtitleModalBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
        el.subDoneBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
-@@ -8170,7 +8152,7 @@
+@@ -8170,7 +8157,7 @@
        });
        el.subOffsetResetBtn.addEventListener('click', () => resetSubtitleOffset(false));
        el.subResetBtn.addEventListener('click', () => {
@@ -1595,7 +1674,7 @@
          renderFontPickerList();
        });
  
-@@ -8190,16 +8172,7 @@
+@@ -8190,16 +8177,7 @@
  
        // Resume & Notice
        el.resumeSessionBtn.addEventListener('click', handleResumeLastSession);
@@ -1613,7 +1692,7 @@
        el.closeNoticeBtn.addEventListener('click', () => hideNotice());
        if (el.videoZoomChip) {
          el.videoZoomChip.addEventListener('click', (ev) => {
-@@ -8370,7 +8343,7 @@
+@@ -8370,7 +8348,7 @@
            const onMove = (ev) => {
              // LTR: sidebar is on the right -> moving left increases sidebar width
              // RTL: sidebar is on the left  -> moving right increases sidebar width
@@ -1622,7 +1701,7 @@
              applySidebarWidth(startW + delta, false);
            };
            const onUp = () => {
-@@ -8429,7 +8402,7 @@
+@@ -8429,7 +8407,7 @@
          updateEQUI();
        });
        el.eqPresetBtns.forEach((btn) => btn.addEventListener('click', () => applyEQPreset(btn.dataset.preset, true)));
@@ -1631,7 +1710,7 @@
        el.eqBandSliders.forEach((slider, idx) => {
          slider.addEventListener('input', () => {
            state.eqPreset = 'custom';
-@@ -8679,7 +8652,7 @@
+@@ -8679,7 +8657,7 @@
          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
            e.preventDefault();
            if (e.shiftKey) openFilesPicker();
@@ -1640,7 +1719,7 @@
            return;
          }
          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-@@ -8777,7 +8750,7 @@
+@@ -8777,7 +8755,7 @@
              const handle = await items[0].getAsFileSystemHandle();
              if (handle && handle.kind === 'directory') {
                state.activeSavedPlaylistId = null;
@@ -1649,7 +1728,7 @@
                return;
              }
            } catch (err) {
-@@ -8791,8 +8764,9 @@
+@@ -8791,8 +8769,9 @@
          if (droppedFiles.length === 1) {
            const ext = getExtension(droppedFiles[0].name);
            if (SUBTITLE_EXTENSIONS.has(ext)) {
@@ -1661,7 +1740,7 @@
              return;
            }
            if (PLAYLIST_EXTENSIONS.has(ext)) {
-@@ -8808,16 +8782,15 @@
+@@ -8808,16 +8787,15 @@
          }
          state.currentDirHandle = null;
          state.activeSavedPlaylistId = null;
@@ -1680,7 +1759,7 @@
        });
        window.addEventListener('resize', () => {
          if (!el.audioStage.hidden && el.media.paused) AudioStudio.renderIdleFrame();
-@@ -8832,7 +8805,7 @@
+@@ -8832,7 +8810,7 @@
            el.media.muted = Boolean(saved.muted);
            setPlaybackRate(saved.playbackRate || 1, false);
            if (['all', 'audio', 'video', 'starred'].includes(saved.playlistMode)) state.playlistMode = saved.playlistMode;
@@ -1689,7 +1768,7 @@
            if (['custom', 'asc', 'desc', 'type', 'duration'].includes(saved.sortMode)) state.sortMode = saved.sortMode;
            state.shuffle = Boolean(saved.shuffle);
            if (['off', 'all', 'one'].includes(saved.repeatMode)) state.repeatMode = saved.repeatMode;
-@@ -8853,10 +8826,11 @@
+@@ -8853,10 +8831,11 @@
            setPlaybackRate(1, false);
          }
  
@@ -1702,7 +1781,7 @@
            if (!inspected) return false;
            if (inspected.playlists && inspected.playlists.length > 0) {
              await handleImportedPlaylistContent(
-@@ -8874,8 +8848,7 @@
+@@ -8874,8 +8853,7 @@
              const subText = await desktopBridge.readTextFile(inspected.entries[0].fullPath);
              if (opGen !== subtitleOpGen || state.currentKey !== expectedTrackKey) return true;
              if (subText) {
@@ -1712,7 +1791,7 @@
                return true;
              }
            }
-@@ -9477,7 +9450,7 @@
+@@ -9477,7 +9455,7 @@
            loadTrackByKey,
            enqueueExternalPath: async (fullPath) => {
              if (!desktopBridge || !fullPath || typeof desktopBridge.inspectPaths !== 'function') return false;
@@ -1721,7 +1800,7 @@
              const entries = inspected?.entries || [];
              if (!entries.length) return false;
              const { tracks, subMap } = buildTracksFromElectronEntries(entries);
-@@ -9563,8 +9536,8 @@
+@@ -9563,8 +9541,8 @@
          phase3.applyTranslations();
  
          state.savedDirHandle = await HandleStore.getHandle(IDB_LAST_DIR_KEY);
@@ -1731,7 +1810,7 @@
            window.setTimeout(() => { runStartupUpdateCheck(); }, UPDATE_AUTO_DELAY_MS);
          }
          notifyShellTabState();
-@@ -9583,5 +9556,16 @@
+@@ -9583,5 +9561,16 @@
          }
        }
  
@@ -2423,7 +2502,7 @@
          });
 -        const fileName = `aaz-player-backup-${new Date().toISOString().slice(0, 10)}.json`;
 +        }catch{api.showNotice(api.getLang()==='ar'?'تعذّر تصدير جميع البيانات. تحقّق من التخزين.':'Cannot export all data. Check storage.',true);return}
-+        const fileName = `Hamza-Studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
++        const fileName = `همزة-backup-${new Date().toISOString().slice(0, 10)}.json`;
          if (api.desktopBridge?.isAndroid && typeof api.desktopBridge.saveTextFile === 'function') {
            try {
              const res = await api.desktopBridge.saveTextFile(fileName, json, 'application/json');

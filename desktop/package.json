@@ -1,7 +1,7 @@
 {
   "name": "aaz-player",
-  "productName": "Hamza",
-  "version": "1.2.0",
+  "productName": "همزة",
+  "version": "2.0.0",
   "description": "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player for Windows",
   "author": "AAZ",
   "license": "MIT",

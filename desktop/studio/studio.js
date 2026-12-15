@@ -408,7 +408,7 @@ export function studio(api){
   function welcome(){
     home.replaceChildren();
     node('small',home,'HAMZA   /   02');
-    node('h1',home,tr('مرحباً بك في همزة','Welcome to Hamza'));
+    node('h1',home,tr('مرحباً بك في همزة','Welcome to همزة'));
     const row=node('div',home,null,'studioRow');
     for(const id of ['openFilesBtn','openFolderBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
     const recent=node('div',home,null,'studioRow');

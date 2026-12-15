@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
   throw 'Use the hosted Windows CI job for this check.'
 }
 $binary = Get-ChildItem -LiteralPath '.\installer-inspection' -Recurse -Filter '*.exe' |
-  Where-Object { $_.Name -in @('aaz-player.exe','Hamza Studio Preview.exe','Hamza Studio.exe') } | Select-Object -First 1
+  Where-Object { $_.Name -in @('aaz-player.exe',("$([char]0x647)$([char]0x645)$([char]0x632)$([char]0x629).exe")) } | Select-Object -First 1
 if (-not $binary) { throw 'The extracted app was not found' }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -23,7 +23,7 @@ try {
   do {
     Start-Sleep -Milliseconds 400
     $app.Refresh()
-    if ($app.HasExited) { throw "Preview stopped before reaching the main window ($($app.ExitCode))" }
+    if ($app.HasExited) { throw "Player stopped before reaching the main window ($($app.ExitCode))" }
     $window = $app.MainWindowHandle
     if ($window -eq [IntPtr]::Zero) { continue }
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)

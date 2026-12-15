@@ -8,9 +8,9 @@ export function ask(message,ok='',notice=false){
     const dialog=document.createElement('dialog');
     dialog.className='studioQuestion';
     dialog.setAttribute('role','alertdialog');
-    dialog.setAttribute('aria-label',ar()?'همزة':'Hamza');
+    dialog.setAttribute('aria-label','همزة');
     const name=document.createElement('strong');
-    name.textContent=ar()?'همزة':'Hamza';
+    name.textContent='همزة';
     const copy=document.createElement('p');
     copy.textContent=message;copy.dir='auto';copy.id='message-'+crypto.randomUUID();
     dialog.setAttribute('aria-describedby',copy.id);

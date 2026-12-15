@@ -4,7 +4,7 @@
   <p><strong>مشغّل محلي للصوت والفيديو يعمل دون اتصال بالإنترنت</strong><br/>
   A lightweight local audio &amp; video player for Windows and Android</p>
   <p>
-    <img src="https://img.shields.io/badge/v1.2.0-3dc479?style=for-the-badge" alt="v1.2.0" />
+    <img src="https://img.shields.io/badge/v2.0.0-3dc479?style=for-the-badge" alt="v2.0.0" />
     <img src="https://img.shields.io/badge/Windows-0f2d1d?style=for-the-badge&logo=windows" alt="Windows" />
     <img src="https://img.shields.io/badge/Android-0f2d1d?style=for-the-badge&logo=android" alt="Android" />
     <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-1f6f46?style=for-the-badge&logo=rust" alt="Rust + Tauri v2" />
@@ -17,13 +17,13 @@
  
 ## تطوير همزة على ويندوز
 
-النسخة المعتمدة للتطوير على `main` هي **Hamza Studio 1.2.0**. رابط التنزيل أعلاه يخص الإصدار المنشور سابقاً. يبني [مسار ويندوز](../../actions/workflows/windows-studio.yml) نسخة المعاينة ويختبرها، وينشر إصداراً كاملاً عند التشغيل اليدوي مع تحديد رقم الإصدار. تظل المعاينة مستقلة عن التثبيت السابق.
+**همزة 2.0.0** هو مشغّل ويندوز الأساسي على `main`. يفحص [مسار ويندوز](../../actions/workflows/windows-studio.yml) المثبّت واختصارات همزة قبل النشر. لا تزال تسمية Studio مستخدمة في اسم ملف التحديث للتوافق مع الإصدار السابق.
 
 تبدأ الإعدادات بالخيارات الأساسية. للوصول إلى أوامر القوائم الإضافية اختر «المتقدمة». من «البيانات والخصوصية» يمكنك إدارة تذكّر الأذونات وتنظيف النسخ المؤقتة. يتطلب استئناف الوصول إلى الملفات بعد الخروج تفعيل تذكّر الأذونات قبل فتحها. تُحفظ الكلمات والترجمات في النسخة الاحتياطية مع مسارات الملفات، لذا احتفظ بها في مكان خاص.
 
-### Windows Studio development
+### Windows player development
 
-Use Git, Node 22.12+ and the Windows Tauri build prerequisites. Extract the **Windows-shared-tools** artifact from the Windows Studio workflow into `desktop/codecs` with the EXEs and DLLs directly in that folder. From `desktop` run
+Use Git, Node 22.12+ and the Windows Tauri build prerequisites. Extract the **Windows-shared-tools** artifact from the Windows player workflow into `desktop/codecs` with the EXEs and DLLs directly in that folder. From `desktop` run
 
 ```sh
 npm install
@@ -33,7 +33,7 @@ npm run dev
 npm run build
 ```
 
-Windows builds assemble in `desktop/target/studio-work/desktop`. The NSIS installer is under `src-tauri/target/release/bundle/nsis` there. The [Windows packaging guide](desktop/studio/README.md) covers the checked source diff, release version and signed installer. A push builds a preview only. The shared base keeps its existing version and file associations. The following gallery describes the published version.
+Windows builds assemble in `desktop/target/studio-work/desktop`. The NSIS installer is under `src-tauri/target/release/bundle/nsis` there. The [Windows packaging guide](desktop/studio/README.md) covers the checked source diff, release version and signed installer. Use the Windows player workflow to sign and publish releases. The following gallery describes the published version.
 
 
 ---

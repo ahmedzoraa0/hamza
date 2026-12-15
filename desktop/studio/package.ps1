@@ -15,7 +15,7 @@ Copy-Item -LiteralPath $installers[0].FullName -Destination $setup
 $fileHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText((Join-Path $output.FullName 'SHA256SUMS.txt'), "$fileHash  $fileName`n", [Text.Encoding]::ASCII)
 if (-not $Sign) { return }
-if ($config.productName -ne 'Hamza Studio' -or !$env:AAZ_UPDATER_SIGNING_KEY -or !$env:AAZ_UPDATER_PUBLIC_KEY) {
+if ($config.productName -ne 'همزة' -or !$env:AAZ_UPDATER_SIGNING_KEY -or !$env:AAZ_UPDATER_PUBLIC_KEY) {
     throw 'Signed packaging needs the stable build and both updater keys'
 }
 $keyFile = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString() + '.key')

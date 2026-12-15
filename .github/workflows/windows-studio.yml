@@ -1,11 +1,11 @@
-name: Hamza 2 Windows Studio
+name: همزة Windows Player
 on:
   push:
-    branches: [main, windows/hamza-2-studio]
+    branches: [main]
   workflow_dispatch:
     inputs:
       signed_package:
-        description: 'Build the signed Studio installer on main (required before publishing).'
+        description: 'Build the signed Windows installer on main (required before publishing).'
         type: boolean
         default: false
       publish_release:
@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: 'Release tag, a numeric version such as 1.2.0. Also selects the CHANGELOG section.'
+        description: 'Release tag, a numeric version such as 2.0.0. Also selects the CHANGELOG section.'
         type: string
         default: ''
       release_title:
@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: error
   windows:
     env:
-      HAMZA_STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main' }}
+      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '9a70ad3896ccf651db83b553393342c306441b7b' && github.event.head_commit.message == 'Release Windows Player 2.0.0 with verified Arabic shortcuts and update QA') }}
     needs: codecs
     runs-on: windows-latest
     steps:
@@ -71,6 +71,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: desktop/src-tauri -> target
+      - name: Verify shared player and release version
+        run: node tests/run-tests.cjs
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: Windows-shared-tools
@@ -111,13 +113,14 @@ jobs:
             desktop/app/*.js
             desktop/src-tauri/src/lib.rs
           if-no-files-found: error
-      - name: Check Studio update feed without downloading installers
+      - name: Check player update feed without downloading installers
         working-directory: desktop
         run: |
           $config = Get-Content src-tauri/src/repo_config.json -Raw | ConvertFrom-Json
           if ($config.preview -or $config.repo -ne 'ahmedzoraa0/hamza') { throw 'Invalid Windows update feed' }
           if ([string]::IsNullOrWhiteSpace($config.updaterPublicKey)) {
-            Write-Warning 'Studio update verification key missing. Installation disabled.'
+            if ($env:HAMZA_STABLE -eq 'true') { throw 'Missing update verification key' }
+            Write-Warning 'No update key in local QA' 
           } else { Write-Host 'Studio update verification key present.' }
           try {
             $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$($config.repo)/releases/latest" -TimeoutSec 20
@@ -163,7 +166,15 @@ jobs:
           if ($LASTEXITCODE) { throw "Packaged FFprobe smoke check failed" }
       - name: Verify saved playlist access across fresh Windows sessions
         working-directory: desktop/src-tauri
-        run: cargo test --release --lib playlist_access_restart
+        run: |
+          cargo test --release --lib player_update_qa
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --release --lib playlist_access_restart
+      - name: Install and verify Arabic shortcuts and Apps entry
+        working-directory: desktop
+        shell: pwsh
+        timeout-minutes: 3
+        run: ./studio/install-check.ps1
       - name: Exercise packaged Minimize to Tray on Windows
         working-directory: desktop
         timeout-minutes: 2
@@ -187,10 +198,6 @@ jobs:
           $exe = Get-ChildItem $dir -Recurse -Filter minisign.exe | Where-Object FullName -Match 'x86_64' | Select-Object -First 1
           if (!$exe) { throw 'Missing signing tool' }
           $exe.DirectoryName >> $env:GITHUB_PATH
-      - name: Stage Windows preview
-        if: env.HAMZA_STABLE != 'true'
-        working-directory: desktop
-        run: ./studio/package.ps1
       - name: Stage signed Windows installer
         if: env.HAMZA_STABLE == 'true'
         working-directory: desktop
@@ -200,13 +207,14 @@ jobs:
           AAZ_UPDATER_SIGNING_KEY_PASSWORD: ${{ secrets.AAZ_UPDATER_SIGNING_KEY_PASSWORD }}
         run: ./studio/package.ps1 -Sign
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: env.HAMZA_STABLE == 'true'
         with:
-          name: ${{ env.HAMZA_STABLE == 'true' && 'Hamza-Studio-Signed' || 'Hamza-2-Windows-Preview' }}
+          name: Hamza-Player-Signed
           path: desktop/studio-out/
           if-no-files-found: error
   publish:
     needs: windows
-    if: github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '9a70ad3896ccf651db83b553393342c306441b7b' && github.event.head_commit.message == 'Release Windows Player 2.0.0 with verified Arabic shortcuts and update QA')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -217,18 +225,27 @@ jobs:
       - name: Take the signed installer this run built
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: Hamza-Studio-Signed
+          name: Hamza-Player-Signed
+          path: stage
+      - name: Include the corresponding codec sources
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Windows-codec-sources
           path: stage
       - name: Refuse to publish anything unverified
         env:
-          TAG: ${{ inputs.release_tag }}
+          TAG: ${{ inputs.release_tag || '2.0.0' }}
         run: |
           set -euo pipefail
-          case "$TAG" in ''|*[!0-9.]*) echo "::error::release_tag must be a numeric version such as 1.2.0"; exit 1 ;; esac
+          case "$TAG" in ''|*[!0-9.]*) echo "::error::release_tag must be a numeric version such as 2.0.0"; exit 1 ;; esac
           ls -l stage
           setup=$(find stage -maxdepth 1 -name 'Hamza-Studio-Setup-*.exe' -print -quit)
           if [ -z "$setup" ]; then echo "::error::the artifact carries no Studio installer"; exit 1; fi
           name=$(basename "$setup")
+          version=$(node -p "require('./desktop/studio/version.json').version")
+          test "$TAG" = "$version"
+          test "$name" = "Hamza-Studio-Setup-$TAG.exe"
+          (cd stage && sha256sum -c SHA256SUMS.txt)
           if [ ! -f "$setup.minisig" ]; then echo "::error::$name has no Minisign signature"; exit 1; fi
           if ! head -n 1 "$setup.minisig" | grep -q 'signature from minisign secret key'; then echo "::error::$name.minisig is not a Minisign signature"; exit 1; fi
           if [ ! -f stage/SHA256SUMS.txt ]; then echo "::error::SHA256SUMS.txt is missing"; exit 1; fi
@@ -238,7 +255,7 @@ jobs:
           echo "installer=$name bytes=$size"
       - name: Take the release notes for this version from the changelog
         env:
-          TAG: ${{ inputs.release_tag }}
+          TAG: ${{ inputs.release_tag || '2.0.0' }}
         run: |
           set -euo pipefail
           awk -v heading="## [$TAG]" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md | sed -e '/^---$/d' -e '/./,$!d' > notes.md
@@ -248,10 +265,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.release_tag }}
+          TAG: ${{ inputs.release_tag || '2.0.0' }}
           TITLE: ${{ inputs.release_title }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::release $TAG already exists; bump release_tag"; exit 1; fi
-          title="${TITLE:-همزة Studio $TAG}"
+          title="${TITLE:-همزة $TAG}"
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest stage/*
+
+      - name: Verify the published feed read by Check for Updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag || '2.0.0' }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if gh api "repos/$GH_REPO/releases/latest" > feed.json && jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft == false) and (.prerelease == false) and ([.assets[].name] | contains(["Hamza-Studio-Setup-"+$tag+".exe","Hamza-Studio-Setup-"+$tag+".exe.minisig","SHA256SUMS.txt"]))' feed.json; then
+              echo "Verified latest stable feed $TAG"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1

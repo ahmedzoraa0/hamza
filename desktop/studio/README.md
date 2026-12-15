@@ -1,6 +1,6 @@
-# Windows Studio
+# همزة for Windows
 
-Run the commands in the [development guide](../../README.md#windows-studio-development) from a clean checkout. Git must be on PATH. `build.cjs` prepares its own disposable copy for local development.
+Run the commands in the [development guide](../../README.md#windows-player-development) from a clean checkout. Git must be on PATH. `build.cjs` prepares its own disposable copy for local development.
 
 ## Source review
 
@@ -10,7 +10,4 @@ The Windows workflow uploads the assembled JavaScript, native entry point and in
 
 ## Packaging
 
-1. Set the intended Studio version in `version.json`. It must exceed the installed version for automatic updates. Use **Hamza 2 Windows Studio** on main. The older combined release workflow builds the shared application.
-2. Pushes produce a test installer and SHA256SUMS.txt after the Windows checks. Preview binaries are unsigned. Do not distribute them as updates.
-3. For a stable package, manually dispatch the Windows workflow with `signed_package` selected. It needs the existing updater public key, signing key and its password if encrypted. The workflow verifies the signing utility digest and the installer signature, then uploads the **Hamza-Studio-Signed** artifact. This does not create a release or tag.
-4. Before publishing separately, test installation and updating on Windows with a previous Studio installation. Keep the setup filename, matching .minisig and SHA256SUMS.txt together. The public tag should be v followed by the version. Include the matching Windows-codec-sources archive. Minisign validates updates and is separate from Windows Authenticode.
+Build the main Windows player using the Windows Player workflow on main. Keep the desktop package, Studio integration input, Tauri and changelog versions in sync. A normal push runs QA without publishing a preview. For a release, select signed_package and publish_release and enter the exact numeric version. The workflow checks the Arabic shortcuts, signed installer and SHA-256 before publishing. Keep the existing identifier and Hamza-Studio-Setup filename for compatibility with 1.2.0. Minisign authenticates app updates separately from Windows Authenticode.

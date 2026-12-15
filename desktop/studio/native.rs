@@ -59,7 +59,7 @@ fn ensure_tray(app:&AppHandle) -> tauri::Result<()> {
     }
     let menu = Menu::new(app)?;
     for item in &items { menu.append(item)?; }
-    let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip("همزة · Hamza").menu(&menu).show_menu_on_left_click(false);
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip("همزة").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() { tray = tray.icon(icon.clone()); }
     tray.on_menu_event(|app,event| match event.id.as_ref() {
         "show" => reveal(app),
