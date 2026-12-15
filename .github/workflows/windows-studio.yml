@@ -133,6 +133,9 @@ jobs:
           name: Hamza-2-Windows-Preview
           path: desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: Verify saved playlist access across fresh Windows sessions
+        working-directory: desktop/src-tauri
+        run: cargo test --release --lib playlist_access_restart
       - name: Exercise packaged Minimize to Tray on Windows
         working-directory: desktop
         timeout-minutes: 2

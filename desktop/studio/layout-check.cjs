@@ -98,8 +98,16 @@ exports.saved=async(page,ui,thumbnail)=>{
     const names=['001.mp4','002.mp4'];
     const list=names.map(n=>make(n,'D:\\موسيقى\\'));
     window.confirm=()=>{throw Error('Unexpected native confirmation')};
+    const original=window.__TAURI__?.core?.invoke;
+    window.__TAURI__={core:{invoke:async(cmd,args)=>{
+      if(cmd!=='studio_save_access')return original?.(cmd,args);
+      sessionStorage.setItem('lastGranted',JSON.stringify(args.paths));
+      return true;
+    }}};
     window.savedFixture.connect({
-      inspectPaths:async(paths)=>({entries:mode==='relocate'?[]:paths.slice(0,mode==='partial'?1:2).reverse().map(p=>make(p.split('\\').pop(),'\\\\?\\d:\\موسيقى\\'))}),
+      inspectPaths:async(paths)=>({entries:mode==='afterMove'?
+        paths.filter(p=>p.startsWith('E:\\Moved\\')&&JSON.parse(sessionStorage.lastGranted).includes(p)).map(p=>make(p.split('\\').pop(),'E:\\Moved\\')):
+        mode==='relocate'?[]:paths.slice(0,mode==='partial'?1:2).reverse().map(p=>make(p.split('\\').pop(),'\\\\?\\d:\\موسيقى\\'))}),
       selectFiles:async()=>({entries:[make('single.mp4','D:/')]}),
       selectFolder:async()=>({folderName:'Moved',folderPath:'E:/Moved',entries:names.map(n=>make(n,'E:\\Moved\\'))}),
       findNearbySubtitle:async()=>null
@@ -139,8 +147,10 @@ exports.saved=async(page,ui,thumbnail)=>{
     assert.ok(playing,name+' should start playback');
   }
   console.log('File and folder autoplay passed');
-  await connect('save');await reopen('same');
-  for(const mode of ['restart','partial','relocate']){
+  await connect('save');
+  assert.equal(await body.evaluate(()=>JSON.parse(sessionStorage.lastGranted).length),2);
+  await reopen('same');
+  for(const mode of ['restart','partial','relocate','afterMove']){
     await page.reload();await ui.locator('.studioRail').waitFor();
     await reopen(mode);
   }
@@ -159,6 +169,32 @@ exports.saved=async(page,ui,thumbnail)=>{
   const cueSize=()=>cue.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   const windowSize=await cueSize();
   await page.screenshot({path:'captures/Subtitle-window.png'});
+  const toggle=async id=>ui.locator('#'+id).evaluate(b=>b.click());
+  await toggle('themeToggleBtn');
+  await toggle('langToggleBtn');
+  await page.waitForTimeout(450);
+  assert.equal(await ui.locator('html').getAttribute('lang'),'ar');
+  assert.equal(await ui.locator('html').getAttribute('data-theme'),'light');
+  assert.ok(await ui.locator('.dock-right #miniPlayerBtn').isVisible());
+  assert.equal(await ui.locator('.transport-dock').evaluate(e=>getComputedStyle(e).direction),'ltr');
+  const ink=await ui.locator('#rotateVideoBtn').evaluate(b=>getComputedStyle(b).color.match(/\d+/g).map(Number));
+  assert.ok(ink[0]+ink[1]+ink[2]<450,'Light video tools must have dark ink');
+  await page.screenshot({path:'captures/Light-video-ar.png'});
+  await ui.locator('#subtitleBtn').dblclick();
+  const slider=ui.locator('#subFontSizeRange');
+  await slider.waitFor({timeout:3500});
+  assert.equal(await slider.evaluate(e=>getComputedStyle(e).direction),'ltr');
+  await slider.focus();
+  const originalSize=Number(await slider.inputValue());
+  await page.keyboard.press('ArrowRight');
+  assert.equal(Number(await slider.inputValue()),originalSize+1);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(Number(await slider.inputValue()),originalSize);
+  await page.screenshot({path:'captures/Light-subtitles-ar.png'});
+  await ui.locator('#subDoneBtn').click();
+  await toggle('langToggleBtn');await toggle('themeToggleBtn');
+  await page.waitForTimeout(350);
+  console.log('Arabic slider, dock, mini player and light video toolbar passed');
   await page.mouse.move(400,360);
   await body.evaluate(()=>window.savedFixture.full(true));
   await page.mouse.move(470,310);
