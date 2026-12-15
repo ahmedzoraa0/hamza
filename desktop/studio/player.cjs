@@ -28,6 +28,19 @@ import {styleCaptions,watchCaptions} from '../../captions.js';
     ['el.subtitleModal.hidden = false;',"$&\n        updateSubtitleOffsetUI();applySubtitleStyleToDOM();"],
     ['updateSubtitleStyle({ ...SUBTITLE_STYLE_DEFAULTS }, true, true);',"el.subFontSearchInput.value=''; resetSubtitleOffset(false); $&"],
     ['el.subFontSizeVal.textContent = `${s.fontSize}px`;','el.subFontSizeVal.textContent = `${s.fontSize} / 720p`;'],
+    ['await desktopBridge.downloadUpdate();',`state.updateState='downloading';
+            try {
+              if(!await desktopBridge.downloadUpdate() && state.updateState==='downloading'){
+                handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+              }
+            }catch(err){
+              handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+              throw err;
+            }`],
+    ["errorHandler.notify(ErrorCategory.UPDATE, message || t('updateError'));",`if(state.updateState==='downloading'&&state.updateOfferedVersion){
+            handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+          }
+          $&`],
     [/const UPDATE_LAST_CHECK_KEY[\s\S]*?(?=\/\*\s*=+\s*14C\.)/,`const UPDATE_DISMISSED_KEY='aaz_update_dismissed_ver';
       const UPDATE_AUTO_DELAY_MS=1200;
       function readDismissedUpdateVersion(){

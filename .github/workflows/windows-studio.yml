@@ -82,6 +82,20 @@ jobs:
           node studio/prepare.cjs
           if ($LASTEXITCODE) { exit 1 }
           node studio/regression.cjs
+      - name: Check Studio update feed without downloading installers
+        working-directory: desktop
+        run: |
+          $config = Get-Content src-tauri/src/repo_config.json -Raw | ConvertFrom-Json
+          if ($config.preview -or $config.repo -ne 'ahmedzoraa0/hamza') { throw 'Invalid Windows update feed' }
+          if ([string]::IsNullOrWhiteSpace($config.updaterPublicKey)) {
+            Write-Warning 'Studio update verification key missing. Installation disabled.'
+          } else { Write-Host 'Studio update verification key present.' }
+          try {
+            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$($config.repo)/releases/latest" -TimeoutSec 20
+            if ($release.tag_name -match '^v?[0-9]+\.[0-9]+\.[0-9]+$') {
+              Write-Host "Studio feed latest stable tag $($release.tag_name)"
+            } else { Write-Warning 'Unexpected release version' }
+          } catch { Write-Warning "Unable to read public update feed. $($_.Exception.Message)" }
       - name: Capture Windows interface
         working-directory: desktop
         run: |
