@@ -18,6 +18,7 @@ exports.verifyMenus=async(page,ui,thumbnail)=>{
   const basic=settings.locator('[data-level=basic]');
   await basic.click();
   assert.equal(await settings.locator('.prefsPanel:visible .settingsAction').count(),0);
+  await page.screenshot({path:'captures/Settings-basic.png'});
   await tab('System').click();
   assert.ok(await settings.locator('.storageTools').isVisible());
   await settings.locator('[data-level=advanced]').click();

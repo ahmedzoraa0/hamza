@@ -36,7 +36,10 @@ edit('src-tauri/src/lib.rs',[
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']
 ]);
-edit('app/index.html',[[/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
+edit('app/index.html',[
+ [/همزة v1\.16\.0/g,'همزة v'+conf.version],
+ ['<span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>','<span class="settings-label">Hamza Studio</span>'],
+ [/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
 for(const name of ['studio.js','interface.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;

@@ -117,7 +117,11 @@ module.exports = async function checkResponsive(page, ui) {
       await settings.locator('[data-level=advanced]').click();
       const size = async key => {
         await settings.locator('[data-tab='+key+']').click();
+        if(key==='Help')assert.match(await settings.locator('#setAppVersionLabel').innerText(),/v2\./);
         if (key === 'Video') {
+          const aspect=settings.locator('#setDefaultAspect');
+          assert.equal(await aspect.locator('option[value=default]').textContent(),lang==='ar'?'افتراضي':'Default');
+          assert.equal(await aspect.locator('option[value=fill]').textContent(),lang==='ar'?'ملء الإطار':'Fill');
           await settings.locator('.prefsPanel:visible details').evaluateAll(items => {
             for (const item of items) item.open = true;
           });
@@ -125,6 +129,11 @@ module.exports = async function checkResponsive(page, ui) {
         await snap(key);
         return settings.locator('.settings-body').evaluate(b=>[b.clientHeight,b.scrollHeight,b.scrollWidth-b.clientWidth]);
       };
+      await settings.locator('[data-tab=System]').click();
+      await snap('Privacy');
+      await settings.locator('[data-tab=View]').click();
+      const mini=await settings.locator('[data-uses="toggle-mini-player"]').textContent();
+      assert.equal(mini.split('Ctrl+Shift+M').length,2);
       const short = await size('Help'), long = await size('Video');
       console.log('Responsive',lang,width,short,long);
       assert.ok(short[0]<long[0] && short[2]<=1 && long[2]<=1);

@@ -11,7 +11,11 @@ const existing={
 export function menuCommands({api,node,button,tr,panel,key,extra,close}){
   const menu=byMenu(key);
   if(!menu)return;
-  const label=el=>(el.querySelector('.menu-action-label')||el).textContent.trim();
+  const label=el=>{
+    const caption=(el.querySelector('.menu-action-label')||el).textContent.trim();
+    const shortcut=el.querySelector('.menu-shortcut')?.textContent.trim();
+    return shortcut&&caption.endsWith('('+shortcut+')')?caption.slice(0,-shortcut.length-2).trim():caption;
+  };
   const group=node('div',extra,null,'settingsCommands');
   const children=[];
   const direct=[];
