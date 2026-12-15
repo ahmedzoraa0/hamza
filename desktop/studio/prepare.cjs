@@ -31,7 +31,7 @@ edit('src-tauri/src/lib.rs',[
  ['mod taskbar;', 'mod taskbar;\nmod studio;'],
  ['let app_state = AppState::default();','$&\n    studio::restore(&app_state);'],
  ['setup(|app| {','$&\n        studio::setup(app)?;'],
- ['            aaz_get_app_version,','            studio::studio_chunk, studio::studio_retire, studio::studio_cancel, studio::studio_privacy, studio::studio_hide, studio::studio_media,\n$&'],
+ ['            aaz_get_app_version,','            studio::studio_chunk, studio::studio_retire, studio::studio_cancel, studio::studio_privacy, studio::studio_save_access, studio::studio_hide, studio::studio_media,\n$&'],
  ['Some(inspect_path_list(paths))','studio::remember(paths.iter().map(String::as_str).collect());\n        $&'],
  ['authorize_dir_path(&state, Path::new(&res.folder_path));','studio::remember(vec![res.folder_path.as_str()]);\n        $&'],
  ['let _ = win.set_focus();','if win.show().is_ok() { studio::restored(app,win.label()); } $&']

@@ -2,6 +2,28 @@
 module.exports=function windows(edit,fs){
   const file='app/js/app/player-app.js';
   edit(file,[
+    ['async function saveCurrentQueueToLibrary(customName) {',`async function keepPlaylistFiles(paths){
+        if(!desktopBridge||!paths.length)return;
+        const core=(window.__TAURI__||window.parent.__TAURI__)?.core;
+        if(!core)return;
+        try{
+          for(let i=0;i<paths.length;i+=900){
+            if(await core.invoke('studio_save_access',{paths:paths.slice(i,i+900)})===false){
+              showInfo(state.lang==='ar'?'قد تحتاج لاختيار المجلد مرة أخرى. راجع أذونات القوائم في إعدادات الخصوصية.':'You may need to locate the folder again. Check saved playlist access in Privacy.');
+              return;
+            }
+          }
+        }catch(e){
+          errorHandler.log('savedPlaylist.permissions',e);
+          showInfo(state.lang==='ar'?'تعذر حفظ إذن فتح ملفات القائمة.':'Could not remember file access for this playlist.');
+        }
+      }
+      $&`],
+    ["showNotice(t('savedUpdatedNotice', { name, n: tracks.length }));","$&\n        await keepPlaylistFiles(nativeFilePaths);"],
+    ['pl.trackKeys = tracks.map((tr) => tr.key);',`const oldPaths=new Set(pl.nativeFilePaths||[]);
+        const added=paths.filter(p=>!oldPaths.has(p));
+        if(added.length)void keepPlaylistFiles(added);
+        $&`],
     [/function normalizeFsPath\(p\) \{[\s\S]*?\n      \}/,'function normalizeFsPath(p){ return pathKey(p); }'],
     ["if (state.sortMode === 'custom') {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);","if (state.sortMode === 'custom' && state.incompleteList!==pl.id) {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);"],
     [/if \(desktopBridge && exactFilePaths\.length > 0\) \{[\s\S]*?(?=\/\/ 2\. PRIORITY 2)/,`if(desktopBridge && (exactFilePaths.length || (!pl.nativeFolderPath && pl.trackMeta?.length))){
@@ -12,19 +34,27 @@ module.exports=function windows(edit,fs){
             if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
             const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
             // Persist successfully relinked items even when other drives are offline.
-            if(missing&&pl.trackMeta?.length===rows.length+missing){
+            await keepPlaylistFiles(rows.map(row=>row.fullPath));
+            if(seq!==savedPlaylistOpenSeq)return;
+            if(rows.some(row=>pathKey(pl.trackMeta?.[row.savedIndex]?.fullPath||exactFilePaths[row.savedIndex])!==pathKey(row.fullPath))){
               storageManager.update(latest=>{
                 const saved=latest.savedPlaylists?.find(p=>p.id===pl.id);
-                if(!saved||saved.updatedAt!==pl.updatedAt)return latest;
+                if(!saved)return latest;
+                const paths=[...(saved.nativeFilePaths||[])];
+                const meta=saved.trackMeta||[];
+                if(Math.max(paths.length,meta.length)!==rows.length+missing)return latest;
                 for(const row of rows){
-                  const previous=saved.trackMeta[row.savedIndex];
+                  const index=row.savedIndex;
+                  const previous=meta[index];
+                  if(pathKey(paths[index]||previous?.fullPath)!==pathKey(exactFilePaths[index]||pl.trackMeta?.[index]?.fullPath))continue;
+                  paths[index]=row.fullPath;
                   if(previous&&pathKey(previous.fullPath)!==pathKey(row.fullPath)){
                     previous.fullPath=row.fullPath;
                     previous.fileUrl=row.fileUrl;
                     previous.folderPath=row.folderPath;
                   }
                 }
-                saved.nativeFilePaths=saved.trackMeta.map(t=>t?.fullPath).filter(Boolean);
+                saved.nativeFilePaths=paths.map((path,i)=>path||meta[i]?.fullPath).filter(Boolean);
                 return latest;
               });
             }

@@ -119,8 +119,54 @@ pub fn remember(paths: Vec<&str>) {
         }
     }
 }
+// Saving a playlist retains only the individual media files it needs.
+// Broad picker grants remain opt-in and use the separate choices registry.
+fn playlist_file(path:&Path)->PathBuf { path.with_file_name("playlist-access.jsonl") }
+fn playlist_off(path:&Path)->PathBuf { path.with_file_name("playlist-access.disabled") }
+
+fn save_playlist_access(state:&AppState,path:&Path,paths:Vec<String>)->Result<bool,String>{
+    if paths.len()>1000 || paths.iter().any(|p|p.len()>8192){return Err("Invalid media batch".into())}
+    let files=state.authorized_files.lock().map_err(|e|e.to_string())?.clone();
+    let dirs=state.authorized_dirs.lock().map_err(|e|e.to_string())?.clone();
+    let checked:Vec<_>=paths.iter().filter_map(|raw|
+        validate_authorized_media_path(raw,&files,&dirs,true).ok()).collect();
+    let _guard=LOCK.lock().map_err(|e|e.to_string())?;
+    if playlist_off(path).exists(){return Ok(false)}
+    if checked.is_empty(){return Ok(paths.is_empty())}
+    fs::create_dir_all(path.parent().ok_or("Invalid app directory")?).map_err(|e|e.to_string())?;
+    let target=playlist_file(path);
+    let mut seen=choices(&target);
+    let mut file=fs::OpenOptions::new().create(true).append(true).open(target).map_err(|e|e.to_string())?;
+    let complete=checked.len()==paths.len();
+    for media in checked {
+        let record=(false,media);
+        if seen.insert(record.clone()){
+            let json=serde_json::to_string(&record).map_err(|e|e.to_string())?;
+            writeln!(file,"{json}").map_err(|e|e.to_string())?;
+        }
+    }
+    Ok(complete)
+}
+
+#[tauri::command]
+pub async fn studio_save_access(app:AppHandle,paths:Vec<String>)->Result<bool,String>{
+    tauri::async_runtime::spawn_blocking(move || {
+        let path=registry().ok_or("Missing app data")?;
+        save_playlist_access(&app.state::<AppState>(),&path,paths)
+    }).await.map_err(|e|e.to_string())?
+}
+
+fn restore_playlist_access(state:&AppState,path:&Path){
+    if playlist_off(path).exists(){return}
+    let entries=choices(&playlist_file(path));
+    if let Ok(mut files)=state.authorized_files.lock(){
+        files.extend(entries.into_iter().filter(|(dir,p)|!dir&&is_supported_media_ext(&path_ext_lower(p))).map(|v|v.1));
+    }
+}
+
 pub fn restore(state:&AppState){
     let Some(path)=registry() else{return};
+    restore_playlist_access(state,&path);
     if !consent(&path).is_file(){let _=fs::remove_file(path);return}
     let entries=choices(&path);
     if let Ok(mut dirs)=state.authorized_dirs.lock(){
@@ -145,7 +191,13 @@ pub fn studio_privacy(app:AppHandle,action:String)->Result<serde_json::Value,Str
             fs::write(&marker,b"1").map_err(|e|e.to_string())?;
         },
         "disable"=>{remove(&marker)?;remove(&path)?;},
-        "forget"=>remove(&path)?,
+        "playlist-on"=>remove(&playlist_off(&path))?,
+        "playlist-off"=>{
+            fs::create_dir_all(path.parent().ok_or("Invalid app directory")?).map_err(|e|e.to_string())?;
+            fs::write(playlist_off(&path),b"1").map_err(|e|e.to_string())?;
+            remove(&playlist_file(&path))?;
+        },
+        "forget"=>{remove(&path)?;remove(&playlist_file(&path))?;},
         "clean"|"status"=>{},
         _=>return Err("Unknown preference".into())
     }
@@ -162,7 +214,7 @@ pub fn studio_privacy(app:AppHandle,action:String)->Result<serde_json::Value,Str
             else if let Ok(m)=entry.metadata(){bytes+=m.len()}
         }
     }
-    Ok(serde_json::json!({"bytes":bytes,"remember":marker.is_file(),"count":choices(&path).len()}))
+    Ok(serde_json::json!({"bytes":bytes,"remember":marker.is_file(),"playlist":!playlist_off(&path).exists(),"count":choices(&path).len()+choices(&playlist_file(&path)).len()}))
 }
 struct Job {
     id:String,
@@ -263,4 +315,35 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
     }).await.map_err(|e|e.to_string())??;
     if let Some(file)=output {authorize_file_path(&state,&file);}
     Ok(result)
+}
+
+#[cfg(test)]
+#[test]
+fn playlist_access_restart(){
+    let dir=std::env::temp_dir().join(format!("hamza-grants-{}",std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let registry=dir.join("choices.jsonl");
+    let folder=dir.join("موسيقى");
+    fs::create_dir(&folder).unwrap();
+    let saved=folder.join("001.mp4");
+    let other=folder.join("002.mp4");
+    let outside=dir.join("other.mp4");
+    for f in [&saved,&other,&outside]{fs::write(f,b"media").unwrap();}
+    let first=AppState::default();
+    authorize_dir_path(&first,&folder);
+    let paths=|p:&Path|vec![p.to_string_lossy().into_owned()];
+    assert!(save_playlist_access(&first,&registry,paths(&saved)).unwrap());
+    assert!(!save_playlist_access(&first,&registry,paths(&outside)).unwrap());
+    drop(first);
+    let next=AppState::default();
+    restore_playlist_access(&next,&registry);
+    let files=next.authorized_files.lock().unwrap();
+    assert_eq!(files.len(),1);
+    assert!(files.contains(&fs::canonicalize(&saved).unwrap()));
+    assert!(next.authorized_dirs.lock().unwrap().is_empty());
+    fs::write(playlist_off(&registry),b"1").unwrap();
+    let private=AppState::default();
+    restore_playlist_access(&private,&registry);
+    assert!(private.authorized_files.lock().unwrap().is_empty());
+    fs::remove_dir_all(dir).unwrap();
 }

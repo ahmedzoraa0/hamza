@@ -209,8 +209,9 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
         for(const el of document.querySelectorAll('#menuBar .menu-trigger')){
           if(el.dataset.i18n&&el.dataset.i18n!=='menuView')toggle(box,el.textContent.trim(),el.dataset.i18n,true);
         }
-        for(const id of ['miniPlayerBtn','pinWindowBtn','themeToggleBtn','langToggleBtn'])if($(id))toggle(box,label(id),id,true);
+        for(const id of ['pinWindowBtn','themeToggleBtn','langToggleBtn'])if($(id))toggle(box,label(id),id,true);
       }else{
+        if(key==='Main')toggle(box,label('miniPlayerBtn'),'miniPlayerBtn',true);
         if(key==='Mini')select('mini',tr('حجم الأزرار','Controls'),[['standard','قياسي','Standard'],['slim','نحيف','Slim'],['large','كبير','Large']]);
         note(key==='Fullscreen'?tr('أدوات الفيديو مشتركة. الكلمات اختيارية وتختفي مع شريط التحكم.','Video tools are shared. Lyrics are opt-in and hide with the bar.'):
           tr('حدّد الأزرار الظاهرة. استخدم الأسهم لترتيبها داخل كل مجموعة.','Check to show a control. Reorder within each group using the arrows.'));

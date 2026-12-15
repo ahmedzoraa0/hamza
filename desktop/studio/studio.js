@@ -96,6 +96,10 @@ export function studio(api){
   hero.prepend(cover);
   const dialog=node('dialog',document.body);dialog.id='studioDialog';
   mountWindows();
+  // Let range controls handle navigation without seeking the video.
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches?.('input[type=range]')&&/^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(e.key))e.stopPropagation();
+  },true);
   let outsidePress=false;
   function isBackdrop(e){
     if(e.target!==dialog)return false;
@@ -125,7 +129,10 @@ export function studio(api){
   });
   function action(parent,label,fn){return button(parent,label,()=>{dialog.close();fn()})}
   const options=read('layout',{});
-  if(!options.font)options.font='ibm-plex-sans-arabic';
+  if(!options.fontMigrated){
+    if(options.font==='ibm-plex-sans-arabic')options.font='El Messiri';
+    options.fontMigrated=true;
+  }
   const groups={
     Main:['shuffleBtn','abLoopBtn','prevBtn','skipBackBtn','playPauseBtn','skipForwardBtn','nextBtn','repeatBtn','lyricsToggleBtn','speedCycleBtn','eqToggleBtn','addBookmarkBtn','audioOutputBtn','dockFullscreenBtn'],
     Mini:['miniPrevBtn','miniPlayBtn','miniNextBtn','miniMuteBtn','miniPinBtn','miniSizeBtn'],
@@ -161,7 +168,9 @@ export function studio(api){
     root.classList.toggle('adaptive',!!options.adaptive);
     root.classList.toggle('focusMode',!!options.focus);
     root.classList.toggle('cinemaMode',!!options.cinema);
-    root.style.setProperty('--font-ar',options.font||'ibm-plex-sans-arabic,Segoe UI');
+    if(!['El Messiri','ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic'].includes(options.font))options.font='El Messiri';
+    root.style.setProperty('--font-ar','"'+options.font+'", "Segoe UI",sans-serif');
+    root.style.setProperty('--font-sans','"El Messiri","Segoe UI",sans-serif');
     root.classList.toggle('allowFsLyrics',!!options.Fullscreen?.includes('fsLyricsBtn'));
     for(const el of all('.menu-trigger'))el.parentElement.classList.toggle('studioHidden',el.dataset.i18n!=='menuView'&&options[el.dataset.i18n]===false);
     for(const id of ['miniPlayerBtn','pinWindowBtn','themeToggleBtn','langToggleBtn'])$(id)?.classList.toggle('studioHidden',options[id]===false);
@@ -344,6 +353,7 @@ export function studio(api){
   });
   // Preserve the original command nodes and shortcuts. Only the core View actions
   // are shown in the dropdown. Settings and search reuse the others.
+  q('.dock-right').append($('miniPlayerBtn'));
   const fileInfo=button(q('.dock-right'),'',()=>{api.closeAllMenus();details()},'btn-icon');
   fileInfo.id='studioFileInfo';
   fileInfo.setAttribute('aria-haspopup','dialog');

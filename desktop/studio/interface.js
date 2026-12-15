@@ -35,12 +35,16 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
     try{
       const result=await invoke('studio_privacy',{action:'status'});
       details.textContent+=tr(' · ملفات مؤقتة ',' · Temporary media ')+format(result.bytes);
+      playlist.checked=result.playlist;playlist.disabled=false;
       access.checked=result.remember;access.disabled=false;
       forget.disabled=!result.count;clean.disabled=!result.bytes;
       forget.title=tr('مسارات محفوظة ','Remembered paths ')+result.count;
     }catch{details.textContent+=tr(' · أدوات الملفات متاحة في تطبيق ويندوز',' · File tools require the Windows app')}
   }
-  const line=node('label',group,tr('تذكّر أذونات الملفات بعد الإغلاق','Remember file access between sessions'),'prefLine');
+  const savedLine=node('label',group,tr('تذكّر ملفات القوائم المحفوظة بعد الإغلاق','Keep access to saved playlist files'),'prefLine');
+  const playlist=node('input',savedLine);playlist.type='checkbox';playlist.disabled=true;
+  playlist.onchange=()=>run(playlist.checked?'playlist-on':'playlist-off');
+  const line=node('label',group,tr('تذكّر كل الملفات والمجلدات المختارة','Remember all selected files and folders'),'prefLine');
   const access=node('input',line);access.type='checkbox';access.disabled=true;
   async function run(action){
     try{
@@ -55,7 +59,7 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
   });
   const clean=button(group,tr('تنظيف النسخ المؤقتة غير المستخدمة','Clear unused temporary copies'),()=>run('clean'));
   forget.disabled=clean.disabled=true;
-  node('p',extra,tr('إيقاف التذكّر يمسح الأذونات المحفوظة. يظل الوصول الحالي سارياً حتى إغلاق التطبيق. لا تتغيّر ملفاتك الأصلية.','Turning this off removes remembered permissions. Current access lasts until exit. Original files are untouched.'),'storageNote');
+  node('p',extra,tr('إيقاف أي خيار يمسح أذوناته فقط. لنسيان كل المسارات استخدم زر نسيان الأذونات. لا تتغيّر ملفاتك الأصلية.','Turning off each option clears its own grants. Forget saved access clears both. Original files are untouched.'),'storageNote');
   const clear=button(extra,tr('مسح سجل التشغيل ونسيان الأذونات','Clear history and forget access'),async()=>{
     if(!await ask(tr('مسح السجل والأذونات المحفوظة؟ ستظل القوائم محفوظة.','Clear history and remembered access? Playlists will be kept.')))return;
     try{
