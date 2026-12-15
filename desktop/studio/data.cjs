@@ -24,6 +24,8 @@ module.exports=function data(edit,fs){
       if(ok)storage.removeItem('studio.resume');`]
   ]);
   edit('app/js/modules/lyrics-panel.js',[
+    ['export function createLyricsPanel({ document:', 'export function createLyricsPanel({ confirmAction=ask, document:'],
+    ['export function parseLyricsText',"import {ask} from '../../overlays.js';\n$&"],
     ['export function parseLyricsText', "import {putLyrics} from '../../data.js';\n$&"],
     [/  function saveStore\(\) \{[\s\S]*?(?=  function render)/,`  let revision=0;
   function saveStore(){
@@ -36,14 +38,14 @@ module.exports=function data(edit,fs){
     ["activeTab = tab ===", "++revision; els.editorWrap.hidden=true; activeTab = tab ==="],
     ["function edit() {", "function edit() { ++revision;"],
     ["saveStore(); els.editorWrap.hidden", "if(!saveStore())return; els.editorWrap.hidden"],
-    ["const owner=currentKey, tab=activeTab; searching", `if(!win.confirm(lang()==='ar'?'سيُرسل اسم المقطع والفنان إلى LRCLIB للبحث. هل تريد المتابعة؟':'Send the track title and artist to LRCLIB for lookup?'))return;
-    const request=++revision, owner=currentKey, tab=activeTab; searching`],
+    ["const owner=currentKey, tab=activeTab; searching", `const owner=currentKey, tab=activeTab, before=revision; if(!await confirmAction(lang()==='ar'?'سيُرسل اسم المقطع والفنان إلى LRCLIB للبحث. هل تريد المتابعة؟':'Send the track title and artist to LRCLIB for lookup?'))return;
+    if(before!==revision||owner!==currentKey||tab!==activeTab)return; const request=++revision; searching`],
     ['if(currentKey!==owner || activeTab!==tab)return;', 'if(request!==revision||currentKey!==owner||activeTab!==tab)return;'],
     ["      saveStore();\n      render();", "      if(!saveStore()){edit();return}\n      render();"],
     ["const owner=currentKey,tab=activeTab;", "const request=++revision,owner=currentKey,tab=activeTab;"],
     ["if(owner!==currentKey||tab!==activeTab)return;", "if(request!==revision||owner!==currentKey||tab!==activeTab)return;"],
     ["saveStore(); render();", "if(!saveStore()){edit();return} render();"],
-    ["    openBrowserSearch(track);", "    if(win.confirm(lang()==='ar'?'هل تريد البحث في المتصفح باستخدام اسم المقطع والفنان؟':'Search in your browser with the title and artist?'))openBrowserSearch(track);"],
+    ["    openBrowserSearch(track);", "    if(await confirmAction(lang()==='ar'?'هل تريد البحث في المتصفح باستخدام اسم المقطع والفنان؟':'Search in your browser with the title and artist?'))openBrowserSearch(track);"],
   ]);
   edit('app/js/app/player-app.js',[
     ['import { createLyricsPanel }',"import {checkpoint} from '../../data.js';\n$&"],
@@ -63,15 +65,16 @@ module.exports=function data(edit,fs){
     ["errorHandler.log('storage.persistPlaybackState'", "if(!checkpointWarned)showNotice(state.lang==='ar'?'تعذّر حفظ الجلسة. حرّر مساحة.':'Session not saved. Free storage.',true);checkpointWarned=true;\n          $&"]
   ]);
   edit('app/js/ui/phase3-controller.js',[
+    [/^/, "import {ask} from '../../overlays.js';\n"],
     ['const json = api.storageManager.exportBackupJson({', 'let json;try{json = api.storageManager.exportBackupJson({'],
     ['const fileName = `aaz-player-backup-',"}catch{api.showNotice(api.getLang()==='ar'?'تعذّر تصدير جميع البيانات. تحقّق من التخزين.':'Cannot export all data. Check storage.',true);return}\n        const fileName = `Hamza-Studio-backup-"],
     ['const text = await file.text();\n          const res = api.storageManager.importBackupJson(text);',`if(file.size>32*1024*1024){api.errorHandler.notifyMessage('backupInvalid');return}
           const text=await file.text();
-          if(!confirm(api.getLang()==='ar'?'استبدال المكتبة والقوائم والإعدادات ببيانات النسخة الاحتياطية؟':'Replace library, playlists and settings with the backup?'))return;
+          if(!await ask(api.getLang()==='ar'?'استبدال المكتبة والقوائم والإعدادات ببيانات النسخة الاحتياطية؟':'Replace library, playlists and settings with the backup?'))return;
           const res=api.storageManager.importBackupJson(text);`],
     ["api.errorHandler.notifyMessage('backupInvalid');\n            return;", "if(res.error==='storage')api.showNotice(api.getLang()==='ar'?'لا توجد مساحة كافية لحفظ نسخة الرجوع. حرّر مساحة.':'Not enough storage to restore safely. Free space and retry.',true);else api.errorHandler.notifyMessage('backupInvalid');\n            return;"],
     ["historyManager.clearAll();",`if(window.__TAURI__||window.parent.__TAURI__){
-          if(!confirm(api.getLang()==='ar'?'مسح السجل ونسيان أذونات الملفات للجلسة التالية؟':'Clear history and forget saved file access for next session?'))return;
+          if(!await ask(api.getLang()==='ar'?'مسح السجل ونسيان أذونات الملفات للجلسة التالية؟':'Clear history and forget saved file access for next session?'))return;
           try{await (window.__TAURI__||window.parent.__TAURI__).core.invoke('studio_privacy',{action:'forget'})}
           catch{api.showNotice(api.getLang()==='ar'?'تعذّر نسيان الأذونات. أعد المحاولة.':'Could not clear permissions. Retry.',true);return}
         }

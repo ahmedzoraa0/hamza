@@ -1,3 +1,4 @@
+import {ask,warn,mountWindows} from './overlays.js';
 import {selectStream,stopConversion} from './playback.js';
 import {symbol,feedback,accessibleNames} from './interface.js';
 import {videoEdges} from './ambient.js';
@@ -34,13 +35,13 @@ function write(key,value){
   catch{
     const target=q('#studioDialog[open] .studioBody')||q('#settingsModal:not([hidden]) .settings-body');
     const msg=tr('تعذّر الحفظ. حرّر مساحة ثم أعد المحاولة. التغيير مؤقت فقط.','Save failed. Free storage and retry. Changes are temporary.');
-    if(target)feedback(target,msg,true);else window.alert(msg);
+    if(target)feedback(target,msg,true);else void warn(msg);
     return false;
   }
 }
 export function shell(active){
   accessibleNames();
-  const hide=()=>invoke('studio_hide').catch(()=>window.alert(tr('تعذّر التصغير بجوار الساعة. ستظل النافذة مفتوحة.','Could not minimize to tray. The window will stay open.')));
+  const hide=()=>invoke('studio_hide').catch(()=>void warn(tr('تعذّر التصغير بجوار الساعة. ستظل النافذة مفتوحة.','Could not minimize to tray. The window will stay open.')));
   document.addEventListener('pointerdown',()=>{
     const doc=active()?.document;
     doc?.querySelector('#studioDialog[open]')?.close();
@@ -61,7 +62,7 @@ export function shell(active){
 }
 export async function restoreChoices(bridge,paths){
   const {entries}=await restoreOnce(bridge,paths);
-  if(entries.length<paths.length && confirm(tr('بعض الملفات غير متاحة. هل تختار مجلدها لإعادة الربط؟','Some files are unavailable. Locate their folder?'))){
+  if(entries.length<paths.length && await ask(tr('بعض الملفات غير متاحة. هل تختار مجلدها لإعادة الربط؟','Some files are unavailable. Locate their folder?'))){
     const folder=await bridge.selectFolder();
     if(folder)return restoreOnce(bridge,paths);
   }
@@ -94,6 +95,7 @@ export function studio(api){
   const cover=node('img',null);cover.id='studioCover';cover.alt='';
   hero.prepend(cover);
   const dialog=node('dialog',document.body);dialog.id='studioDialog';
+  mountWindows();
   let outsidePress=false;
   function isBackdrop(e){
     if(e.target!==dialog)return false;
@@ -333,7 +335,7 @@ export function studio(api){
   }
   const view=q('[data-i18n="menuView"]').nextElementSibling;
   const viewItems=[
-    ['تخصيص الواجهة','Customize Interface',customize],['تفاصيل الملف','File information',details],
+    ['تخصيص الواجهة','Customize Interface',customize],
     ['وضع التركيز','Focus mode',()=>toggle('focus')],['وضع السينما','Cinema mode',()=>toggle('cinema')],
     ['فصل القائمة','Float queue',()=>detach('sidebarPane')],['فصل الكلمات','Float lyrics',()=>detach('lyricsPanel')]
   ];
@@ -342,11 +344,13 @@ export function studio(api){
   });
   // Preserve the original command nodes and shortcuts. Only the core View actions
   // are shown in the dropdown. Settings and search reuse the others.
-  const mediaMenu=q('#menuBar [data-i18n="menuMedia"]').nextElementSibling;
-  mediaMenu.querySelector('[data-cmd="open-files"]').after(extra[1]);
+  const fileInfo=button(q('.dock-right'),'',()=>{api.closeAllMenus();details()},'btn-icon');
+  fileInfo.id='studioFileInfo';
+  fileInfo.setAttribute('aria-haspopup','dialog');
+  fileInfo.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.4"/></svg>';
   const themesItem=view.querySelector('[data-cmd="open-themes"]');
   const settingsItem=view.querySelector('[data-cmd="open-settings"]');
-  view.prepend(themesItem,extra[0],settingsItem,...extra.slice(2));
+  view.prepend(themesItem,extra[0],settingsItem,...extra.slice(1));
   view.classList.add('studioView');
   themesItem.dataset.appearance='themes';
   extra[0].dataset.appearance='customize';
@@ -372,7 +376,14 @@ export function studio(api){
   function labels(){
     extra.forEach((b,i)=>{b.title=b.textContent=tr(...viewItems[i])});
     themesItem.querySelector('.menu-action-label').textContent=tr('السمات','Themes');
-    extra[1].disabled=!current();
+    fileInfo.setAttribute('aria-label',fileInfo.title=tr('تفاصيل الملف','File information'));
+    fileInfo.disabled=!current();
+    for(const [id,ar,en] of [
+      ['subtitleBtn','الترجمة · انقر مرتين لفتح إعدادات الترجمة','Subtitles · Double-click for subtitle settings'],
+      ['rotateVideoBtn','تدوير الفيديو · انقر مرتين لإعادة ضبط الدوران','Rotate video · Double-click to reset rotation']
+    ]){
+      const b=$(id);b.setAttribute('aria-label',b.title=tr(ar,en));
+    }
     lookup.title=tr('بحث','Search');more.title=tr('أدوات التشغيل','Playback controls');
     for(const b of [lookup,more])b.setAttribute('aria-label',b.title);
   }
@@ -435,7 +446,7 @@ export function studio(api){
   let last;
   async function update(){
     const t=current();
-    extra[1].disabled=!t;
+    fileInfo.disabled=!t;
     queueMarquee();
     if(last===t&&cover.src)return;
     last=t;root.style.removeProperty('--artTone');
@@ -564,5 +575,5 @@ export function studio(api){
   controls({api,button,node,tr});
   videoEdges({api,button,node,tr,read,write});
   const prefs=preferences({api,invoke,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
-  refresh();update();
+  refresh();update();labels();
 }

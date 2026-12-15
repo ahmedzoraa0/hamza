@@ -6,8 +6,8 @@ module.exports=function windows(edit,fs){
     ["if (state.sortMode === 'custom') {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);","if (state.sortMode === 'custom' && state.incompleteList!==pl.id) {\n                applyTracksSnapshotToSavedEntry(pl, state.allTracks);"],
     [/if \(desktopBridge && exactFilePaths\.length > 0\) \{[\s\S]*?(?=\/\/ 2\. PRIORITY 2)/,`if(desktopBridge && (exactFilePaths.length || (!pl.nativeFolderPath && pl.trackMeta?.length))){
           try{
-            const {rows,missing}=await resolveSaved(pl,desktopBridge,n=>seq===savedPlaylistOpenSeq&&confirm(state.lang==='ar'?
-              'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?'));
+            const {rows,missing}=await resolveSaved(pl,desktopBridge,async n=>seq===savedPlaylistOpenSeq&&await ask(state.lang==='ar'?
+              'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?',state.lang==='ar'?'اختيار المجلد':'Locate folder'));
             if(seq!==savedPlaylistOpenSeq)return;
             if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
             const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});

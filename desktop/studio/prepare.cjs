@@ -22,7 +22,7 @@ for(const entry of fs.readdirSync('codecs')){
 }
 conf.app.security.csp=conf.app.security.csp.replace('connect-src ', 'connect-src https://lrclib.net ');
 fs.writeFileSync('src-tauri/tauri.conf.json',JSON.stringify(conf,null,2));
-fs.writeFileSync('src-tauri/src/repo_config.json',JSON.stringify({repo:'',updaterPublicKey:'',preview:true}));
+fs.writeFileSync('src-tauri/src/repo_config.json',JSON.stringify({repo:'ahmedzoraa0/hamza',updaterPublicKey:(process.env.AAZ_UPDATER_PUBLIC_KEY||'').trim(),preview:false}));
 edit('src-tauri/Cargo.toml', [['version = "1.16.0"','version = "2.0.3"'],['tauri = { version = "2", features = []','tauri = { version = "2", features = ["tray-icon"]']]);
 fs.copyFileSync('studio/compat.rs','src-tauri/src/compat.rs');
 fs.copyFileSync('studio/native.rs','src-tauri/src/studio.rs');
@@ -40,7 +40,7 @@ edit('app/index.html',[
  [/همزة v1\.16\.0/g,'همزة v'+conf.version],
  ['<span class="settings-label" data-i18n="cmdCheckUpdates">Check for Updates...</span>','<span class="settings-label">Hamza Studio</span>'],
  [/<link[^>]+css\/(themes|world|world-line|cursors)\.css[^>]*>/g,''],['Theme Styles (21)','Theme Styles (11)'],['</head>','<link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./materials.css"><link rel="stylesheet" href="./layout.css"></head>']]);
-for(const name of ['studio.js','interface.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
+for(const name of ['studio.js','overlays.js','updates.js','interface.js','studio.css','worlds.js','playback.js','scenes.js','theme-visualizer.js','materials.css','restore.js','preferences.js','controls.js','layout.css','commands.js','ambient.js']) fs.copyFileSync('studio/'+name,'app/'+name);
 for(const font of ['ibm-plex-sans-arabic','alexandria','readex-pro','noto-naskh-arabic']){
  const dir='node_modules/@fontsource/'+font;
  const file=font+'-arabic-400-normal.woff2';
@@ -108,10 +108,11 @@ edit('app/js/ui/phase3-controller.js',[[/Playback Settings/g,'Settings'],[/إع�
 require('./windows.cjs')(edit,fs);
 require('./windows.cjs').ui(edit);
 
-for(const weight of [400,700]){
- const face='el-messiri-arabic-'+weight+'-normal.woff2';
+for(const script of ['arabic','latin'])for(const weight of [400,700]){
+ const face='el-messiri-'+script+'-'+weight+'-normal.woff2';
  fs.copyFileSync('node_modules/@fontsource/el-messiri/files/'+face,'app/fonts/'+face);
- fs.appendFileSync('app/layout.css','\n@font-face{font-family:"El Messiri";src:url(./fonts/'+face+');font-weight:'+weight+';font-display:swap}');
+ fs.appendFileSync('app/layout.css','\n@font-face{font-family:"El Messiri";src:url(./fonts/'+face+');font-weight:'+weight+';unicode-range:'+(script==='latin'?'U+0000-024F,U+1E00-1EFF,U+2000-206F':'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF')+';font-display:swap}');
 }
 fs.copyFileSync('node_modules/@fontsource/el-messiri/LICENSE','app/fonts/el-messiri.txt');
 require('./data.cjs')(edit,fs);
+require('./player.cjs')(edit,fs);

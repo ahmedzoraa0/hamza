@@ -57,6 +57,8 @@ jobs:
           name: Windows-shared-tools
           path: desktop/codecs
       - name: Prepare Windows assets
+        env:
+          AAZ_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
         working-directory: desktop
         run: |
           npm install --no-audit --no-fund

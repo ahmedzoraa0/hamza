@@ -1,4 +1,5 @@
 // Keep a single toolbar with the original listeners when switching surfaces.
+import {dualAction} from './overlays.js';
 const $=id=>document.getElementById(id);
 export function controls({api,button,tr}){
   const root=document.documentElement;
@@ -39,7 +40,7 @@ export function controls({api,button,tr}){
     video.style.scale=angle%180&&w&&h?String(Math.min(w/h,h/w)):'1';
   }
   function reset(){angle=0;fit()}
-  rotate.addEventListener('click',()=>{angle=(angle+90)%360;fit()});
+  dualAction(rotate,()=>{angle=(angle+90)%360;fit()},reset);
   video.addEventListener('loadedmetadata',reset);
   document.querySelectorAll('[data-cmd="reset-video-transform"]').forEach(b=>b.addEventListener('click',reset));
   new ResizeObserver(fit).observe(video);

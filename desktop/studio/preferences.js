@@ -1,3 +1,4 @@
+import {ask} from './overlays.js';
 import {dataPanel,feedback,symbol} from './interface.js';
 import {menuCommands} from './commands.js';
 const $=id=>document.getElementById(id);
@@ -178,9 +179,9 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
         const row=node('div',box,null,'profileLine');
         const name=node('input',row);name.placeholder=tr('اسم التصميم الحالي','Current layout name');
         name.maxLength=64;name.setAttribute('aria-label',name.placeholder);
-        button(row,tr('حفظ','Save'),()=>{
+        button(row,tr('حفظ','Save'),async()=>{
           const title=name.value.trim();if(!title){name.focus();return}
-          if(saved.some(p=>p.name===title)&&!confirm(tr('استبدال التصميم المحفوظ بهذا الاسم؟','Replace the layout with this name?')))return;
+          if(saved.some(p=>p.name===title)&&!await ask(tr('استبدال التصميم المحفوظ بهذا الاسم؟','Replace the layout with this name?')))return;
           if(!write('profiles',[...saved.filter(p=>p.name!==title),{name:title,layout:options}]))return;
           render(key);feedback(box,tr('حُفظ التصميم','Layout saved'));
         });

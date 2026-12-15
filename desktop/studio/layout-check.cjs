@@ -97,10 +97,11 @@ exports.saved=async(page,ui,thumbnail)=>{
     const make=(name,base)=>({kind:'video',ext:'mp4',fullPath:base+name,name,fileUrl:file(),size:data.length});
     const names=['001.mp4','002.mp4'];
     const list=names.map(n=>make(n,'D:\\موسيقى\\'));
-    window.confirm=()=>mode==='relocate';
+    window.confirm=()=>{throw Error('Unexpected native confirmation')};
     window.savedFixture.connect({
       inspectPaths:async(paths)=>({entries:mode==='relocate'?[]:paths.slice(0,mode==='partial'?1:2).reverse().map(p=>make(p.split('\\').pop(),'\\\\?\\d:\\موسيقى\\'))}),
-      selectFolder:async()=>({entries:names.map(n=>make(n,'E:\\Moved\\'))}),
+      selectFiles:async()=>({entries:[make('single.mp4','D:/')]}),
+      selectFolder:async()=>({folderName:'Moved',folderPath:'E:/Moved',entries:names.map(n=>make(n,'E:\\Moved\\'))}),
       findNearbySubtitle:async()=>null
     });
     if(mode==='save'){
@@ -112,6 +113,12 @@ exports.saved=async(page,ui,thumbnail)=>{
     await connect(mode);
     await ui.locator('.studioRail [data-drawer=saved]').click();
     await ui.locator('.saved-pl-card .saved-pl-name').first().click();
+    if(['partial','relocate'].includes(mode)){
+      const prompt=ui.locator('dialog.studioQuestion[open]');
+      await prompt.waitFor({timeout:4000});
+      if(mode==='relocate')await page.screenshot({path:'captures/Locate-files.png'});
+      await prompt.locator('[data-answer='+(mode==='relocate'?'accept':'cancel')+']').click();
+    }
     await ui.locator('#sidebarPane[data-drawer=queue]').waitFor({timeout:4500});
     await body.evaluate(()=>window.savedFixture.flush());
     const result=await inspect();
@@ -121,6 +128,17 @@ exports.saved=async(page,ui,thumbnail)=>{
     assert.equal(result.saved[0].length,2);
     if(mode==='relocate')assert.ok(result.saved[0].every(p=>p.startsWith('E:\\Moved\\')));
   };
+  await connect('open');
+  for(const name of ['openFilesPicker','openFolderWithPersistence']){
+    const playing=await body.evaluate(async(_,key)=>{
+      const video=document.getElementById('mediaEngine');
+      video.pause();
+      await window.savedFixture[key]();
+      return !video.paused;
+    },name);
+    assert.ok(playing,name+' should start playback');
+  }
+  console.log('File and folder autoplay passed');
   await connect('save');await reopen('same');
   for(const mode of ['restart','partial','relocate']){
     await page.reload();await ui.locator('.studioRail').waitFor();
@@ -137,6 +155,21 @@ exports.saved=async(page,ui,thumbnail)=>{
   assert.equal(await ui.locator('#fsLyricsBtn').isVisible(),false);
   assert.ok(await ui.locator('#fsBottomHud #rotateVideoBtn').isVisible());
   assert.equal(await ui.locator('#fsOrientLockBtn').isVisible(),false);
+  const size=()=>ui.locator('#subtitleOverlay').evaluate(e=>parseFloat(e.style.getPropertyValue('--sub-size')));
+  await ui.locator('#subtitleBtn').dblclick({timeout:3500});
+  const modal=ui.locator('#mediaStage #subtitleModal');
+  await modal.waitFor({timeout:3500});
+  const before=await size();
+  await modal.locator('#subFontSizeRange').evaluate(e=>{e.value=42;e.dispatchEvent(new Event('input'))});
+  assert.ok(await size()>before);
+  await modal.locator('[data-sub-offset="0.5"]').click({timeout:3500});
+  assert.equal(await modal.locator('#subOffsetReadout').textContent(),'+0.50s');
+  await modal.locator('#subResetBtn').click({timeout:3500});
+  assert.equal(await size(),before);
+  await page.screenshot({path:'captures/Subtitle-controls.png'});
+  await modal.locator('#subDoneBtn').click({timeout:3500});
+  await page.mouse.move(490,330);
+  console.log('Fullscreen CC, scaling, delay and reset passed');
   await page.screenshot({path:'captures/Fullscreen.png'});
   await thumbnail('fullscreen');
   await ui.locator('#videoFrame.is-fs-idle').waitFor({timeout:4500});
