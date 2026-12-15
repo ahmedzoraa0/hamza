@@ -88,13 +88,13 @@ html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
 @media(max-width:600px){.presetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.prefTabs .studioBtn{padding:5px 7px}.prefTabs{padding:8px}}
 /* Each control owns its hit area. Let a group wrap before shrinking a single button. */
 #appShell .transport-dock{flex:none;max-width:100%;padding:7px 14px 10px;gap:6px}
-#appShell .dock-controls,#appShell .dock-controls :is(.dock-center,.dock-right){
+#appShell .dock-controls .dock-right{
  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
  width:auto;min-width:0;max-width:100%;height:auto;gap:var(--studio-gap,6px)
 }
-#appShell .dock-controls{width:100%;column-gap:16px;row-gap:6px}
-#appShell .dock-controls .dock-now{flex:1 1 120px;min-width:0;max-width:340px;overflow:hidden}
-#appShell .dock-controls :is(.dock-center,.dock-right){flex:0 0 auto}
+
+
+
 #appShell .dock-controls :is(.dock-center,.dock-right)>*{flex:none;max-width:100%;margin:0}
 #appShell .dock-controls :is(.dock-center,.dock-right)>button:not(#playPauseBtn),#appShell #audioOutputBtn{
  min-width:max(36px,calc(var(--studio-size,18px) + 14px));height:36px;width:auto;min-height:36px;
@@ -103,7 +103,7 @@ html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
 #appShell .dock-controls #lyricsToggleBtn{border-radius:var(--shape);box-shadow:none;color:var(--accent);background:var(--accent-soft)}
 #appShell .dock-controls #playPauseBtn{flex:none;min-width:46px;min-height:46px;margin-inline:5px}
 #appShell .output-picker-wrap:has(#audioOutputBtn.studioHidden):has(#audioOutputPopover[hidden]){display:none}
-#appShell .dock-right .volume-group{order:50;display:flex;align-items:center;gap:5px}
+#appShell .transport-end .volume-group{display:flex;align-items:center;gap:5px}
 #appShell .dock-right .studioMore{order:51}
 #appShell #volumeSlider{width:clamp(72px,9vw,136px);min-width:68px}
 #appShell .dock-controls button.studioHidden,#appShell .video-tool-btn.studioHidden,#appShell .mini-hud-btn.studioHidden{display:none!important}
@@ -115,7 +115,7 @@ html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
 }
 #appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider])::-webkit-slider-thumb{outline:1px solid var(--accent);outline-offset:1px}
 #appShell .studioWave{opacity:.18}
-@media(max-width:1090px){#appShell .dock-controls .dock-now{display:none}}
+
 @media(max-width:670px){
  #appShell .transport-dock{padding-inline:7px}
  #appShell .dock-controls :is(.dock-right,.dock-center){column-gap:min(var(--studio-gap,6px),6px)}
@@ -132,12 +132,12 @@ html:not(.is-video-playing) #appShell :is(#videoToolbar,.miniTools),
 #miniPlayerHud .mini-hud-bottom:not(:has(.miniTools[aria-expanded=true])) #videoToolbar{display:none!important}
 html:not(.allowFsLyrics) #appShell #fsLyricsBtn,#appShell #fsOrientLockBtn[hidden]{display:none!important}
 #appShell #fsBottomHud :is(.fs-hud-row,.fs-hud-left,.fs-hud-right){flex-wrap:wrap;justify-content:center;max-width:100%;gap:6px}
-#appShell #fsBottomHud .fs-hud-left{flex:1 1 290px}
-#appShell #fsBottomHud .fs-hud-left :is(#fsPrevFrameBtn,#fsNextFrameBtn):not(.studioHidden){display:inline-flex}
+
+#appShell #fsBottomHud .fs-hud-right :is(#fsPrevFrameBtn,#fsNextFrameBtn):not(.studioHidden){display:inline-flex}
 #appShell #fsBottomHud :is(.fs-hud-left,.fs-hud-right)>:not(#fsTitleLabel){flex:none}
 #appShell #fsBottomHud,#appShell .mini-hud-bottom{--text-primary:#fff;--text-secondary:#e0e7eb;--accent:var(--tone);--range-track:#566472}
 #appShell #fsBottomHud :is(button,#videoToolbar){color:white}
-#appShell #fsBottomHud .fs-hud-row{justify-content:space-between}
+
 #appShell #fsBottomHud{background:linear-gradient(transparent,#060e19cf 28%,#060e19ed)}
 #appShell #fsBottomHud #fsPlayBtn,#appShell #miniPlayBtn{background:var(--button);color:var(--ink);border-radius:var(--hand)}
 html #appShell #mediaStage:has(#videoFrame.is-fs-idle),html #appShell #mediaStage:has(#videoFrame.is-fs-idle) *{cursor:none!important}
@@ -318,4 +318,86 @@ html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:r
 }
 @media(max-width:260px){
  #studioDialog .studioGrid{grid-template-columns:1fr}
+}
+
+/* Equal side tracks put play at the window midpoint even for asymmetric presets. */
+#appShell .dock-controls, #appShell #fsBottomHud .fs-hud-row,
+#appShell #miniPlayerHud .mini-hud-controls-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  direction:ltr;
+  width:100%;
+  gap:6px;
+}
+#appShell .dock-controls .dock-now, #appShell #fsBottomHud .fs-hud-left {
+  display:flex;
+  grid-area:1/1;
+  justify-content:flex-start;
+  min-width:0;
+  overflow:hidden;
+}
+#appShell #fsBottomHud .fs-hud-left {flex-direction:column;align-items:flex-start;gap:2px}
+#appShell #fsTitleLabel {order:-1!important;max-width:100%;text-align:left}
+#appShell .dock-controls .dock-center, #appShell .fs-transport,
+#appShell #miniPlayerHud .mini-hud-transport {
+  grid-area:1/2;
+  display:grid;
+  grid-template-columns:repeat(2,var(--key)) auto repeat(2,var(--key));
+  --key:max(42px,calc(var(--studio-size,18px) + 16px));
+  gap:min(1vw,var(--studio-gap,6px));
+  align-items:center;
+  justify-items:center;
+  direction:ltr;
+}
+#appShell :is(.dock-center,.mini-hud-transport)>button {grid-row:1}
+#appShell #prevBtn {grid-column:1}
+#appShell #skipBackBtn {grid-column:2}
+#appShell #playPauseBtn {grid-column:3}
+#appShell #skipForwardBtn {grid-column:4}
+#appShell #nextBtn {grid-column:5}
+#appShell .fs-transport button {width:40px;height:40px;padding:0}
+#appShell .transport-end, #appShell .dock-controls .dock-right,
+#appShell #fsBottomHud .fs-hud-right {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  flex-wrap:wrap;
+  min-width:0;
+  gap:min(8px,var(--studio-gap,6px));
+}
+#appShell .transport-end {grid-area:1/3}
+#appShell .transport-end :is(.volume-group,.fs-volume-video) {flex:none;display:flex!important}
+#appShell #volumeSlider {width:106px}
+#appShell #miniPlayerHud .mini-hud-transport {grid-template-columns:34px auto 34px;gap:4px}
+#appShell #miniPrevBtn {grid-column:1}
+#appShell #miniPlayBtn {grid-column:2}
+#appShell #miniNextBtn {grid-column:3}
+#appShell #miniPlayerHud .miniTools {grid-area:1/1;justify-self:start}
+#appShell #miniPlayerHud .mini-hud-vol-group {grid-area:1/3;justify-self:end}
+#appShell #mediaStage>.transport-dock {position:absolute;inset:auto 0 0}
+#appShell #mediaStage:has(>.transport-dock) #audioStage {bottom:var(--dock-clearance);height:auto}
+#appShell #mediaStage:has(>.transport-dock) .fs-volume-audio {display:none!important}
+
+@media(max-width:1050px) {
+  #appShell .transport-end {display:contents}
+  #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/3;justify-self:end}
+  #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:2/1/auto/-1}
+}
+@media(max-width:760px) {
+  #appShell #volumeSlider, #appShell .fs-vol-slider {width:76px}
+  #appShell .transport-end :is(.fs-vol-readout,.volume-readout) {display:none}
+}
+@media(max-width:590px) {
+  #appShell .dock-controls, #appShell #fsBottomHud .fs-hud-row {grid-template-columns:minmax(0,1fr) auto}
+  #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/2}
+  #appShell .dock-controls .dock-center, #appShell .fs-transport {grid-area:2/1/auto/-1;justify-content:center}
+  #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:3/1/auto/-1}
+}
+@media(max-width:300px) {
+  #appShell .dock-controls .dock-center, #appShell .fs-transport {--key:34px;gap:0}
+  #appShell .dock-controls .dock-center>button:not(#playPauseBtn), #appShell .fs-transport button {min-width:30px;width:32px;padding:0}
+  #appShell .dock-controls #playPauseBtn {margin:0;min-width:38px;width:38px}
+  #appShell .transport-end :is(#volumeSlider,.fs-vol-slider) {width:48px;min-width:40px}
+  #appShell .dock-now #starCurrentBtn {display:none}
 }

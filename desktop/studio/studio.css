@@ -53,7 +53,6 @@ html[data-mode=viz] #audioStage.has-track{justify-content:flex-end;padding-botto
 .studioGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .studioGrid button{background:#181b20;display:grid;gap:10px;justify-items:center}
 .studioGrid span{width:64px;height:64px}
-#appShell .dock-controls{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 #appShell :is(.dock-right,.dock-center){gap:var(--studio-gap,6px)}
 .dock-controls button svg{width:var(--studio-size,18px);height:var(--studio-size,18px)}
 .dock-right #lyricsToggleBtn{position:static!important;transform:none!important;padding:7px;display:flex!important}
@@ -77,8 +76,8 @@ html[dir=ltr] .workspace>*{direction:ltr}
 .cinemaMode :is(.topbar,.transport-dock):hover{opacity:1}
 html.quiet *,html[data-motion=off] #ornament svg{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:1050px){#appShell .dock-controls{grid-template-columns:auto auto;justify-content:space-between}#appShell .dock-now{display:none}.topbar-right .studioBtn{display:none}}
-@media(max-width:760px){#appShell .dock-controls{display:flex;flex-wrap:wrap;justify-content:center}.studioModes button{padding:7px}}
+@media(max-width:1050px){.topbar-right .studioBtn{display:none}}
+@media(max-width:760px){.studioModes button{padding:7px}}
 
 .studioRail{position:absolute;top:63px;bottom:130px;right:7px;width:66px;display:flex;flex-direction:column;gap:4px;overflow:auto;scrollbar-width:none;z-index:4}
 .studioRail button{display:grid;justify-items:center;gap:3px;font-size:11px;padding:9px 1px;border:none;background:transparent}
