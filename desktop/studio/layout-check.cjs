@@ -84,6 +84,42 @@ async function checkOutputs(page, ui) {
   console.log('Output picker consent, devices and routing passed with simulated endpoints');
 }
 
+async function checkChannels(page, ui) {
+  await ui.locator('#eqToggleBtn').click();
+  const repair = ui.locator('#channel-repair');
+  await repair.check({timeout:4000});
+  await ui.locator('#channel-normalize').check();
+  await page.screenshot({path:'captures/EQ-shortcuts.png'});
+  await ui.locator('#channel-mono').check();
+  assert.ok(await ui.locator('#channel-swap').isDisabled());
+  await ui.locator('#eqResetBtn').click();
+  assert.equal(await repair.isChecked(), false);
+  assert.equal(await ui.locator('#channel-normalize').isChecked(), false);
+  await ui.locator('#eqToggleBtn').click();
+  const rendered = await ui.locator('body').evaluate(async () => {
+    const {defaults, channelGraph} = await import('/channel-tools.js');
+    async function render(options, values) {
+      const ctx = new OfflineAudioContext(2, 4096, 48000);
+      const input = ctx.createBufferSource();
+      const data = ctx.createBuffer(values.length, 4096, 48000);
+      values.forEach((v, i) => data.getChannelData(i).fill(v));
+      input.buffer = data;
+      const media = document.createElement('audio');
+      channelGraph(ctx, input.connect(ctx.createGain()), ctx.destination, media, {...defaults, ...options});
+      input.start();
+      const output = await ctx.startRendering();
+      return [0,1].map(i => Math.round(output.getChannelData(i)[3200] * 1000));
+    }
+    return Promise.all([
+      render({}, [.25,.5]), render({mono:true}, [.25,.5]), render({swap:true}, [.25,.5]),
+      render({balance:-100}, [.25,.5]), render({repair:true}, [.25]),
+      render({repair:true}, [.25,.5]), render({delay:100}, [.25,.5])
+    ]);
+  });
+  assert.deepEqual(rendered, [[250,500],[375,375],[500,250],[250,0],[250,250],[250,500],[0,0]]);
+  console.log('Web Audio channel rendering, shortcut controls and reset passed');
+}
+
 exports.layout=async(page,ui,thumbnail)=>{
   const command=key=>require('./experience-check.cjs').openView(ui,key);
   const tab=k=>ui.locator('#studioDialog [data-tab='+k+']');
@@ -129,7 +165,7 @@ exports.layout=async(page,ui,thumbnail)=>{
   await lyrics.check();assert.ok(await lyrics.isChecked());
   await lyrics.uncheck();
   await page.keyboard.press('Escape');
-  for(const width of [460,590,591,640,800,1024,1050,1051,1280,1920]){
+  for(const width of [460,590,591,640,800,1024,1050,1051,1210,1211,1280,1920]){
     await page.setViewportSize({width,height:width===460?540:760});
     await page.waitForTimeout(250);
     await checkAnchors(ui);
@@ -157,6 +193,7 @@ exports.layout=async(page,ui,thumbnail)=>{
   await page.screenshot({path:'captures/Audio-anchors.png'});
   await ui.locator('body').evaluate(() => window.savedFixture.full(false));
   await checkOutputs(page, ui);
+  await checkChannels(page, ui);
   await command('customize');
   await ui.locator('[data-preset=Standard]').click();
   await page.keyboard.press('Escape');

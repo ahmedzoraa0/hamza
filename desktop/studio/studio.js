@@ -142,7 +142,7 @@ export function studio(api){
   };
   const presets={
     Essential:'prev playPause next dockFullscreen',
-    Standard:'prev skipBack playPause skipForward next lyricsToggle dockFullscreen',
+    Standard:'prev skipBack playPause skipForward next lyricsToggle eqToggle audioOutput dockFullscreen',
     Professional:groups.Main.map(id=>id.slice(0,-3)).join(' '),
     Cinema:'prev skipBack playPause skipForward next speedCycle dockFullscreen',
     Music:'shuffle prev playPause next repeat lyricsToggle eqToggle',
@@ -151,7 +151,7 @@ export function studio(api){
 
   const essential=['playPauseBtn','miniPlayBtn','fsPlayBtn'];
   function preset(name){options.Main=presets[name].split(' ').map(x=>x+'Btn');options.preset=name}
-  if(!options.Main)preset('Standard');
+  if(!options.Main||options.preset==='Standard')preset('Standard');
   function refresh(){
     for(const [key,ids] of Object.entries(groups)){
       const order=options[key]||ids.filter(id=>id!=='fsLyricsBtn');
