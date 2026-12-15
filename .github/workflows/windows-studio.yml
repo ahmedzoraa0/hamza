@@ -5,9 +5,21 @@ on:
   workflow_dispatch:
     inputs:
       signed_package:
-        description: 'Stage signed Studio files on main only. Does not publish.'
+        description: 'Build the signed Studio installer on main (required before publishing).'
         type: boolean
         default: false
+      publish_release:
+        description: 'Publish a GitHub release with the signed installer built by this run.'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag, a numeric version such as 1.2.0. Also selects the CHANGELOG section.'
+        type: string
+        default: ''
+      release_title:
+        description: 'Release title. Defaults to the Arabic brand followed by the tag.'
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -186,3 +198,54 @@ jobs:
           name: ${{ env.HAMZA_STABLE == 'true' && 'Hamza-Studio-Signed' || 'Hamza-2-Windows-Preview' }}
           path: desktop/studio-out/
           if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Take the signed installer this run built
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Hamza-Studio-Signed
+          path: stage
+      - name: Refuse to publish anything unverified
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in ''|*[!0-9.]*) echo "::error::release_tag must be a numeric version such as 1.2.0"; exit 1 ;; esac
+          ls -l stage
+          setup=$(find stage -maxdepth 1 -name 'Hamza-Studio-Setup-*.exe' -print -quit)
+          if [ -z "$setup" ]; then echo "::error::the artifact carries no Studio installer"; exit 1; fi
+          name=$(basename "$setup")
+          if [ ! -f "$setup.minisig" ]; then echo "::error::$name has no Minisign signature"; exit 1; fi
+          if ! head -n 1 "$setup.minisig" | grep -q 'signature from minisign secret key'; then echo "::error::$name.minisig is not a Minisign signature"; exit 1; fi
+          if [ ! -f stage/SHA256SUMS.txt ]; then echo "::error::SHA256SUMS.txt is missing"; exit 1; fi
+          if ! grep -qi "  $name$" stage/SHA256SUMS.txt; then echo "::error::SHA256SUMS.txt does not cover $name"; exit 1; fi
+          size=$(stat -c%s "$setup")
+          if [ "$size" -lt 2000000 ]; then echo "::error::installer is implausibly small: $size bytes"; exit 1; fi
+          echo "installer=$name bytes=$size"
+      - name: Take the release notes for this version from the changelog
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          awk -v heading="## Studio $TAG" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md | sed -e '/^---$/d' -e '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then echo "::error::CHANGELOG.md has no section headed '## Studio $TAG'"; exit 1; fi
+          cat notes.md
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+          TITLE: ${{ inputs.release_title }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::release $TAG already exists; bump release_tag"; exit 1; fi
+          title="${TITLE:-همزة Studio $TAG}"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest stage/*
