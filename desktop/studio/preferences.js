@@ -36,6 +36,13 @@ export function preferences({api,invoke,node,button,tr,groups,options,presets,pr
     if(checkbox)checkbox.checked=read('tray',false);
   });
   function localize(){
+    const aspect=$('setDefaultAspect');
+    for(const option of aspect.options){
+      if(option.value==='default')option.textContent=tr('افتراضي','Default');
+      if(option.value==='fill')option.textContent=tr('ملء الإطار','Fill');
+    }
+    const mini=q('#menuBar [data-cmd="toggle-mini-player"] .menu-action-label');
+    if(mini)mini.textContent=tr('المشغّل المصغّر','Mini player');
     for(const [id,ar] of Object.entries(labels)){
       const el=$(id);if(!el||id.endsWith('Label'))continue;
       original[id]??=el.getAttribute('aria-label')||el.title||id;
