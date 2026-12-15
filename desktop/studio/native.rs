@@ -95,31 +95,79 @@ fn registry() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("com.aaz.player.studio").join("studio-choices.jsonl"))
 }
 static LOCK: Mutex<()> = Mutex::new(());
-pub fn remember(paths: Vec<&str>) {
-    use std::io::Write;
-    let Ok(_guard) = LOCK.lock() else {return};
-    let Some(path) = registry() else {return};
-    if let Some(parent) = path.parent() { let _ = fs::create_dir_all(parent); }
-    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        for raw in paths {
-            if let Ok(p) = fs::canonicalize(raw) {
-                if let Ok(json) = serde_json::to_string(&(p.is_dir(),p)) { let _ = writeln!(file,"{json}"); }
-            }
-        }
-    }
-}
-pub fn restore(state: &AppState) {
+fn choices(path:&Path)->HashSet<(bool,PathBuf)> {
     use std::io::{BufRead,BufReader};
-    let Some(file) = registry().and_then(|p|File::open(p).ok()) else {return};
-    if let (Ok(mut dirs),Ok(mut files)) = (state.authorized_dirs.lock(),state.authorized_files.lock()) {
-        for line in BufReader::new(file).lines().map_while(Result::ok) {
-            if let Ok((dir,path)) = serde_json::from_str::<(bool,PathBuf)>(&line) {
-                if dir { dirs.insert(path); } else { files.insert(path); }
+    let Ok(file)=File::open(path) else{return HashSet::new()};
+    BufReader::new(file).lines().map_while(Result::ok)
+        .filter_map(|line|serde_json::from_str::<(bool,PathBuf)>(&line).ok())
+        .filter(|(_,path)|path.is_absolute()).collect()
+}
+fn consent(path:&Path)->PathBuf {path.with_file_name("remember-access.enabled")}
+pub fn remember(paths: Vec<&str>) {
+    let Ok(_guard)=LOCK.lock() else{return};
+    let Some(path)=registry() else{return};
+    if !consent(&path).is_file(){return}
+    let mut seen=choices(&path);
+    if let Ok(mut file)=fs::OpenOptions::new().create(true).append(true).open(path){
+        for raw in paths {
+            if let Ok(p)=fs::canonicalize(raw){
+                let record=(p.is_dir(),p);
+                if seen.insert(record.clone()){
+                    if let Ok(json)=serde_json::to_string(&record){let _=writeln!(file,"{json}");}
+                }
             }
         }
     }
 }
-
+pub fn restore(state:&AppState){
+    let Some(path)=registry() else{return};
+    if !consent(&path).is_file(){let _=fs::remove_file(path);return}
+    let entries=choices(&path);
+    if let Ok(mut dirs)=state.authorized_dirs.lock(){
+        dirs.extend(entries.iter().filter(|v|v.0).map(|v|v.1.clone()));
+    }
+    if let Ok(mut files)=state.authorized_files.lock(){
+        files.extend(entries.into_iter().filter(|v|!v.0).map(|v|v.1));
+    }
+}
+#[tauri::command]
+pub fn studio_privacy(app:AppHandle,state:State<'_,AppState>,action:String)->Result<serde_json::Value,String>{
+    let _guard=LOCK.lock().map_err(|e|e.to_string())?;
+    let path=registry().ok_or("Missing app data")?;
+    let marker=consent(&path);
+    let remove=|p:&Path|match fs::remove_file(p){
+        Ok(())=>Ok(()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(()),Err(e)=>Err(e.to_string())
+    };
+    match action.as_str(){
+        "enable"=>{
+            fs::create_dir_all(path.parent().ok_or("Invalid app directory")?).map_err(|e|e.to_string())?;
+            if !marker.exists(){remove(&path)?;}
+            fs::write(&marker,b"1").map_err(|e|e.to_string())?;
+        },
+        "disable"=>{remove(&marker)?;remove(&path)?;},
+        "forget"=>remove(&path)?,
+        "clean"|"status"=>{},
+        _=>return Err("Unknown preference".into())
+    }
+    let cache=app.path().app_cache_dir().map_err(|e|e.to_string())?.join("studio");
+    let mut bytes=0u64;
+    let protected=state.authorized_files.lock().map_err(|e|e.to_string())?.clone();
+    if let Ok(entries)=fs::read_dir(cache){
+        for entry in entries.flatten(){
+            let name=entry.file_name();
+            let Some(key)=name.to_str().and_then(|s|s.strip_prefix("transcode-")).and_then(|s|s.strip_suffix(".mp4")) else{continue};
+            if key.len()!=32||!key.bytes().all(|b|b.is_ascii_hexdigit())||!entry.file_type().is_ok_and(|t|t.is_file()){continue}
+            let Ok(p)=fs::canonicalize(entry.path()) else{continue};
+            if action=="clean"&&!protected.contains(&p)&&!busy(&p){remove(&p)?}
+            else if let Ok(m)=entry.metadata(){bytes+=m.len()}
+        }
+    }
+    Ok(serde_json::json!({"bytes":bytes,"remember":marker.is_file(),"count":choices(&path).len()}))
+}
+static OUTPUTS:Mutex<Vec<PathBuf>>=Mutex::new(Vec::new());
+fn busy(path:&Path)->bool{
+    OUTPUTS.lock().map(|jobs|jobs.iter().any(|p|fs::canonicalize(p).is_ok_and(|value|value==path))).unwrap_or(true)
+}
 #[tauri::command]
 pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,action:String) -> Result<String,String> {
     if !matches!(action.as_str(),"info"|"convert"|"reveal"|"audio"|"encode"|"sound") {return Err("Unsupported action".into())}
@@ -146,7 +194,10 @@ pub async fn studio_media(app: AppHandle,state: State<'_,AppState>,path:String,a
         let mut nonce=[0u8;16];
         getrandom::getrandom(&mut nonce).map_err(|e|e.to_string())?;
         let dest=folder.join(format!("transcode-{:032x}.mp4",u128::from_le_bytes(nonce)));
-        compat::prepare(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action)?;
+        OUTPUTS.lock().map_err(|e|e.to_string())?.push(dest.clone());
+        let result=compat::prepare(binary.parent().ok_or("Missing executable folder")?,&source,&dest,&action);
+        if let Ok(mut outputs)=OUTPUTS.lock(){outputs.retain(|p|p!=&dest);}
+        result?;
         Ok((build_media_url(&dest),Some(dest)))
     }).await.map_err(|e|e.to_string())??;
     if let Some(file)=output {authorize_file_path(&state,&file);}

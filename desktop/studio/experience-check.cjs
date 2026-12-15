@@ -15,6 +15,12 @@ exports.verifyMenus=async(page,ui,thumbnail)=>{
   const tab=k=>ui.locator('#settingsModal [data-tab='+k+']');
   const settings=ui.locator('#settingsModal');
   await gear.click();
+  const basic=settings.locator('[data-level=basic]');
+  await basic.click();
+  assert.equal(await settings.locator('.prefsPanel:visible .settingsAction').count(),0);
+  await tab('System').click();
+  assert.ok(await settings.locator('.storageTools').isVisible());
+  await settings.locator('[data-level=advanced]').click();
   let total=0;
   for(const key of ['Media','Audio','Playback','Subtitles','View','Help','Video']){
     await tab(key).click();

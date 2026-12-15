@@ -1,7 +1,7 @@
 name: Hamza 2 Windows Studio
 on:
   push:
-    branches: [windows/hamza-2-studio]
+    branches: [main, windows/hamza-2-studio]
   workflow_dispatch:
 permissions:
   contents: read

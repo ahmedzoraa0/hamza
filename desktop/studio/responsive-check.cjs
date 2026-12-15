@@ -114,6 +114,7 @@ module.exports = async function checkResponsive(page, ui) {
       await page.keyboard.press('Escape');
       await openView();
       await ui.locator('.studioView [data-cmd=open-settings]').click();
+      await settings.locator('[data-level=advanced]').click();
       const size = async key => {
         await settings.locator('[data-tab='+key+']').click();
         if (key === 'Video') {

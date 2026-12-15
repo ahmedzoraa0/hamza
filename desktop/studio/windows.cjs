@@ -63,3 +63,18 @@ module.exports=function windows(edit,fs){
     ['for raw in &files {\n                let p = Path::new(raw);','studio::remember(files.iter().map(String::as_str).collect());\n            $&']
   ]);
 };
+module.exports.ui=function ui(edit){
+  edit('app/js/app/player-app.js',[
+    ["'aria-label', playing ? 'Pause' : 'Play'", "'aria-label', state.lang==='ar'?(playing?'إيقاف مؤقت':'تشغيل'):(playing?'Pause':'Play')"],
+    ["'aria-label', isStarred ? 'Unstar track' : 'Star track'", "'aria-label', state.lang==='ar'?(isStarred?'إزالة من المفضلة':'إضافة إلى المفضلة'):(isStarred?'Unstar track':'Star track')"],
+    ['`Remove bookmark at ${formatTime(sec)}`',"(state.lang==='ar'?'حذف العلامة عند ':'Remove bookmark at ')+formatTime(sec)"],
+    ["showNotice(`Playback failed: ${err?.message || 'Could not start media'}`, true);","showNotice(state.lang==='ar'?'تعذّر التشغيل. تحقّق من الملف ومخرج الصوت ثم أعد المحاولة.':'Playback failed. Check the file and audio output, then retry.',true);"],
+    [/دي نسخة معاينة[^']+/, 'نسخة معاينة مستقلة. التحديثات التلقائية معطّلة.']
+  ]);
+  edit('app/js/modules/lyrics-panel.js',[
+    ['جِب الكلمات','البحث عن الكلمات'],['بيدوّر على الكلمات','جارٍ البحث عن الكلمات'],['الكلمات اتلاقت.','تم العثور على الكلمات.'],
+    ['مفيش كلمات اتلاقت. هفتح بحث في المتصفح.','لم نعثر على كلمات مطابقة. سيُفتح البحث في المتصفح.'],
+    ["notify('Lyrics file is too large (200 KB max).')","notify(lang()==='ar'?'اختر ملف كلمات أصغر من 200 كيلوبايت.':'Choose a lyrics file up to 200 KB.')"],
+    ["notify('Could not read this lyrics file.')","notify(lang()==='ar'?'تعذّرت قراءة الكلمات. اختر ملف TXT أو LRC.':'Cannot read lyrics. Choose a TXT or LRC file.')"]
+  ]);
+}

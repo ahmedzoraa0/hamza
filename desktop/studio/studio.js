@@ -1,3 +1,4 @@
+import {symbol,feedback} from './interface.js';
 import {videoEdges} from './ambient.js';
 import {preferences} from './preferences.js';
 import {controls} from './controls.js';
@@ -20,13 +21,22 @@ function button(parent,label,action,cls='studioBtn'){
   const b=node('button',parent,label,cls);
   b.type='button';
   b.onclick=action;
+  if(['btn-icon studioClose','win-ctrl-btn','btn-icon studioMore'].includes(cls))symbol(b,label);
   b.title=label;
   return b;
 }
 function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('studio.'+key))??fallback}catch{return fallback}
 }
-function write(key,value){localStorage.setItem('studio.'+key,JSON.stringify(value))}
+function write(key,value){
+  try{localStorage.setItem('studio.'+key,JSON.stringify(value));return true}
+  catch{
+    const target=q('#studioDialog[open] .studioBody')||q('#settingsModal:not([hidden]) .settings-body');
+    const msg=tr('تعذّر الحفظ. حرّر مساحة ثم أعد المحاولة. التغيير مؤقت فقط.','Save failed. Free storage and retry. Changes are temporary.');
+    if(target)feedback(target,msg,true);else window.alert(msg);
+    return false;
+  }
+}
 export function shell(active){
   const hide=()=>invoke('studio_hide').catch(()=>window.alert(tr('تعذّر التصغير بجوار الساعة. ستظل النافذة مفتوحة.','Could not minimize to tray. The window will stay open.')));
   document.addEventListener('pointerdown',()=>{
@@ -49,7 +59,7 @@ export function shell(active){
 }
 export async function restoreChoices(bridge,paths){
   const {entries}=await restoreOnce(bridge,paths);
-  if(entries.length<paths.length && confirm(tr('بعض الملفات غير متاحة. تختار مجلدها لإعادة الربط؟','Some files are unavailable. Locate their folder?'))){
+  if(entries.length<paths.length && confirm(tr('بعض الملفات غير متاحة. هل تختار مجلدها لإعادة الربط؟','Some files are unavailable. Locate their folder?'))){
     const folder=await bridge.selectFolder();
     if(folder)return restoreOnce(bridge,paths);
   }
@@ -187,8 +197,8 @@ export function studio(api){
     for(const key of ['title','artist','album','year','genre','trackNumber','duration','bitrate','sampleRate','name','ext','size','fullPath'])line(key,t[key]);
     if(t.mtimeMs)line('Modified',new Date(t.mtimeMs).toLocaleString());
     if(!t.fullPath)return;
-    button(box,tr('نسخ المسار','Copy path'),()=>navigator.clipboard.writeText(t.fullPath));
-    button(box,tr('موقع الملف','Show in Explorer'),()=>media(t.fullPath,'reveal'));
+    button(box,tr('نسخ المسار','Copy path'),async()=>{try{await navigator.clipboard.writeText(t.fullPath);feedback(box,tr('نُسخ المسار','Path copied'))}catch{feedback(box,tr('تعذّر النسخ. حدّد المسار وانسخه يدوياً.','Clipboard unavailable. Select and copy the path manually.'),true)}});
+    button(box,tr('موقع الملف','Show in Explorer'),async()=>{try{await media(t.fullPath,'reveal');feedback(box,tr('أُرسل الطلب إلى مستكشف الملفات','Sent to File Explorer'))}catch{feedback(box,tr('تعذّر فتح الموقع. تحقّق من اتصال محرك الأقراص وأعد فتح الملف.','Cannot open location. Reconnect the drive and reopen the file.'),true)}});
     try{
       const info=JSON.parse(await media(t.fullPath,'info'));
       const tags=info.format?.tags||{};
@@ -345,15 +355,16 @@ export function studio(api){
   function welcome(){
     home.replaceChildren();
     node('small',home,'HAMZA   /   02');
-    node('h1',home,tr('أهلاً بيك في همزة','Welcome to Hamza'));
+    node('h1',home,tr('مرحباً بك في همزة','Welcome to Hamza'));
     const row=node('div',home,null,'studioRow');
     for(const id of ['openFilesBtn','openFolderBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
     const recent=node('div',home,null,'studioRow');
     for(const h of (api.library()?.historyManager?.getEntries()||[]).filter(x=>x.fullPath).slice(0,3))
-      button(recent,h.title||h.name,()=>api.reopen?.([h.fullPath],{startTime:h.currentTime||0}));
+      button(recent,h.title||h.name,()=>api.reopen?.([h.fullPath],{startTime:h.lastTime||0}));
     for(const pl of (state.savedPlaylists||[]).slice(0,4))button(home,pl.name,()=>api.openSavedPlaylist(pl.id));
   }
   welcome();
+  window.addEventListener('studio-history-reset',welcome);
   new MutationObserver(welcome).observe(root,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('storage',e=>{if(e.key==='aaz_media_player_state_v4'&&!current())welcome()});
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -489,6 +500,7 @@ export function studio(api){
   const gridToggle=button($('libSortBtn').parentElement,'▦',()=>{
     $('libList').classList.toggle('studioGridView');$('libList').scrollTop=0;api.library()?.renderLibrary();
   });
+  symbol(gridToggle,'▦');
   const gridLabel=()=>gridToggle.setAttribute('aria-label',gridToggle.title=tr('عرض الأغلفة','Cover grid'));
   gridLabel();new MutationObserver(gridLabel).observe(root,{attributes:true,attributeFilter:['lang']});
   const waveform=node('canvas',wrap,null,'studioWave');
@@ -520,6 +532,6 @@ export function studio(api){
   waveform.hidden=true;
   controls({api,button,node,tr});
   videoEdges({api,button,node,tr,read,write});
-  const prefs=preferences({api,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
+  const prefs=preferences({api,invoke,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
   refresh();update();
 }
