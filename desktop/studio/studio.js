@@ -1,3 +1,4 @@
+import {selectStream,stopConversion} from './playback.js';
 import {symbol,feedback} from './interface.js';
 import {videoEdges} from './ambient.js';
 import {preferences} from './preferences.js';
@@ -83,6 +84,7 @@ function paint(){
   new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:['data-skin']});
 }
 export function studio(api){
+  window.addEventListener('pagehide',stopConversion);
   const {state,getCurrentTrack:current,showInfo,applySkin}=api;
   const player=$('mediaEngine'),stage=$('audioStage'),hero=q('.audio-hero-inner');
   const art=node('div',stage);art.id='ornament';
@@ -201,6 +203,33 @@ export function studio(api){
     button(box,tr('موقع الملف','Show in Explorer'),async()=>{try{await media(t.fullPath,'reveal');feedback(box,tr('أُرسل الطلب إلى مستكشف الملفات','Sent to File Explorer'))}catch{feedback(box,tr('تعذّر فتح الموقع. تحقّق من اتصال محرك الأقراص وأعد فتح الملف.','Cannot open location. Reconnect the drive and reopen the file.'),true)}});
     try{
       const info=JSON.parse(await media(t.fullPath,'info'));
+      if(current()!==t||!box.isConnected)return;
+      const streams=info.streams||[];
+      for(const [type,ar,en] of [['audio','مسار الصوت','Audio track'],['video','مسار الفيديو','Video track'],['subtitle','الترجمة المدمجة','Embedded subtitles']]){
+        const tracks=streams.filter(v=>v.codec_type===type&&!v.disposition?.attached_pic);
+        if(tracks.length<(type==='subtitle'?1:2))continue;
+        const group=node('details',box);
+        node('summary',group,tr(ar,en)+' · '+tracks.length);
+        for(const [i,v] of tracks.entries()){
+          const title=[i+1,v.tags?.language,v.tags?.title,v.codec_name].filter(Boolean).join(' · ');
+          const choice=button(group,title,async()=>{
+            if(current()!==t)return;
+            choice.disabled=true;
+            try{
+              if(type==='subtitle'){
+                const text=await invoke('studio_media',{path:t.fullPath,action:'subtitle',subtitle:v.index});
+                if(current()!==t||!box.isConnected)return;
+                if(!text.includes('-->'))throw Error('No cues');
+                api.attachSubtitleVttText(text,title);dialog.close();
+              }else{
+                dialog.close();
+                if(!await selectStream(t,type,v.index))showInfo(tr('تعذّر تغيير المسار الآن. أعد المحاولة.','Cannot change tracks now. Retry.'));
+              }
+            }catch{feedback(box,tr('تعذّرت قراءة المسار. اختر ترجمة نصية أو افتح ملفاً خارجياً.','Cannot read track. Select a text track or open an external subtitle.'),true)}
+            finally{choice.disabled=false}
+          });
+        }
+      }
       const tags=info.format?.tags||{};
       for(const [key,val] of Object.entries(tags))if(!['title','artist','album'].includes(key.toLowerCase())||!t[key.toLowerCase()])line(key,val);
       for(const data of [info.format,...(info.streams||[]),...(info.chapters||[])].filter(Boolean)){
