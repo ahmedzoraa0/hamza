@@ -57,9 +57,9 @@ cd "$dest/ffmpeg"
   --disable-autodetect --disable-network --disable-everything --enable-small \
   --pkg-config=pkg-config --pkg-config-flags=--static --extra-cflags="-I$prefix/include" \
   --extra-ldflags="-L$prefix/lib -static-libgcc" --enable-gpl --enable-libx264 --enable-libdav1d --enable-zlib \
-  --enable-decoders --enable-parsers --enable-bsfs --enable-protocol=file \
+  --enable-decoders --enable-parsers --enable-bsfs --enable-protocol=file,pipe \
   --enable-demuxer=aac,ac3,aiff,alac,amr,ape,asf,asf_o,avi,caf,dts,dtshd,eac3,flac,flv,h264,hevc,latm,matroska,mov,mp3,mpegps,mpegts,mpegtsraw,mpegvideo,ogg,opus,rm,truehd,vc1,wav,wv \
-  --enable-muxer=mp4,mov,ipod --enable-encoder=aac,libx264 \
+  --enable-muxer=mp4,mov,ipod,webvtt --enable-encoder=aac,libx264,webvtt,movtext \
   --enable-filter=aformat,aresample,atrim,anull,asetpts,format,scale,transpose,hflip,vflip,rotate,pad,trim,null,setpts,fps,crop \
   > "$dest/config.log" || { tail -n 65 ffbuild/config.log; exit 1; }
 make -j"$jobs" > "$dest/build.log" 2>&1 || { tail -n 75 "$dest/build.log"; exit 1; }

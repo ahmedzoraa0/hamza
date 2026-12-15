@@ -110,3 +110,4 @@ for(const weight of [400,700]){
  fs.appendFileSync('app/layout.css','\n@font-face{font-family:"El Messiri";src:url(./fonts/'+face+');font-weight:'+weight+';font-display:swap}');
 }
 fs.copyFileSync('node_modules/@fontsource/el-messiri/LICENSE','app/fonts/el-messiri.txt');
+require('./data.cjs')(edit,fs);

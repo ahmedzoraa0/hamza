@@ -59,10 +59,12 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
     if(!confirm(tr('مسح السجل والأذونات المحفوظة؟ ستظل القوائم محفوظة.','Clear history and remembered access? Playlists will be kept.')))return;
     try{
       await invoke('studio_privacy',{action:'forget'});
-      document.getElementById('historyClearMenuBtn').click();
+      api.library().historyManager.clearAll();
+      api.library().renderHistory?.();
+      if(JSON.parse(localStorage.getItem('aaz_media_player_state_v4')||'{}').watchHistory?.length)throw Error('History not saved');
       window.dispatchEvent(new Event('studio-history-reset'));
-      feedback(extra,tr('تم نسيان الأذونات. تحقق من السجل إذا تعذّر الحفظ.','Access forgotten. Check history if saving failed.'));
-    }catch{feedback(extra,tr('تعذّر مسح الأذونات. أعد المحاولة.','Could not forget access. Retry.'),true)}
+      feedback(extra,tr('تم مسح السجل والأذونات المحفوظة.','History and remembered access cleared.'));
+    }catch{feedback(extra,tr('تعذّر إكمال المسح. تحقّق من التخزين.','Could not complete cleanup. Check storage.'),true)}
     await refresh();
   });
   clear.classList.add('careful');

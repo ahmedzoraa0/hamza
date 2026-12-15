@@ -76,6 +76,8 @@ jobs:
           .\codecs\ffprobe.exe -version
           if ($LASTEXITCODE) { exit 1 }
           node studio/prepare.cjs
+          if ($LASTEXITCODE) { exit 1 }
+          node studio/regression.cjs
       - name: Capture Windows interface
         working-directory: desktop
         run: |
