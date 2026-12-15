@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { version } = require('./version.json');
 
 // Run inside Studio's existing loopback preview. No external files or network.
 module.exports = async function checkResponsive(page, ui) {
@@ -122,7 +123,7 @@ module.exports = async function checkResponsive(page, ui) {
       await settings.locator('[data-level=advanced]').click();
       const size = async key => {
         await settings.locator('[data-tab='+key+']').click();
-        if(key==='Help')assert.match(await settings.locator('#setAppVersionLabel').innerText(),/v2\./);
+        if(key==='Help')assert.ok((await settings.locator('#setAppVersionLabel').innerText()).includes('v'+version), 'the About line must show the Studio version');
         if (key === 'Video') {
           const aspect=settings.locator('#setDefaultAspect');
           assert.equal(await aspect.locator('option[value=default]').textContent(),lang==='ar'?'افتراضي':'Default');
