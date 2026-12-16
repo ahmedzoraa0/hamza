@@ -4,7 +4,7 @@ All notable changes to **Hamza (همزة)** are documented in this file.
 
 ---
 
-## [2.0.0] - 2026-12-15
+## [2.0.0] - 2026-12-16
 
 **همزة 2.0.0 لويندوز**
 
