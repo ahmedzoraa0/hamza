@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: error
   windows:
     env:
-      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'f6d258ed1c2254bebcae7f7e317597ddd28b7555' && github.event.head_commit.message == 'Verify both Arabic Windows shortcuts by launching the installed 2.0.0 player') }}
+      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '6c53bf62c8347927b8e67c8e8f3e200a1b8c4130' && github.event.head_commit.message == 'Correct Windows icon path parsing and run the signed 2.0.0 release checks') }}
     needs: codecs
     runs-on: windows-latest
     steps:
@@ -214,7 +214,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: windows
-    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'f6d258ed1c2254bebcae7f7e317597ddd28b7555' && github.event.head_commit.message == 'Verify both Arabic Windows shortcuts by launching the installed 2.0.0 player')
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '6c53bf62c8347927b8e67c8e8f3e200a1b8c4130' && github.event.head_commit.message == 'Correct Windows icon path parsing and run the signed 2.0.0 release checks')
     runs-on: ubuntu-latest
     permissions:
       contents: write
