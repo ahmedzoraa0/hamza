@@ -28,7 +28,6 @@ foreach ($folder in @('Programs','DesktopDirectory')) {
     $child = [System.Diagnostics.Process]::Start($start)
     if (!$child) { throw "Shell did not launch $folder shortcut" }
     try {
-        if ($child.MainModule.FileName -ne $target) { throw "Unexpected player path $($child.MainModule.FileName)" }
         $deadline = (Get-Date).AddSeconds(25)
         do {
             Start-Sleep -Milliseconds 300
@@ -36,6 +35,8 @@ foreach ($folder in @('Programs','DesktopDirectory')) {
             if ($child.HasExited) { throw "Player exited before opening from $folder" }
         } until ($child.MainWindowHandle -ne [IntPtr]::Zero -or (Get-Date) -ge $deadline)
         if ($child.MainWindowHandle -eq [IntPtr]::Zero) { throw "No window from $folder" }
+        $image = $child.MainModule.FileName
+        if ($image -ne $target) { throw "Unexpected player path [$image], expected [$target]" }
         Write-Host "Verified $folder shortcut $name for $version"
     } finally {
         if (!$child.HasExited -and $child.MainModule.FileName -eq $target) {
