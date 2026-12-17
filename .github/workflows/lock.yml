@@ -16,9 +16,56 @@ jobs:
         working-directory: desktop
         run: |
           node scripts/prepare-ci.cjs
-          git apply --no-index --include=src-tauri/Cargo.toml studio/windows.patch
+          cat > src-tauri/Cargo.toml <<'EOF'
+          [package]
+          name = "aaz-player"
+          version = "2.0.0"
+          description = "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player"
+          authors = ["AAZ"]
+          edition = "2021"
+          
+          [lib]
+          name = "aaz_player_lib"
+          crate-type = ["staticlib", "cdylib", "rlib"]
+          
+          [build-dependencies]
+          tauri-build = { version = "2", features = [] }
+          
+          [dependencies]
+          tauri = { version = "2", features = ["tray-icon"] }
+          serde = { version = "1", features = ["derive"] }
+          serde_json = "1"
+          encoding_rs = "0.8"
+          percent-encoding = "2"
+          base64 = "0.22"
+          ureq = { version = "2.12", features = ["json"] }
+          sha2 = "0.10"
+          getrandom = "0.2"
+          minisign-verify = "0.2"
+          
+          [target.'cfg(not(target_os = "android"))'.dependencies]
+          lofty = "0.25.5"
+          tauri-plugin-single-instance = "2"
+          rfd = "0.15"
+          
+          [target.'cfg(target_os = "windows")'.dependencies]
+          windows = { version = "0.58", features = [
+              "Win32_Foundation",
+              "Win32_Graphics_Gdi",
+              "Win32_System_Com",
+              "Win32_UI_Shell",
+              "Win32_UI_WindowsAndMessaging",
+          ] }
+          
+          [profile.release]
+          panic = "abort"
+          codegen-units = 1
+          lto = true
+          opt-level = "s"
+          strip = true
+          EOF
           sed -i 's/aaz-player/hamza-player/g;s/aaz_player_lib/hamza_player_lib/g;s/^version = "2.0.0"/version = "2.0.1"/' src-tauri/Cargo.toml
-          grep tray-icon src-tauri/Cargo.toml
+          cat src-tauri/Cargo.toml
           cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
           npm pkg set name=hamza-player version=2.0.1
           npm install --save-dev --save-exact --ignore-scripts --package-lock-only --no-audit --no-fund @tauri-apps/cli@2 @fontsource/ibm-plex-sans-arabic @fontsource/el-messiri @fontsource/alexandria @fontsource/readex-pro @fontsource/noto-naskh-arabic playwright-core@1.51.1
