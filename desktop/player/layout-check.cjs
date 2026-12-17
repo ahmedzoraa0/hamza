@@ -97,7 +97,7 @@ async function checkChannels(page, ui) {
   assert.equal(await ui.locator('#channel-normalize').isChecked(), false);
   await ui.locator('#eqToggleBtn').click();
   const rendered = await ui.locator('body').evaluate(async () => {
-    const {defaults, channelGraph} = await import('/channel-tools.js');
+    const {defaults, channelGraph} = await import('/js/player/channel-tools.js');
     async function render(options, values) {
       const ctx = new OfflineAudioContext(2, 4096, 48000);
       const input = ctx.createBufferSource();

@@ -1,21 +1,21 @@
 const { chromium }=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path');
 const base=path.resolve('app');
-const server=require('node:http').createServer((req,res)=>{
-  const url=new URL(req.url,'http://localhost');
-  const dest=path.resolve(base,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
-  if(!dest.startsWith(base+path.sep)||!fs.existsSync(dest)||!fs.statSync(dest).isFile()){res.writeHead(404);return res.end()}
-  res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(dest)]||'application/octet-stream');
-  // Fixture access is injected only in memory on this loopback test server.
-  if(url.pathname==='/js/app/player-app.js'){
-    return res.end(fs.readFileSync(dest,'utf8')
-      .replace('updateChecks(desktopBridge,state,handleUpdateStatus,t)', `updateChecks({
+// Instrument an in-memory copy only. Validate hooks before starting Edge.
+function instrumentPlayer() {
+  let source=fs.readFileSync(path.join(base,'js/app/player-app.js'),'utf8');
+  function substitute(needle, value) {
+    if (source.split(needle).length !== 2) throw Error('Missing or ambiguous QA hook: '+needle);
+    source=source.replace(needle,()=>value);
+  }
+  substitute('updateChecks(desktopBridge,state,handleUpdateStatus,t)', `updateChecks({
         async checkForUpdates() {
           window.qaChecks = (window.qaChecks || 0) + 1;
           return window.qaOffer || {status:'not-available'};
         }
-      },state,handleUpdateStatus,t)`)
-      .replace('const desktopBridge =','let desktopBridge =').replace('      init().then(()=>playerUI(',`
+      },state,handleUpdateStatus,t)`);
+  substitute('const desktopBridge =','let desktopBridge =');
+  substitute('      init().then(()=>playerUI(',`
       window.savedFixture={
         connect:bridge=>{desktopBridge=bridge},
         openFilesPicker,openFolderWithPersistence,
@@ -30,20 +30,30 @@ const server=require('node:http').createServer((req,res)=>{
         state.videoDisplayMode='audio';
         return applyLoadedTracks(tracks,subMap,'fixtures','input',{autoPlay:true,restoreSavedPosition:false})
       };
-      init().then(()=>playerUI(`));
+      init().then(()=>playerUI(`);
+  return source;
+}
+const fixtureSource=instrumentPlayer();
+const server=require('node:http').createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const dest=path.resolve(base,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
+  if(!dest.startsWith(base+path.sep)||!fs.existsSync(dest)||!fs.statSync(dest).isFile()){res.writeHead(404);return res.end()}
+  res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(dest)]||'application/octet-stream');
+  // Fixture access is injected only in memory on this loopback test server.
+  if(url.pathname==='/js/app/player-app.js'){
+    return res.end(fixtureSource);
   }
   fs.createReadStream(dest).pipe(res);
 });
 server.listen(0,'127.0.0.1',async()=>{
-  let browser;
+  let browser, work;
   try{
     browser=await chromium.launch({channel:'msedge',headless:true,args:['--autoplay-policy=no-user-gesture-required']});
     const page=await browser.newPage({viewport:{width:1280,height:800}});
     const errors=[];
     page.on('pageerror',err=>{console.error('PlayerError',err.stack);errors.push(err)});
     async function thumbnail(name){
-      const data=(await page.screenshot({type:'jpeg',quality:40})).toString('base64');
-      for(let i=0;i<data.length;i+=6400)console.log('Screen-'+name+' '+data.slice(i,i+6400));
+      await page.screenshot({path:'captures/'+name+'.jpg',quality:60});
     }
     await page.goto('http://127.0.0.1:'+server.address().port);
     const ui=page.frameLocator('iframe').first();
@@ -155,7 +165,8 @@ server.listen(0,'127.0.0.1',async()=>{
     const checks=require('./layout-check.cjs');
     await checks.layout(page,ui,thumbnail);
     await require('./responsive-check.cjs')(page,ui);
-    await require('./media-check.cjs')(page,ui);
+    work=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'hamza-media-'));
+    await require('./media-check.cjs')(page,ui,work);
     await checks.saved(page,ui,thumbnail);
     if(errors.length)throw errors[0];
     // Exercise the real initial-tab timer and both manual entry points in a fresh session.
@@ -176,7 +187,18 @@ server.listen(0,'127.0.0.1',async()=>{
     await frame.locator('#updateBanner').waitFor({state:'hidden',timeout:4000});
     assert.equal(await body.evaluate(()=>window.qaChecks),3);
     await qa.close();
+    // Only the disposable Windows installer job consumes this file after preview.
+    if(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted'){
+      fs.mkdirSync('samples',{recursive:true});
+      fs.copyFileSync(path.join(work,'sample.mp4'),'samples/sample.mp4',fs.constants.COPYFILE_EXCL);
+    }
     console.log('Player update QA passed: startup, manual settings and menu, new version and stale offer removal');
   }catch(err){console.error('PlayerError',err.stack);process.exitCode=1}
-  finally{await browser?.close();server.close()}
+  finally{
+    try { await browser?.close() }
+    finally {
+      server.close();
+      if(work) fs.rmSync(work,{recursive:true,force:true,maxRetries:3});
+    }
+  }
 });

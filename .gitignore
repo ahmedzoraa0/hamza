@@ -23,4 +23,3 @@ desktop/src-tauri/gen/android/local.properties
 /desktop/captures/
 /desktop/installer-inspection/
 /desktop/*.exe
-/desktop/check.rs

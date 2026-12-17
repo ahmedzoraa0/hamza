@@ -2,12 +2,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
-const dir=path.resolve('samples');
-const exe=path.resolve('compat-check.exe');
-function fixtures(){
-  fs.mkdirSync(dir,{recursive:true});
-  fs.writeFileSync('check.rs',`
-#[path="src-tauri/src/compat.rs"] mod compat;
+function fixtures(dir, exe){
+  const source=path.join(dir,'check.rs');
+  fs.copyFileSync(path.resolve('src-tauri/src/compat.rs'),path.join(dir,'compat.rs'));
+  fs.writeFileSync(source,`
+mod compat;
 use std::path::Path;
 fn main(){
  let args=std::env::args().collect::<Vec<_>>();
@@ -17,7 +16,7 @@ fn main(){
  }
  compat::prepare(Path::new("codecs"),Path::new(&args[1]),Path::new(&args[2]),&args[3]).unwrap();
 }`);
-  execFileSync('rustc',['--edition=2021','check.rs','-o',exe]);
+  execFileSync('rustc',['--edition=2021',source,'-o',exe]);
   const cases={
     mp4:'libx264 aac',webm:'libvpx libopus',mkv:'mpeg4 aac',mov:'libx264 aac',m4v:'libx264 aac',
     avi:'mpeg4 mp3',ogv:'libtheora libvorbis','3gp':'libx264 aac','3g2':'libx264 aac',
@@ -33,8 +32,9 @@ fn main(){
   }
   return Object.keys(cases);
 }
-module.exports=async function verify(page,ui){
- const exts=fixtures();
+module.exports=async function verify(page,ui,dir){
+ const exe=path.join(dir,'compat-check.exe');
+ const exts=fixtures(dir,exe);
  const out=path.join(dir,'converted.mp4');
  // Test the exact offline toolchain even for containers Edge plays natively.
  const compactProbe=path.resolve('codecs','ffprobe.exe');

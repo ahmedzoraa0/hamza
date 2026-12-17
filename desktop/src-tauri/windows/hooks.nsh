@@ -108,3 +108,16 @@
   DeleteRegKey SHCTX "Software\Classes\${PLAYER_ID}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
+
+; On normal removal, discard only our downloaded installers for this profile.
+; Leave playlists, backups and other profiles alone. Upgrades may be running
+; from this directory, so never clean it during an in-place update.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    SetShellVarContext current
+    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Player-Setup-*.part"
+    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Player-Setup-*.exe"
+    RMDir "$LOCALAPPDATA\${BUNDLEID}\updates"
+    ClearErrors
+  ${EndIf}
+!macroend

@@ -59,7 +59,15 @@ foreach ($mode in 'CurrentUser','AllUsers','CurrentUser') {
     $mp3 = (Resolve-Path 'samples/Hamza audio check.mp3').Path
     Test-Launch $target ('"'+$mp3+'"')
     if (Test-Path samples/sample.mp4) { Test-Launch $target ('"'+(Resolve-Path samples/sample.mp4).Path+'"') }
+    $updates = Join-Path $env:LOCALAPPDATA 'com.hamza.player\updates'
+    New-Item -ItemType Directory -Force -Path $updates | Out-Null
+    $partial = Join-Path $updates 'Hamza-Player-Setup-ci.part'
+    $cached = Join-Path $updates 'Hamza-Player-Setup-ci.exe'
+    $other = Join-Path $updates 'keep-this-file.txt'
+    foreach ($fixture in $partial,$cached,$other) { Set-Content -LiteralPath $fixture -Value 'CI' }
     Invoke-Setup $entry.UninstallString.Trim('"') "/S /$mode"
     if ((Test-Path $target) -or (Test-Path $key) -or (Test-Path $cap) -or (Test-Path "$hive\Software\Classes\HamzaPlayer.Media")) { throw "Uninstall left files or registrations for $mode" }
-    Write-Host "Verified uninstall $mode"
+    if ((Test-Path $partial) -or (Test-Path $cached) -or !(Test-Path $other)) { throw "Incorrect cache cleanup for $mode" }
+    Remove-Item -LiteralPath $other
+    Write-Host "Verified uninstall and selective update cache cleanup $mode"
 }
