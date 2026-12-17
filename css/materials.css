@@ -1,0 +1,144 @@
+/* Theme materials shared by the desktop shell and the player iframe */
+html:root{
+ --night:#0a211d;--light:#eef9f1;--rim:#499974;--ink:#083324;
+ --trim:linear-gradient(95deg,#046b50,#6ed29d,#12654b);--hand:60% 18%;--shape:18px;
+ --facet:linear-gradient(120deg,#20aa6f21,transparent 38%);--edge:1px;
+ --button:linear-gradient(145deg,#acffd4,#31b984);--knob:var(--button);--accent-ink:var(--ink);
+}
+html:root[data-skin=egyptian]{
+ --night:#082334;--light:#fcf0d4;--rim:#c9964a;--ink:#422e14;--shape:5px;--edge:3px;
+ --trim:repeating-linear-gradient(90deg,#ce9445 0 11px,#09293c 11px 13px,#20898e 13px 25px,#0d3042 25px 28px,#bb5638 28px 38px,#ffe9a2 38px 42px);
+ --facet:linear-gradient(118deg,#a46c2e24,transparent 30%,#2c9f9f18 80%,#c5994833);
+ --button:radial-gradient(circle,#fbd483 51%,#945325 52% 57%,#188180 58% 67%,#e7b855 68%);--hand:2px;
+ --knob:linear-gradient(45deg,#b3702c 15%,#ffe89a 46%,#bb8539 48% 62%,#1f978d 64%);
+}
+html:root[data-skin=winter]{
+ --night:#112845;--light:#eaf7ff;--rim:#9fdffe;--ink:#163658;--shape:23px;--hand:50%;
+ --trim:linear-gradient(90deg,#55b2da,#e6faff,#93d2ff,#fffeff,#7bcdeb);--edge:3px;
+ --facet:repeating-linear-gradient(118deg,#b4ebff08 0 16px,transparent 16px 70px),linear-gradient(165deg,#ffffff24,#9eefff05);
+ --button:radial-gradient(circle at 30% 18%,white 5%,#f4fdff 24%,#c9ecff 60%,#80bbef 80%,#effcff 97%);
+}
+html:root[data-skin=spring]{
+ --night:#321c30;--light:#fff0f3;--rim:#f099b4;--ink:#531732;--shape:24px 10px;--hand:65% 35%;
+ --button:radial-gradient(circle at 35% 18%,#fff8df,#feb0cf 62%,#ee8299);--trim:linear-gradient(100deg,#659d71,#fd9cb4 25%,#ffecaa,#f68ca8);
+ --facet:radial-gradient(circle at 92% 0%,#f7779d30,transparent 42%);
+}
+html:root[data-skin=summer]{
+ --night:#043247;--light:#fffae5;--rim:#53decf;--ink:#6d3105;--shape:30px;--hand:50%;
+ --button:radial-gradient(#fff2a9,#ffa937);--trim:repeating-linear-gradient(-52deg,#19b3be 0 12px,#fff2b8 12px 22px,#ff9564 22px 31px);
+ --facet:linear-gradient(100deg,#4aede020,#edd16c09,#ffc33a22);--knob:radial-gradient(circle,#fff5d8 35%,#ff7a4a 38% 53%,#fff5d8 56%);
+}
+html:root[data-skin=autumn]{
+ --night:#331e1a;--light:#f7ebd5;--rim:#ce8749;--ink:#442215;--shape:8px 19px;--hand:85% 0;
+ --button:linear-gradient(135deg,#ffeab0,#f69a43 68%,#ad4933);
+ --trim:linear-gradient(90deg,#c55838,#eab269,#c37930,#993a21);
+ --facet:repeating-linear-gradient(4deg,#a7652f11 1px,transparent 3px 9px),linear-gradient(145deg,#bc65232e,transparent);
+}
+html:root[data-skin=islamic]{
+ --night:#062d31;--light:#fff7e0;--rim:#caa960;--ink:#153537;--shape:20px 20px 6px 6px;--hand:3px;
+ --button:radial-gradient(circle,#91f7dc 42%,#31b5a1 44% 58%,#eed067 60% 68%,#125650 70%);
+ --trim:repeating-linear-gradient(45deg,#c39e53 0 6px,#127269 6px 12px,#e4c280 12px 14px);
+ --facet:repeating-linear-gradient(45deg,#d0b4720a 0 1px,transparent 1px 26px),repeating-linear-gradient(-45deg,#d0b4720a 0 1px,transparent 1px 26px);
+}
+html:root[data-skin=glass]{
+ --night:#151937;--light:#edf2ff;--rim:#c2cfff;--ink:#282457;--hand:50%;--shape:24px;
+ --trim:linear-gradient(90deg,#e6afff,#83dbff,#f9dfef);--button:linear-gradient(145deg,#fff9ff,#95e0ff 46%,#b598f4);
+ --facet:linear-gradient(135deg,#f5eeff30,transparent 34%,#88cfff18);--edge:1px;
+}
+html:root[data-skin=minecraft]{
+ --night:#192817;--light:#ecf6db;--rim:#93bd5a;--ink:#193114;--hand:0;--shape:0;--edge:5px;
+ --trim:repeating-linear-gradient(90deg,#5e992a 0 9px,#8db44b 9px 18px,#417433 18px 27px);
+ --button:linear-gradient(#c4ef79 13%,#8bb448 13% 76%,#507227 76%);
+ --facet:repeating-conic-gradient(#74965714 0 25%,transparent 0 50%) 0 0/18px 18px;
+}
+html:root[data-skin=lego]{
+ --night:#142643;--light:#fdf2ce;--rim:#ed5351;--ink:#4e2505;--shape:12px;--hand:50%;--edge:4px;
+ --trim:repeating-linear-gradient(90deg,#f7bd35 0 40px,#3878c1 40px 80px,#dc453e 80px 120px,#31976d 120px 160px);
+ --button:radial-gradient(circle,#ffd65e 48%,#e19a17 52%,#fff184 60%,#f9bd1e 64%);
+ --facet:radial-gradient(circle,#ffffff0c 4px,#0002 5px,transparent 6px) 0 0/26px 26px;
+}
+
+html:root[data-skin=roblox]{
+ --night:#2d1827;--light:#f7eeeb;--rim:#e75358;--ink:#3a0e0c;--hand:2px;--shape:6px;--edge:4px;
+ --trim:repeating-linear-gradient(-45deg,#ad232e 0 20px,#f66d68 20px 40px);
+ --button:linear-gradient(135deg,#ffbba3 5%,#ff7469 55%,#ad3745 55%);
+ --facet:linear-gradient(115deg,#ff44381b 24%,transparent 24% 67%,#ff443811 67%);
+}
+html:root:not([data-theme=light]){
+ --bg-canvas:color-mix(in srgb,var(--night) 77%,black);
+ --bg-surface:var(--night);--bg-inset:color-mix(in srgb,var(--night) 66%,black);
+ --bg-surface-elevated:color-mix(in srgb,var(--night) 92%,white);
+ --dropdown-bg:var(--bg-surface-elevated);--text-primary:#f8f9ff;--text-secondary:#cfdae6;
+ --border-hairline:color-mix(in srgb,var(--rim) 20%,transparent);--border-strong:color-mix(in srgb,var(--rim) 46%,transparent);
+}
+html:root[data-theme=light]{--accent-text:var(--ink);--bg-canvas:color-mix(in srgb,var(--light) 88%,var(--rim));--bg-surface:var(--light);--bg-inset:color-mix(in srgb,var(--light) 94%,black);--bg-surface-elevated:color-mix(in srgb,var(--light) 52%,white);--dropdown-bg:var(--bg-surface-elevated);--text-primary:#162632;--text-secondary:#354550;--text-muted:#475669}
+html #appShell :is(.topbar,.transport-dock),html #tabStrip{background:var(--facet),var(--bg-surface);border-image:var(--trim) 1}
+html #appShell .topbar{border-bottom:var(--edge) solid;border-image:var(--trim) 1}
+html #appShell .transport-dock{border-top:var(--edge) solid;border-image:var(--trim) 1}
+html #appShell #menuBar{background:none}
+html :is(.menu-dropdown,.context-menu,.modal-card,#lyricsPanel,#playerUIDialog,#sidebarPane,.menu-sub-panel){
+ background:var(--facet),var(--bg-surface-elevated);border-radius:var(--shape);border:1px solid var(--border-strong);box-shadow:0 16px 54px #0005
+}
+#playerUIDialog>header,.modal-header,.lyrics-panel-head{background:var(--facet),var(--bg-surface);padding:10px 12px;border-radius:var(--shape)}
+html .playerUIRail button,html .btn,html .menu-trigger,html .playerUIBtn{border-radius:var(--shape)}
+html #appShell #playPauseBtn{background:var(--button);color:var(--ink);border-radius:var(--hand);box-shadow:0 5px 13px #0004,inset 0 2px #ffffff66;position:relative}
+#appShell .range-input::-webkit-slider-runnable-track{
+ height:6px;background:linear-gradient(to right,transparent var(--progress,0%),var(--range-track) var(--progress,0%)),var(--trim);border-radius:var(--shape)
+}
+#appShell .range-input::-webkit-slider-thumb{width:16px;height:16px;margin-top:-5px;background:var(--knob);border-radius:var(--hand);border:1px solid var(--rim);box-shadow:0 2px 4px #0006}
+[data-skin=egyptian] #appShell #playPauseBtn{border-radius:50%;outline:2px solid #cf9f5d;outline-offset:2px}
+:is([data-skin=egyptian],[data-skin=islamic]) #appShell .range-input::-webkit-slider-thumb{transform:rotate(45deg);border:2px solid #f0c677}
+:is([data-skin=egyptian],[data-skin=islamic]) :is(#playerUIDialog,.modal-card,.menu-dropdown,#sidebarPane){outline:1px solid #c79d55;outline-offset:-5px;border:2px solid #247f83}
+[data-skin=egyptian] .menu-trigger{letter-spacing:.045em;font-weight:600}
+[data-skin=winter] #appShell #playPauseBtn{box-shadow:0 0 20px #7dcfff77,inset -3px -5px 8px #539ed088,inset 3px 4px 8px white;border:2px solid #edfaff}
+[data-skin=winter] :is(.menu-dropdown,#playerUIDialog,#sidebarPane){box-shadow:inset 0 4px #efffffaa,inset 0 12px 22px #d7ffff12,0 8px 18px #0004}
+[data-skin=summer] #appShell #playPauseBtn{outline:3px dashed #ffb649;outline-offset:3px}
+[data-skin=spring] #appShell #playPauseBtn{border-radius:48% 48% 42%;box-shadow:0 -6px #ee86ae,6px 0 #fdccea,-6px 0 #fdccea,0 6px #ee86ae}
+[data-skin=islamic] #appShell #playPauseBtn{clip-path:polygon(50% 0,65% 14%,86% 14%,86% 35%,100% 50%,86% 65%,86% 86%,65% 86%,50% 100%,35% 86%,14% 86%,14% 65%,0 50%,14% 35%,14% 14%,35% 14%)}
+[data-skin=roblox] #appShell #playPauseBtn{rotate:10deg}
+[data-skin=roblox] #playPauseBtn svg{rotate:-10deg}
+[data-skin=lego] #appShell #playPauseBtn{border-radius:9px;box-shadow:0 4px #bd7612,inset 0 2px #fff3a0}
+[data-skin=minecraft] :is(.menu-trigger,.btn-icon,.btn){border-radius:0;box-shadow:inset 0 -3px #0004,inset 0 2px #fff2}
+#appShell #audioStage:before{z-index:1}
+#appShell .playerUIHome{z-index:2}
+#appShell #visualizerCanvas{z-index:1;mix-blend-mode:normal}
+[data-skin=egyptian] #appShell .menu-dropdown,[data-skin=egyptian] #playerUIDialog>header,[data-skin=egyptian] .modal-header{border-block:4px solid;border-image:var(--trim) 1}
+[data-skin=egyptian] #appShell .menu-trigger,[data-skin=egyptian] .playerUIRail svg,[data-skin=egyptian] .dock-center .btn-icon{color:var(--accent)}
+[data-skin=egyptian] .playerUIRail button[aria-expanded=true]{border-block:2px solid var(--rim);border-radius:2px}
+[data-skin=egyptian] #appShell .range-input::-webkit-slider-runnable-track{border-block:1px solid #c69d64;background-color:#095363}
+[data-skin=egyptian] #appShell .menu-dropdown .menu-action{border-radius:0}
+[data-skin=egyptian] #appShell .menu-dropdown .menu-action:hover{box-shadow:inset 4px 0 #ddae64}
+[data-skin=winter] #appShell :is(.menu-dropdown,.menu-trigger,.btn-icon,.playerUIBtn){border-radius:16px}
+[data-skin=winter] .menu-dropdown,[data-skin=winter] .modal-card,[data-skin=winter] #playerUIDialog{
+ background:radial-gradient(ellipse at top right,#aeeaff30,transparent 52%),var(--bg-surface-elevated);border-top:3px solid #d8f4ff
+}
+[data-skin=winter] #appShell .range-input::-webkit-slider-runnable-track{box-shadow:inset 0 1px 1px #eafaffaa}
+html[data-mode=viz] #appShell #audioStage.has-track{justify-content:flex-end}
+html[data-mode=viz] #audioStage .stage-kicker{display:none}
+html[data-mode=viz] #trackTitle{font-size:min(24px,var(--playerUI-type,24px))}
+html[data-mode=viz] #appShell #audioStage .audio-hero-inner{padding:2px 12px}
+
+#playerUIDialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:calc(100dvh - 50px)}
+#playerUIDialog>header{flex:none;margin:0;border-radius:0;cursor:default;min-width:0;padding:12px 18px;border-bottom:1px solid var(--border-strong)}
+#playerUIDialog>header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#playerUIDialog .playerUIClose{flex:none;width:34px;height:34px;font-size:22px;color:var(--text-primary);background:var(--accent-soft)}
+#playerUIDialog .playerUIBody{min-height:0;overflow:auto;padding:18px;overscroll-behavior:contain;scrollbar-gutter:stable}
+#playerUIDialog .playerUIBody>label{min-height:34px}
+.modal-backdrop>.modal-card{max-height:calc(100dvh - 44px);overflow:auto}
+.modal-card>:is(.modal-header,.sub-modal-header),#lyricsPanel>.lyrics-panel-head{
+  flex-shrink:0;position:sticky;top:0;z-index:4;background-color:var(--bg-surface)
+}
+.modal-card>:is(.modal-header,.sub-modal-header) button[id^=close]{flex-shrink:0}
+.settings-body{min-height:0;overscroll-behavior:contain}
+
+/* Respect the playback mode even when the base button style uses inline-flex. */
+#appShell #showVideoBtn[hidden],#appShell .btn[hidden],#appShell .btn-icon[hidden]{display:none!important}
+#appShell .audio-stage-actions:has(#showVideoBtn[hidden]){display:none}
+#sidebarPane[data-drawer=favorites] #panelQueue .playlist-header-actions{display:none}
+
+@media (prefers-reduced-transparency: reduce) {
+  #appShell .menu-dropdown, .modal-card, #playerUIDialog {
+    background: var(--bg-surface-elevated);
+    backdrop-filter: none;
+  }
+}

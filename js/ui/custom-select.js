@@ -13,7 +13,7 @@ function selectLabel(select) {
   const aria = select.getAttribute('aria-label');
   if (aria) return aria;
   if (select.id) {
-    const lbl = select.ownerDocument.querySelector(`label[for="${select.id}"]`);
+    const lbl = select.labels?.[0];
     if (lbl && lbl.textContent.trim()) return lbl.textContent.trim();
   }
   const row = select.closest('.settings-row, .p3-row, .setting-row');
@@ -44,37 +44,37 @@ export function openCustomSelect(select) {
   const doc = select.ownerDocument;
 
   const backdrop = doc.createElement('div');
-  backdrop.className = 'aaz-select-backdrop';
+  backdrop.className = 'hamza-select-backdrop';
   const sheet = doc.createElement('div');
-  sheet.className = 'aaz-select-sheet';
+  sheet.className = 'hamza-select-sheet';
   sheet.setAttribute('role', 'listbox');
 
   const handle = doc.createElement('div');
-  handle.className = 'aaz-select-handle';
+  handle.className = 'hamza-select-handle';
   sheet.appendChild(handle);
 
   const title = selectLabel(select);
   if (title) {
     const head = doc.createElement('div');
-    head.className = 'aaz-select-title';
+    head.className = 'hamza-select-title';
     head.textContent = title;
     sheet.appendChild(head);
   }
 
   const list = doc.createElement('div');
-  list.className = 'aaz-select-list';
+  list.className = 'hamza-select-list';
   let selectedBtn = null;
 
   const addOption = (opt, parent) => {
     const btn = doc.createElement('button');
     btn.type = 'button';
-    btn.className = 'aaz-select-option';
+    btn.className = 'hamza-select-option';
     btn.setAttribute('role', 'option');
     const label = doc.createElement('span');
-    label.className = 'aaz-select-option-label';
+    label.className = 'hamza-select-option-label';
     label.textContent = opt.textContent;
     const mark = doc.createElement('span');
-    mark.className = 'aaz-select-mark';
+    mark.className = 'hamza-select-mark';
     mark.setAttribute('aria-hidden', 'true');
     btn.append(label, mark);
     const isSelected = opt.index === select.selectedIndex;
@@ -104,7 +104,7 @@ export function openCustomSelect(select) {
   for (const child of Array.from(select.children)) {
     if (child.tagName === 'OPTGROUP') {
       const g = doc.createElement('div');
-      g.className = 'aaz-select-group';
+      g.className = 'hamza-select-group';
       g.textContent = child.label || '';
       list.appendChild(g);
       for (const opt of Array.from(child.children)) {
@@ -121,6 +121,16 @@ export function openCustomSelect(select) {
     if (e.target === backdrop) closeCustomSelect();
   });
   const onKey = (e) => {
+    const options = Array.from(list.querySelectorAll('button:not(:disabled)'));
+    if (options.length && ['Tab','ArrowDown','ArrowUp','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const current = options.indexOf(doc.activeElement);
+      const step = e.key === 'ArrowUp' || e.shiftKey ? -1 : 1;
+      const index = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : (current + step + options.length) % options.length;
+      options[index].focus();
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -131,6 +141,7 @@ export function openCustomSelect(select) {
 
   (doc.body || doc.documentElement).appendChild(backdrop);
   openState = { backdrop, select, onKey };
+  (selectedBtn && !selectedBtn.disabled ? selectedBtn : list.querySelector('button:not(:disabled)'))?.focus();
   if (selectedBtn && typeof selectedBtn.scrollIntoView === 'function') {
     selectedBtn.scrollIntoView({ block: 'center' });
   }
@@ -176,5 +187,5 @@ export function initCustomSelect(doc = document, win = window) {
     },
     true
   );
-  win.__aazCloseCustomSelect = closeCustomSelect;
+  win.__hamzaCloseCustomSelect = closeCustomSelect;
 }

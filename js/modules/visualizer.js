@@ -173,6 +173,7 @@ export function createVisualizer(opts) {
     let a = cache.get(key);
     if (!a || a.length !== n) {
       a = new Float32Array(n);
+      if (cache.size >= 64) cache.delete(cache.keys().next().value);
       cache.set(key, a);
     }
     return a;
@@ -183,6 +184,7 @@ export function createVisualizer(opts) {
     let r = rangeCache.get(key);
     if (!r) {
       r = computeBandRanges(n, bins, sr);
+      if (rangeCache.size >= 64) rangeCache.delete(rangeCache.keys().next().value);
       rangeCache.set(key, r);
     }
     return r;
@@ -416,7 +418,7 @@ export function createVisualizer(opts) {
         drawRipple(c);
         break;
       default:
-        drawSpectrum(c);
+        drawThemeSpectrum(c);
     }
     ctx.restore();
   }
@@ -953,3 +955,5 @@ export function createVisualizer(opts) {
     },
   };
 }
+
+import {drawThemeSpectrum} from '../player/theme-visualizer.js';

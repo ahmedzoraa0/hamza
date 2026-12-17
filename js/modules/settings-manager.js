@@ -31,7 +31,7 @@ export function detectHardwareAcceleration() {
       available: !isSoftware,
       renderer: renderer.slice(0, 100),
       backend:
-        gl instanceof (typeof WebGL2RenderingContext !== 'undefined' ? WebGL2RenderingContext : Object)
+        typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext
           ? 'WebGL2'
           : 'WebGL',
     };

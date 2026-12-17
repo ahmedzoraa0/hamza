@@ -1,0 +1,1043 @@
+    /* ========================================================================
+       Android Mobile & Tablet Touch-First Layout (Phases 1 & 2: R19-R24)
+       Strictly scoped to html.is-android so desktop layout remains untouched.
+       ======================================================================== */
+    .mobile-bottom-nav[hidden],
+    .mobile-mini-bar[hidden] {
+      display: none !important;
+    }
+
+    html.is-android {
+      font-size: 14px;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    html.is-android .app-shell {
+      width: 100%;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* Hide desktop-only chrome, frameless window controls & unsupported controls on Android */
+    html.is-android #workspaceShell,
+    html.is-android .win-controls,
+    html.is-android .menubar,
+    html.is-android .sidebar-resizer,
+    html.is-android #pinWindowBtn,
+    html.is-android #miniPlayerBtn,
+    html.is-android #audioOutputBtn,
+    html.is-android .output-picker-wrap,
+    html.is-android #castWindowsBtn,
+    html.is-android [data-cmd="new-window"],
+    html.is-android [data-cmd="new-tab"],
+    html.is-android [data-cmd="always-on-top"] {
+      display: none !important;
+    }
+
+    /* Compact Mobile Top App Bar (52px, zero horizontal overflow) */
+    html.is-android .topbar {
+      height: 52px;
+      padding: 0 12px;
+      gap: 8px;
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    html.is-android .topbar-left {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    /* Mobile top bar carries the logo only; the "Hamza" wordmark is a
+       desktop affordance and just crowds a phone header. */
+    html.is-android .brand-wordmark {
+      display: none;
+    }
+
+    html.is-android .brand-lockup {
+      pointer-events: none;
+    }
+
+    html.is-android .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Very narrow phones (<=360dp): keep the top bar inside the viewport */
+    @media (max-width: 360px) {
+      html.is-android .topbar {
+        padding: 0 8px;
+        gap: 6px;
+      }
+      html.is-android .topbar-right {
+        gap: 4px;
+      }
+      html.is-android .topbar-right .btn {
+        padding: 0 8px;
+      }
+      html.is-android .brand-logo-img {
+        width: 24px;
+        height: 24px;
+      }
+      html.is-android .lang-toggle-btn {
+        padding: 0 8px;
+      }
+    }
+
+    html.is-android .topbar-right .btn {
+      height: 44px;
+      min-height: 44px;
+      padding: 0 11px;
+      font-size: 12px;
+      border-radius: 10px;
+    }
+
+    html.is-android .topbar-right .btn-icon,
+    html.is-android .topbar-right .lang-toggle-btn {
+      min-width: 44px;
+      min-height: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    /* Touch-friendly minimum hit targets & always-visible affordances (R21) */
+    html.is-android .btn-icon,
+    html.is-android .saved-pl-icon-btn,
+    html.is-android .video-tool-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    html.is-android .track-row {
+      min-height: 56px;
+      padding: 9px 12px;
+      gap: 10px;
+    }
+
+    html.is-android .track-actions,
+    html.is-android .saved-pl-icon-btn {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Phone Portrait Layout (<= 768px): Focused 4-Tab Mobile Experience */
+    @media (max-width: 768px) {
+      /* On narrow phones, keep topbar ultra-clean: Brand + Files + Lang + Theme + Settings */
+      html.is-android #openFolderBtn,
+      html.is-android #toggleSidebarBtn {
+        display: none !important;
+      }
+
+      html.is-android #openFilesBtn {
+        background-color: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        padding: 0 12px;
+      }
+
+      html.is-android .workspace {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* View switching: Player vs Queue / Library / Saved */
+      html.is-android[data-mobile-view="player"] .sidebar-pane {
+        display: none !important;
+      }
+
+      html.is-android[data-mobile-view="player"] .stage-column {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+      }
+
+      html.is-android[data-mobile-view="queue"] .stage-column,
+      html.is-android[data-mobile-view="library"] .stage-column,
+      html.is-android[data-mobile-view="saved"] .stage-column,
+      html.is-android[data-mobile-view="queue"] .transport-dock,
+      html.is-android[data-mobile-view="library"] .transport-dock,
+      html.is-android[data-mobile-view="saved"] .transport-dock {
+        display: none !important;
+      }
+
+      html.is-android[data-mobile-view="queue"] .sidebar-pane,
+      html.is-android[data-mobile-view="library"] .sidebar-pane,
+      html.is-android[data-mobile-view="saved"] .sidebar-pane {
+        display: flex !important;
+        flex-direction: column;
+        flex: 1 1 auto;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0;
+        border: none !important;
+      }
+
+      /* Hide redundant sidebar top tabs on phone because Bottom Nav switches them */
+      html.is-android .sidebar-top-tabs {
+        display: none !important;
+      }
+
+      /* Stage & Audio Hero tuned for phone screens */
+      html.is-android .media-stage {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 0;
+      }
+
+      html.is-android .audio-stage {
+        padding: 18px 16px 12px;
+        gap: 14px;
+      }
+
+      html.is-android .track-title {
+        font-size: clamp(18px, 5.2vw, 24px);
+        line-height: 1.3;
+        text-wrap: balance;
+      }
+
+      html.is-android .track-subpath {
+        font-size: 12.5px;
+      }
+
+      html.is-android .viz-control {
+        top: 8px;
+        inset-inline-start: 10px;
+      }
+
+      html.is-android .viz-picker-btn {
+        height: 34px;
+      }
+
+      html.is-android .viz-mode-btn {
+        min-height: 40px;
+      }
+
+      html.is-android .viz-palette-btn {
+        height: 34px;
+      }
+
+      /* Touch-Ergonomic Mobile Transport Dock */
+      html.is-android .transport-dock {
+        padding: 10px 14px 10px;
+        gap: 8px;
+        background-color: var(--bg-canvas);
+        border-top: 1px solid var(--border-hairline);
+        flex-shrink: 0;
+      }
+
+      html.is-android .scrubber-row {
+        gap: 10px;
+      }
+
+      html.is-android #seekBar {
+        height: 28px;
+      }
+
+      html.is-android .dock-controls {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      html.is-android .dock-now {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      html.is-android .dock-now-title {
+        font-size: 13.5px;
+      }
+
+      html.is-android .dock-now-meta {
+        font-size: 11.5px;
+      }
+
+      html.is-android .dock-center {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        width: 100%;
+        padding: 2px 0;
+      }
+
+      html.is-android #abLoopBtn {
+        display: none;
+      }
+
+      html.is-android .btn-play {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+      }
+
+      html.is-android .dock-right {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        gap: 6px;
+        width: 100%;
+        padding-top: 4px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      /* Hide desktop volume slider on phone — hardware keys + right-edge swipe handle volume */
+      html.is-android .dock-right .volume-group {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      html.is-android .dock-right .volume-slider {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 60px;
+      }
+      html.is-android .dock-right .volume-readout {
+        width: 34px;
+      }
+
+      /* EQ drawer scrollable & compact on phone */
+      html.is-android .eq-drawer {
+        max-height: 34dvh;
+        overflow-y: auto;
+        padding: 10px 12px;
+      }
+
+      html.is-android .eq-presets {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      html.is-android .eq-bands-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      /* Mobile Mini Now-Playing Strip (pinned above Bottom Nav in Queue/Library/Saved) */
+      html.is-android .mobile-mini-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 12px;
+        background-color: var(--bg-surface-elevated);
+        border-top: 1px solid var(--border-strong);
+        flex-shrink: 0;
+      }
+
+      html.is-android .mobile-mini-info {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        flex: 1 1 auto;
+        text-align: start;
+        padding: 4px 0;
+      }
+
+      html.is-android .mobile-mini-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      html.is-android .mobile-mini-sub {
+        font-size: 11px;
+        color: var(--text-secondary);
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      html.is-android .mobile-mini-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      html.is-android .mobile-mini-play-btn {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+        border-radius: 50%;
+      }
+
+      /* Fixed-Style Bottom Navigation Bar (4 destinations, safe-area inset) */
+      html.is-android .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        align-items: center;
+        gap: 4px;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        background-color: var(--bg-canvas);
+        border-top: 1px solid var(--border-hairline);
+        flex-shrink: 0;
+        z-index: 25;
+      }
+
+      html.is-android .mobile-nav-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-height: 46px;
+        padding: 4px 4px;
+        border-radius: 10px;
+        color: var(--text-secondary);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+
+      html.is-android .mobile-nav-btn.is-active {
+        color: var(--accent-text, var(--accent));
+        background-color: var(--accent-soft);
+      }
+
+      /* Mobile Bottom-Sheet Modals (Settings, Subtitle Player, Themes, Cast) */
+      html.is-android .modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      html.is-android .modal-card,
+      html.is-android .modal-card.sub-modal-card,
+      html.is-android .modal-card.settings-modal-card,
+      html.is-android .modal-card.theme-gallery-card,
+      html.is-android .modal-card.cast-modal-card {
+        width: 100%;
+        max-width: 100%;
+        max-height: 90dvh;
+        border-radius: 20px 20px 0 0;
+        border-bottom: none;
+        padding-bottom: env(safe-area-inset-bottom, 10px);
+      }
+
+      html.is-android .sub-modal-body {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      html.is-android .sub-grid-2 {
+        grid-template-columns: 1fr;
+      }
+
+      html.is-android .theme-gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      html.is-android .settings-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      /* Phone-appropriate subtitle size scale (R24) */
+      html.is-android .subtitle-overlay {
+        max-width: 94%;
+        bottom: 10%;
+      }
+
+      html.is-android .subtitle-cue {
+        font-size: clamp(14px, 4.4vw, 22px) !important;
+      }
+
+      /* Clean video toolbar on mobile */
+      html.is-android .video-toolbar {
+        top: 8px;
+        inset-inline-end: 8px;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      html.is-android #prevFrameBtn,
+      html.is-android #nextFrameBtn {
+        display: none;
+      }
+
+      /* Playlist header & empty state polish */
+      html.is-android .playlist-header {
+        padding: 12px 14px 8px;
+      }
+
+      html.is-android .mode-bar {
+        padding: 8px 12px;
+      }
+
+      html.is-android .empty-actions {
+        flex-direction: column;
+        width: 100%;
+        max-width: 240px;
+      }
+
+      html.is-android .empty-actions .btn {
+        width: 100%;
+        height: 44px;
+        font-size: 13.5px;
+      }
+    }
+
+    /* Phone Landscape Immersive Video-First Mode (R19) */
+    @media (max-height: 500px) and (orientation: landscape) {
+      html.is-android .topbar,
+      html.is-android .sidebar-pane,
+      html.is-android .mobile-bottom-nav,
+      html.is-android .mobile-mini-bar {
+        display: none !important;
+      }
+
+      html.is-android .stage-column {
+        display: flex !important;
+        flex: 1 1 auto;
+        height: 100%;
+      }
+
+      html.is-android .transport-dock {
+        display: flex !important;
+        padding: 6px 14px;
+      }
+
+      html.is-android .dock-now,
+      html.is-android .dock-right {
+        display: none !important;
+      }
+    }
+
+    /* Tablet & Foldable Two-Pane Layout (min-width: 769px on Android) */
+    @media (min-width: 769px) {
+      html.is-android .mobile-bottom-nav,
+      html.is-android .mobile-mini-bar {
+        display: none !important;
+      }
+
+      html.is-android .workspace {
+        display: flex;
+        flex-direction: row;
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+
+      html.is-android .stage-column {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      html.is-android .sidebar-pane {
+        width: clamp(300px, 35vw, 380px);
+        flex-shrink: 0;
+        border-inline-start: 1px solid var(--border-hairline);
+      }
+    }
+
+    /* Hide desktop-only controls, shortcut hints & unsupported settings on Android */
+    .mobile-only-btn {
+      display: none;
+    }
+
+    html.is-android .mobile-only-btn {
+      display: inline-flex;
+    }
+
+    html.is-android [data-desktop-only="true"],
+    html.is-android .menu-shortcut,
+    html.is-android #fsPrevFrameBtn,
+    html.is-android #fsNextFrameBtn {
+      display: none !important;
+    }
+
+    /* Phase 4 Final Mobile-First Polish: Bottom-Sheet Grab Handle, Touch Seekbar & 16-Theme Harmony */
+    html.is-android .modal-card::before {
+      content: '';
+      display: block;
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      margin: 0 auto 10px;
+      opacity: 0.75;
+      flex-shrink: 0;
+    }
+
+    html.is-android #seekBar::-webkit-slider-thumb,
+    html.is-android #fsSeekBar::-webkit-slider-thumb {
+      width: 20px;
+      height: 20px;
+      margin-top: -7px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    html.is-android #seekBar,
+    html.is-android #fsSeekBar {
+      min-height: 30px;
+    }
+
+    html.is-android .cast-quick-grid {
+      grid-template-columns: 1fr;
+    }
+
+    html.is-android .settings-modal-card .btn,
+    html.is-android .cast-modal-card .btn {
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
+    html.is-android .settings-modal-card .p3-select {
+      min-height: 40px;
+      font-size: 13.5px;
+    }
+
+    html.is-android .update-banner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+
+    html.is-android .update-banner-actions {
+      justify-content: flex-end;
+    }
+
+    html[data-theme="light"] .speed-boost-badge,
+    html[data-theme="light"] .mobile-gesture-hud,
+    html[data-theme="light"] .stage-buffering {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      border-color: var(--accent-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    }
+
+    /* Mobile quick-launch CTAs on idle Audio Stage */
+    .mobile-stage-cta[hidden] {
+      display: none !important;
+    }
+
+    html.is-android .mobile-stage-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    html.is-android .mobile-stage-cta .btn {
+      flex: 1 1 0;
+      height: 44px;
+      min-height: 44px;
+      font-size: 13.5px;
+      font-weight: 700;
+      border-radius: 12px;
+      justify-content: center;
+    }
+
+    /* Portrait Video Mode on Phone: Maximize video height & keep dock sleek */
+    @media (max-width: 768px) and (orientation: portrait) {
+      html.is-android.is-video-playing .video-frame {
+        background-color: #000000;
+      }
+
+      html.is-android.is-video-playing .dock-now {
+        display: none;
+      }
+
+      html.is-android.is-video-playing .transport-dock {
+        padding: 8px 12px 8px;
+        gap: 6px;
+      }
+
+      html.is-android.is-video-playing .video-toolbar {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+
+      html.is-android.is-video-playing .video-frame.is-hud-visible .video-toolbar {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    /* Android Sensor-Forced Landscape Cinema Mode (VLC-style) */
+    html.is-android.is-android-landscape.is-video-playing .topbar,
+    html.is-android.is-android-landscape.is-video-playing .sidebar-pane,
+    html.is-android.is-android-landscape.is-video-playing .mobile-bottom-nav,
+    html.is-android.is-android-landscape.is-video-playing .mobile-mini-bar,
+    html.is-android.is-android-landscape.is-video-playing .transport-dock,
+    html.is-android.is-android-landscape.is-video-playing .stage-banners,
+    html.is-android.is-android-landscape.is-video-playing .eq-drawer,
+    html.is-android.is-android-landscape.is-video-playing .bookmarks-strip {
+      display: none !important;
+    }
+
+    html.is-android.is-android-landscape.is-video-playing .app-shell {
+      padding: 0 !important;
+    }
+
+    html.is-android.is-android-landscape.is-video-playing .stage-column,
+    html.is-android.is-android-landscape.is-video-playing .media-stage,
+    html.is-android.is-android-landscape.is-video-playing .video-frame {
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: 100vw !important;
+      max-height: 100dvh !important;
+      background-color: #000000;
+    }
+
+    html.is-android.is-android-landscape.is-video-playing .video-frame .video-toolbar,
+    html.is-android.is-android-landscape.is-video-playing .video-frame .fs-bottom-hud {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    html.is-android.is-android-landscape.is-video-playing .video-frame.is-hud-visible .video-toolbar,
+    html.is-android.is-android-landscape.is-video-playing .video-frame.is-hud-visible .fs-bottom-hud {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    html.is-android.is-android-landscape.is-video-playing .fs-bottom-hud {
+      display: flex !important;
+      padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+    }
+
+    /* Android Picture-in-Picture Full-Bleed Mode (hides all UI chrome inside small PiP window) */
+    html.is-android.is-android-pip .topbar,
+    html.is-android.is-android-pip .sidebar-pane,
+    html.is-android.is-android-pip .transport-dock,
+    html.is-android.is-android-pip .mobile-bottom-nav,
+    html.is-android.is-android-pip .mobile-mini-bar,
+    html.is-android.is-android-pip .stage-banners,
+    html.is-android.is-android-pip .video-toolbar,
+    html.is-android.is-android-pip .fs-bottom-hud,
+    html.is-android.is-android-pip .eq-drawer,
+    html.is-android.is-android-pip .bookmarks-strip {
+      display: none !important;
+    }
+
+    html.is-android.is-android-pip .app-shell {
+      padding: 0 !important;
+    }
+
+    html.is-android.is-android-pip .video-frame {
+      width: 100vw !important;
+      height: 100vh !important;
+      background: #000000;
+    }
+
+    /* Rotation Lock Active Highlight (VLC-style Lock State) */
+    .video-tool-btn.is-orient-locked {
+      background: var(--accent) !important;
+      color: var(--accent-ink) !important;
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px rgba(61, 196, 121, 0.35);
+    }
+
+    /* Hold-to-2x Speed Boost Floating Indicator (Desktop Mouse/Space Hold & Android Touch Hold) */
+    .speed-boost-badge[hidden] {
+      display: none !important;
+    }
+
+    .speed-boost-badge {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: rgba(6, 14, 10, 0.88);
+      border: 1px solid var(--accent-border, rgba(61, 196, 121, 0.55));
+      color: #eef7f1;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      z-index: 42;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .speed-boost-arrows {
+      color: var(--accent, #3dc479);
+      font-size: 15px;
+      line-height: 1;
+      animation: hamzaBoostPulse 0.7s ease-in-out infinite;
+    }
+
+    @keyframes hamzaBoostPulse {
+      0%, 100% { opacity: 0.55; transform: translateX(0); }
+      50% { opacity: 1; transform: translateX(2px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .speed-boost-arrows {
+        animation: none;
+      }
+    }
+
+    /* Touch Gesture HUD & Screen Lock Pill (R20) */
+    .mobile-gesture-hud {
+      position: absolute;
+      inset-inline-start: 50%;
+      top: 16%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 12px;
+      background: rgba(6, 12, 9, 0.88);
+      border: 1px solid var(--accent-border, rgba(61, 196, 121, 0.45));
+      color: var(--text-primary, #edf5ef);
+      font-size: 14px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 40;
+      backdrop-filter: blur(8px);
+    }
+
+    html[dir="rtl"] .mobile-gesture-hud {
+      transform: translateX(50%);
+    }
+
+
+
+/* =========================================================================
+   Android touch-first rules (html.is-android-rules, set by js/core/android-rules.js)
+   The app is used with fingers only: no page zoom, no text selection or callouts,
+   no desktop right-click menus (actions open as bottom sheets), big touch targets.
+   Only the video picture is zoomable (pinch / pan handled on the media stage).
+   ========================================================================= */
+html.is-android-rules,
+html.is-android-rules body {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.is-android-rules * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.is-android-rules input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="file"]),
+html.is-android-rules textarea,
+html.is-android-rules [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* The media stage handles pinch / pan / swipes itself: the browser must not scroll or zoom there */
+html.is-android-rules #mediaStage,
+html.is-android-rules .video-frame {
+  touch-action: none;
+}
+
+/* Touch-only affordance: reset the zoomed picture with one big tap */
+.video-zoom-chip {
+  position: absolute;
+  /* just below the video toolbar (the toolbar owns the very top edge) */
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  inset-inline-end: 12px;
+  z-index: 9;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.video-zoom-chip[hidden],
+html:not(.is-android) .video-zoom-chip {
+  display: none !important;
+}
+
+.video-viewport-stage.is-gesturing {
+  transition: none;
+}
+
+/* Context menus become bottom sheets (opened by long-press on rows/cards) */
+@keyframes hamzaSheetUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+html.is-android-rules .context-menu {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: auto !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  max-height: 72vh;
+  overflow-y: auto;
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 0 0;
+  border-width: 1px 0 0;
+  /* dims everything behind the sheet; a tap outside closes it */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+  z-index: 2000;
+  animation: hamzaSheetUp 180ms ease-out;
+}
+
+html.is-android-rules .context-menu::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 2px auto 8px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+html.is-android-rules .context-menu .menu-action,
+html.is-android-rules .context-menu button {
+  min-height: 52px;
+  padding-inline: 16px;
+  font-size: 15px;
+}
+
+/* Minimum 44px touch targets for controls the audit found too small */
+html.is-android-rules #openFilesBtn,
+html.is-android-rules .viz-picker-btn,
+html.is-android-rules .viz-mode-btn,
+html.is-android-rules .viz-palette-btn,
+html.is-android-rules #openSavePlBarBtn,
+html.is-android-rules #clearQueueBtn,
+html.is-android-rules .seg-btn,
+html.is-android-rules #sortBtn {
+  min-height: 44px;
+}
+
+html.is-android-rules #seekBar,
+html.is-android-rules #fsSeekBar {
+  height: 44px;
+  min-height: 44px;
+}
+
+/* Icon buttons: 48dp touch targets (Material minimum) instead of the 40px desktop size */
+html.is-android-rules .btn-icon {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* Buttons, selects, pills and preset chips in modals / drawers */
+html.is-android-rules .btn,
+html.is-android-rules .p3-select,
+html.is-android-rules .theme-mode-pill,
+html.is-android-rules .eq-preset-btn {
+  min-height: 44px !important;
+}
+
+html.is-android-rules .theme-mode-pill,
+html.is-android-rules .eq-preset-btn {
+  padding-inline: 14px;
+}
+
+/* Checkbox / switch rows: the whole row is the touch target, not the 13px box */
+html.is-android-rules label:has(> input[type="checkbox"]),
+html.is-android-rules label:has(> input[type="radio"]) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html.is-android-rules input[type="checkbox"],
+html.is-android-rules input[type="radio"] {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* Settings toggles become real switches with a 44px+ hit area */
+html.is-android-rules .settings-control input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  margin: 7px 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-inset);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+html.is-android-rules .settings-control input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: -8px -6px; /* invisible: grows the touch area to 46px high */
+}
+
+html.is-android-rules .settings-control input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+html.is-android-rules .settings-control input[type="checkbox"]:checked {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+html.is-android-rules .settings-control input[type="checkbox"]:checked::after {
+  background-color: var(--accent);
+  transform: translateX(22px);
+}
+
+html[dir="rtl"].is-android-rules .settings-control input[type="checkbox"]:checked::after {
+  transform: translateX(-22px);
+}
+
+html.is-android-rules .lang-toggle-btn,
+html.is-android-rules .time-right-btn {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =========================================================================

@@ -15,6 +15,12 @@ desktop/src-tauri/gen/android/keystore.properties
 desktop/src-tauri/gen/android/local.properties
 *.jks
 *.keystore
-/desktop/target/studio-work/
+/desktop/target/
 /desktop/codecs/
-/desktop/studio-out/
+/desktop/player-out/
+
+/desktop/samples/
+/desktop/captures/
+/desktop/installer-inspection/
+/desktop/*.exe
+/desktop/check.rs

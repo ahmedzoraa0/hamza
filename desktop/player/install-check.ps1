@@ -1,0 +1,63 @@
+# Exercise only disposable GitHub-hosted Windows machines.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted Windows runner required' }
+$name = 'همزة بلاير'
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+$installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+function Invoke-Setup([string]$exe, [string]$options) {
+    $process = Start-Process -FilePath $exe -ArgumentList $options -PassThru -Wait
+    if ($process.ExitCode -ne 0) { throw "Installer returned $($process.ExitCode) for $options" }
+}
+function Test-Launch([string]$file, [string]$arguments = '') {
+    $start = [System.Diagnostics.ProcessStartInfo]::new()
+    $start.UseShellExecute = $true
+    $start.FileName = $file
+    $start.Arguments = $arguments
+    $child = [System.Diagnostics.Process]::Start($start)
+    if (!$child) { throw "Windows could not open $file" }
+    try {
+        $deadline = (Get-Date).AddSeconds(25)
+        do {
+            Start-Sleep -Milliseconds 300
+            $child.Refresh()
+            if ($child.HasExited) { throw "Player exited before opening $file" }
+        } until ($child.MainWindowHandle -ne [IntPtr]::Zero -or (Get-Date) -ge $deadline)
+        if ($child.MainWindowHandle -eq [IntPtr]::Zero -or $child.MainModule.FileName -ne $target) { throw "Unexpected player window for $file" }
+        Write-Host "Verified launch $file $arguments"
+    } finally {
+        if (!$child.HasExited -and $child.MainModule.FileName -eq $target) {
+            $null = $child.CloseMainWindow()
+            if (!$child.WaitForExit(4000)) { $child.Kill(); $child.WaitForExit() }
+        }
+    }
+}
+foreach ($mode in 'CurrentUser','AllUsers','CurrentUser') {
+    $all = $mode -eq 'AllUsers'
+    $hive = if ($all) {'HKLM:'} else {'HKCU:'}
+    $folders = if ($all) { 'CommonPrograms','CommonDesktopDirectory' } else { 'Programs','DesktopDirectory' }
+    $key = "$hive\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
+    $cap = "$hive\Software\HamzaPlayer\Capabilities"
+    Invoke-Setup $installer.FullName "/S /$mode"
+    $entry = Get-ItemProperty -LiteralPath $key
+    $target = ($entry.DisplayIcon -replace ',0$','').Trim('"')
+    Write-Host "Verified $mode $name $version executable $target"
+    if ($entry.DisplayVersion -ne $version -or $entry.DisplayName -ne $name -or !(Test-Path $target) -or (Split-Path $target -Leaf) -ne 'Hamza.exe') { throw 'Unexpected player identity' }
+    if ($all -and !$target.StartsWith("$env:ProgramFiles\")) { throw 'Expected Program Files' }
+    if ((Get-Item "$hive\Software\RegisteredApplications").GetValue('Hamza Player') -ne 'Software\HamzaPlayer\Capabilities') { throw 'Missing Default Apps entry' }
+    $types = Get-Item "$cap\FileAssociations"
+    if ($types.ValueCount -lt 42) { throw 'Missing supported formats' }
+    foreach ($ext in $types.GetValueNames()) {
+        if ($types.GetValue($ext) -ne 'HamzaPlayer.Media' -or 'HamzaPlayer.Media' -notin (Get-Item "$hive\Software\Classes\$ext\OpenWithProgids").GetValueNames()) { throw "Missing Open With $ext" }
+    }
+    $cmd = (Get-Item "$hive\Software\Classes\HamzaPlayer.Media\shell\open\command").GetValue('')
+    if ($cmd -ne ('"'+$target+'" "%1"')) { throw "Wrong command $cmd" }
+    foreach ($folder in $folders) {
+        $links = @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath($folder)) -Filter "$name.lnk" -Recurse -File)
+        if ($links.Count -ne 1) { throw "Missing or duplicate shortcut in $folder" }
+        Test-Launch $links[0].FullName
+    }
+    if (Test-Path samples/sample.mp4) { Test-Launch $target ('"'+(Resolve-Path samples/sample.mp4).Path+'"') }
+    Invoke-Setup $entry.UninstallString.Trim('"') "/S /$mode"
+    if ((Test-Path $target) -or (Test-Path $key) -or (Test-Path $cap) -or (Test-Path "$hive\Software\Classes\HamzaPlayer.Media")) { throw "Uninstall left files or registrations for $mode" }
+    Write-Host "Verified uninstall $mode"
+}

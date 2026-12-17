@@ -1,0 +1,347 @@
+    /* =========================================================================
+       ZONE 2: Main Fluid Desktop Workspace (100% Stretchable!)
+       ========================================================================= */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 5px var(--sidebar-w, 360px);
+      overflow: hidden;
+    }
+
+    .app-shell.is-sidebar-hidden .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .app-shell.is-sidebar-hidden .sidebar-pane,
+    .app-shell.is-sidebar-hidden .sidebar-resizer {
+      display: none;
+    }
+
+    /* Draggable Split-Pane Resizer between Stage & Playlist Sidebar */
+    .sidebar-resizer {
+      position: relative;
+      width: 5px;
+      cursor: col-resize;
+      background-color: transparent;
+      z-index: 12;
+      touch-action: none;
+      transition: background-color 140ms var(--ease-out);
+    }
+
+    .sidebar-resizer::before {
+      content: '';
+      position: absolute;
+      inset: 0 -3px;
+    }
+
+    .sidebar-resizer::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 2px;
+      height: 44px;
+      border-radius: 2px;
+      background-color: var(--border-strong);
+      opacity: 0.45;
+      transition: opacity 140ms var(--ease-out), height 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .sidebar-resizer.is-resizing {
+      background-color: var(--accent-soft);
+    }
+
+    @media (hover: hover) {
+      .sidebar-resizer:hover {
+      background-color: var(--accent-soft);
+    }
+    }
+
+    .sidebar-resizer.is-resizing::after {
+      background-color: var(--accent);
+      opacity: 1;
+      height: 76px;
+    }
+
+    @media (hover: hover) {
+      .sidebar-resizer:hover::after {
+      background-color: var(--accent);
+      opacity: 1;
+      height: 76px;
+    }
+    }
+
+    body.is-resizing-sidebar,
+    body.is-resizing-sidebar * {
+      cursor: col-resize !important;
+      user-select: none !important;
+    }
+
+    /* Stage Column (Left / Main) */
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background:
+        radial-gradient(ellipse 70% 55% at 25% 10%, rgba(28, 76, 46, 0.22), transparent 70%),
+        var(--bg-canvas);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Top Stage Strips (Resume Session & Notice) */
+    .stage-banners {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 18px 0;
+      flex-shrink: 0;
+    }
+
+    .stage-banners:empty {
+      display: none;
+    }
+
+    .resume-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-control);
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--accent-border);
+    }
+
+    .resume-banner[hidden] {
+      display: none;
+    }
+
+    .resume-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .resume-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text, var(--accent));
+    }
+
+    .resume-track {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .resume-detail {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .resume-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Floating toast: overlays the app (never takes layout space from the video),
+       auto-dismisses (JS timer), pauses while hovered/focused/touched. */
+    .status-notice {
+      --toast-ms: 4000ms;
+      position: fixed;
+      z-index: 1000;
+      top: calc(env(safe-area-inset-top, 0px) + 58px);
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: max-content;
+      max-width: min(560px, calc(100vw - 24px));
+      padding: 10px 12px 11px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.22);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      backdrop-filter: blur(14px) saturate(1.2);
+      overflow: hidden;
+      opacity: 0;
+      transform: translate(-50%, -10px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 170ms ease, transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .status-notice.is-showing {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+      pointer-events: auto;
+    }
+
+    .status-notice.is-leaving {
+      opacity: 0;
+      transform: translate(-50%, -8px) scale(0.98);
+      pointer-events: none;
+    }
+
+    .status-notice > svg:first-child {
+      color: var(--accent-text, var(--accent));
+    }
+
+    /* Countdown bar */
+    .status-notice::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--accent);
+      opacity: 0.85;
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    html[dir="rtl"] .status-notice::after {
+      transform-origin: right center;
+    }
+
+    .status-notice.is-showing::after {
+      animation: statusNoticeCountdown var(--toast-ms) linear forwards;
+    }
+
+    .status-notice.is-paused::after {
+      animation-play-state: paused;
+    }
+
+    @keyframes statusNoticeCountdown {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+
+    .status-notice[hidden] {
+      display: none;
+    }
+
+    .status-notice.is-error {
+      border-color: var(--danger-border);
+      background-color: var(--danger-soft);
+      color: var(--danger-text);
+    }
+
+    .status-notice.is-error > svg:first-child {
+      color: var(--danger-text);
+    }
+
+    .status-notice.is-error::after {
+      background: var(--danger-text);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      .status-notice {
+        background-color: var(--bg-surface-elevated);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .status-notice {
+        top: calc(env(safe-area-inset-top, 0px) + 48px);
+        max-width: calc(100vw - 20px);
+        font-size: 13px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-notice,
+      .status-notice.is-showing,
+      .status-notice.is-leaving {
+        transition: opacity 120ms linear;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    /* Auto-Update Banner (GitHub Releases / electron-updater) */
+    .update-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+      border-radius: var(--radius-control);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--text-primary);
+      font-size: 12.5px;
+    }
+
+    .update-banner[hidden] {
+      display: none;
+    }
+
+    .update-banner-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .update-progress-track {
+      width: 110px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--range-track);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .update-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 160ms linear;
+    }
+
+    .update-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .status-notice-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .status-notice-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: inherit;
+      opacity: 0.7;
+    }
+
+    @media (hover: hover) {
+  .status-notice-close:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.08);
+    }
+}
+

@@ -1,3 +1,5 @@
+import { escapeXml, formatTime, formatBytes } from '../utils/format.js';
+import { I18N } from './messages.js';
 /**
  * Hamza Core Tab Player Application Module.
  * Refactored from monolithic inline script into clean ES module architecture.
@@ -25,7 +27,6 @@ import {
 } from '../modules/playlist-io.js';
 import { selectBestSubtitleCandidate } from '../modules/subtitle-matcher.js';
 import {
-  srtToWebVtt as convertSrtToWebVtt,
   shiftWebVtt,
 } from '../utils/time-utils.js';
 import { appendQueryParam } from '../utils/file-utils.js';
@@ -46,6 +47,9 @@ import {
   VIZ_MODES,
 } from '../modules/visualizer.js';
 import { createErrorHandler, ErrorCategory } from '../utils/error-handler.js';
+import { sessionWriter } from '../player/session.js';
+import { readCues, stageCues } from '../player/subtitles.js';
+import { useErrorHandler } from '../player/diagnostics.js';
 import { createLyricsPanel } from '../modules/lyrics-panel.js';
 import { getVirtualRange } from '../modules/virtual-list.js';
 import { createPhase3Controller } from '../ui/phase3-controller.js';
@@ -88,20 +92,20 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       if (IS_TAB_FRAME) {
         document.documentElement.classList.add('in-tab-frame');
       }
-      const SUBTITLE_STYLE_KEY = 'aaz_subtitle_style_v1';
-      const IDB_NAME = 'AAZMediaPlayerDB';
+      const SUBTITLE_STYLE_KEY = 'hamza_subtitle_style_v1';
+      const IDB_NAME = 'HamzaMediaPlayerDB';
       const IDB_VERSION = 1;
       const IDB_STORE = 'handles';
       const IDB_LAST_DIR_KEY = 'lastDirectoryHandle';
-      const AUTOSAVE_INTERVAL_MS = 2000;
+      const AUTOSAVE_INTERVAL_MS = 2000; let checkpointWarned=false;
       const SKIP_SECONDS = 5;
       const FULLSCREEN_IDLE_MS = 2000;
 
       const desktopBridge =
-        (window.aazDesktop && window.aazDesktop.isElectron)
-          ? window.aazDesktop
-          : (IS_TAB_FRAME && window.parent.aazDesktop && window.parent.aazDesktop.isElectron
-            ? window.parent.aazDesktop
+        (window.hamzaDesktop && window.hamzaDesktop.isElectron)
+          ? window.hamzaDesktop
+          : (IS_TAB_FRAME && window.parent.hamzaDesktop && window.parent.hamzaDesktop.isElectron
+            ? window.parent.hamzaDesktop
             : null);
 
       // Touch-first copy: the Android app never talks about drag & drop, right-click or keyboard shortcuts.
@@ -172,7 +176,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         menuBar: document.getElementById('menuBar'),
         menuOverflow: document.getElementById('menuOverflow'),
-        contextMenu: document.getElementById('aazContextMenu'),
+        contextMenu: document.getElementById('hamzaContextMenu'),
         menuPinItem: document.getElementById('menuPinItem'),
         menuVersionLabel: document.getElementById('menuVersionLabel'),
         langToggleBtn: document.getElementById('langToggleBtn'),
@@ -387,6 +391,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         audioOutputList: document.getElementById('audioOutputList'),
         audioOutputFooter: document.getElementById('audioOutputFooter'),
         refreshOutputsBtn: document.getElementById('refreshOutputsBtn'),
+        discoverOutputsBtn: document.getElementById('discoverOutputsBtn'),
         chooseOutputNativeBtn: document.getElementById('chooseOutputNativeBtn'),
         muteBtn: document.getElementById('muteBtn'),
         volHighIcon: document.getElementById('volHighIcon'),
@@ -496,7 +501,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         fsIdleTimer: null,
         electronFsFallback: false,
 
-        // Subtitle Style Studio & Timing Sync State
+        // Subtitle Style Player & Timing Sync State
         subtitleStyle: { ...SUBTITLE_STYLE_DEFAULTS },
         subtitleOffsetSec: 0,
         systemFonts: [...FALLBACK_FONTS],
@@ -507,8 +512,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         skin: DEFAULT_SKIN,           // 12 green-identity visual skins
         lang: 'en',                   // 'en' | 'ar'
         vizMode: 'spectrum',          // see VIZ_MODES in modules/visualizer.js (legacy wave/orb are migrated)
-        vizPrefs: sanitizeVizPrefs(null), // { palette, sensitivity, showLogo } — persisted as aaz_viz_prefs
-        split: { active: false, focused: false, side: 'first', soloAudio: false }, // set by the shell (aaz-split-state)
+        vizPrefs: sanitizeVizPrefs(null), // { palette, sensitivity, showLogo } — persisted as hamza_viz_prefs
+        split: { active: false, focused: false, side: 'first', soloAudio: false }, // set by the shell (hamza-split-state)
         splitAutoMuted: false,
         splitPrevMuted: false,
         splitFileRequest: false,
@@ -520,7 +525,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         videoPanX: 0,                 // touch pan while zoomed (px)
         videoPanY: 0,
         videoCrop: 'default',         // 'default' | '16:9' | '21:9' | '4:3' | '1:1' | 'fill'
-        appVersion: '1.6.0',
+        appVersion: document.querySelector('meta[name=application-version]')?.content || '0.0.0',
         updateState: 'idle',          // 'idle' | 'available' | 'downloading' | 'downloaded'
         audioSinkId: '',              // '' = System Default, or specific audiooutput deviceId
         audioSinkLabel: '',
@@ -536,645 +541,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       /* =======================================================================
          3B. Bilingual Arabic / English Dictionary & Theme Engine
          ======================================================================= */
-      const I18N = {
-        en: {
-          dropTitle: 'Drop media files, a folder, subtitles, or a playlist',
-          dropSub: 'Audio, Video, .SRT/.VTT Subtitles, or .XSPF / .M3U8 / .PLS Playlists',
-          menuOverflow: 'Menus',
-          menuMedia: 'Media',
-          menuPlayback: 'Playback',
-          menuAudio: 'Audio',
-          menuVideo: 'Video',
-          menuView: 'View',
-          menuHelp: 'Help',
-          cmdOpenFolder: 'Open Folder...',
-          cmdOpenFiles: 'Open Files...',
-          cmdResume: 'Resume Last Session',
-          cmdSaveToLibrary: 'Save Playlist to Library...',
-          cmdImportPl: 'Import Playlist (.xspf / .m3u8 / .pls)',
-          headingExport: 'Export Current Playlist',
-          cmdExportXspf: 'Export as .XSPF (VLC)',
-          cmdExportM3u8: 'Export as .M3U8',
-          cmdExportPls: 'Export as .PLS',
-          cmdClearQueue: 'Clear Queue',
-          cmdPlayPause: 'Play / Pause',
-          cmdPrev: 'Previous Track',
-          cmdNext: 'Next Track',
-          cmdShuffle: 'Shuffle',
-          cmdRepeat: 'Cycle Repeat Mode',
-          cmdAbLoop: 'A–B Section Loop',
-          cmdAddBookmark: 'Add Timestamp Bookmark',
-          headingSpeed: 'Playback Speed',
-          speedNormal: '1.0x (Normal)',
-          headingSleep: 'Sleep Timer',
-          sleepOff: 'Off',
-          sleep15: '15 Minutes',
-          sleep30: '30 Minutes',
-          sleep60: '60 Minutes',
-          sleepTrack: 'End of Current Track',
-          cmdEq: 'Studio 5-Band Equalizer',
-          cmdMute: 'Mute / Unmute',
-          headingEqPresets: 'Equalizer Presets',
-          eqFlat: 'Flat',
-          eqBass: 'Deep Bass',
-          eqVocal: 'Vocal Clarity',
-          eqVocalShort: 'Vocal',
-          eqAcoustic: 'Acoustic',
-          eqNight: 'Night Mode',
-          eqNightShort: 'Night',
-          eqCinema: 'Cinema',
-          eqBoost: 'Boost',
-          btnReset: 'Reset',
-          cmdToggleVideoView: 'Toggle Video / Audio-Only View',
-          cmdLoadSubs: 'Load Subtitles (.srt / .vtt)...',
-          cmdToggleSubs: 'Show / Hide Subtitles',
-          cmdPip: 'Picture-in-Picture',
-          cmdFullscreen: 'Fullscreen',
-          cmdToggleTheme: 'Switch Light / Dark Mode',
-          cmdThemes: 'Theme Styles (17)...',
-          themesBtnTitle: 'Theme Studio (17 Styles)',
-          themesModalTitle: 'Theme Studio (17 Styles)',
-          themesModalSub: 'Explore 17 curated worlds: the four seasons, classic games, creative materials, seasonal atmospheres and Ancient Egyptian Civilization — each with Dark and Light modes.',
-          modeDark: 'Dark',
-          modeLight: 'Light',
-          setSkinLabel: 'Interface Style & Theme',
-          setSkinBtn: 'Choose Theme Style (17)...',
-          skinAppliedNotice: 'Theme style: {name}',
-          cmdToggleLang: 'Switch Language (عربي / EN)',
-          cmdToggleSidebar: 'Show / Hide Playlist Sidebar',
-          cmdSavedLibrary: 'Saved Playlists Library',
-          cmdPinWindow: 'Pin Window on Top',
-          cmdCheckUpdates: 'Check for Updates...',
-          cmdShortcuts: 'Keyboard Shortcuts',
-          btnOpenFolder: 'Open Folder',
-          btnOpenFiles: 'Open Files',
-          resumeReady: 'Saved Session Ready',
-          btnResumeLast: 'Resume Last Session',
-          btnAudioView: 'Audio View',
-          btnFull: 'Full',
-          btnExitFull: 'Exit Full',
-          stageEmptyTitle: 'Open a folder or drop audio & video files',
-          stageEmptySub: 'Audio, video, subtitles & playlists (.xspf, .m3u8, .pls)',
-          stageEmptyTitleMobile: 'Choose audio or video files to play',
-          stageEmptySubMobile: 'Open files from your phone or scan your device media library',
-          speedNotice: 'Speed: {rate}',
-          orientLockedNotice: 'Screen rotation locked',
-          orientUnlockedNotice: 'Auto-rotation unlocked',
-          btnShowVideo: 'Switch to Video View',
-          cmdSplitToggle: 'Split View',
-          cmdSplitOpenTwo: 'Open Two Files Side by Side…',
-          splitOnlyTwoFiles: 'Choose at least two files to show them side by side.',
-          splitOpenWebHint: 'Pick two or more files — the second one opens in a split pane.',
-          vizSpectrum: 'Symmetric Spectrum',
-          vizSilk: 'Silk Wave',
-          vizHalo: 'Audio Halo',
-          vizStereo: 'Stereo Bars',
-          vizLed: 'Studio LED',
-          vizHeat: 'Heat Map',
-          vizRipple: 'Beat Ripples',
-          vizOff: 'Off',
-          vizStyleTitle: 'Visual style',
-          vizPaletteTitle: 'Colours',
-          vizPalTheme: 'Theme',
-          vizPalAurora: 'Aurora',
-          vizPalSunset: 'Sunset',
-          vizPalOcean: 'Ocean',
-          vizPalMono: 'Mono',
-          vizSensitivityLabel: 'Sensitivity',
-          vizShowLogo: 'Show logo in the centre',
-          tabQueue: 'Queue',
-          tabSaved: 'Saved Playlists',
-          tabSavedShort: 'Saved',
-          resumeFilesMissing: 'Could not find the previous session files on disk. They may have been moved or deleted.',
-          currentQueue: 'Current Queue',
-          btnSavePl: '+ Save',
-          btnClear: 'Clear',
-          btnSaveConfirm: 'Save',
-          filterAll: 'All',
-          filterAudio: 'Audio',
-          filterVideo: 'Video',
-          filterStarred: 'Starred',
-          emptyTitle: 'No media loaded',
-          emptyDesc: 'Open a folder, choose media or playlist files, or drag & drop them anywhere.',
-          emptyDescMobile: 'Tap Open Files to choose audio, video or playlists from your phone.',
-          savedSubtitle: 'Each playlist remembers its last track & second',
-          btnImport: 'Import',
-          nothingPlaying: 'Nothing playing',
-          idle: 'Idle',
-          searchPlaceholder: 'Filter tracks...',
-          playlistNamePlaceholder: 'Playlist name...',
-          scPlay: 'Play / Pause',
-          scSeek: 'Skip backward / forward 5 seconds',
-          scVol: 'Volume up / down 5%',
-          scMute: 'Mute / Unmute',
-          scFull: 'Fullscreen video',
-          scPip: 'Picture-in-Picture',
-          scAb: 'A–B Section Loop',
-          scBookmark: 'Save timestamp bookmark',
-          scStar: 'Star / Favorite current track',
-          scOpen: 'Open local folder',
-          scSavePl: 'Save playlist to Library',
-          itemsWord: 'items',
-          audioWord: 'audio',
-          videoWord: 'video',
-          showingWord: 'Showing',
-          ofWord: 'of',
-          kindVideo: 'Video',
-          kindAudio: 'Audio',
-          savedEmptyHtml: 'No saved playlists yet.<br/>Open a folder and click <strong>+ Save</strong> to build your personal playlist library.',
-          resumePrefix: 'Resume',
-          readyFromStart: 'Ready to play from start',
-          deleteWord: 'Delete',
-          sortType: 'Type',
-          repeatOff: 'Repeat: Off',
-          repeatAll: 'Repeat: All',
-          repeatOne: 'Repeat: One',
-          reselectHint: 'Re-select folder to resume',
-          updateChecking: 'Checking for updates...',
-          updateAvailable: 'Update v{v} is ready to download.',
-          updateDownloading: 'Downloading update... {p}%',
-          updateDownloaded: 'Update v{v} downloaded — restart to install.',
-          updateLatest: 'You are already using the latest version of همزة.',
-          updateDevHint: 'Auto-updates work inside the installed Windows همزة app.',
-          updatePreviewHint: 'This is a side-by-side preview build: updates are disabled, so it can never replace your installed همزة.',
-          updateBtnDownload: 'Download',
-          updateBtnLater: 'Later',
-          updateLaterLabel: 'Hide this update until the next version',
-          updateBtnRestart: 'Restart & Install',
-          updateError: 'Could not check for updates right now.',
-          cmdNewWindow: 'New Window',
-          cmdAudioOutput: 'Audio Output Device...',
-          outputTitle: 'Audio Output Channel',
-          outputSub: 'Independent for this window / tab',
-          outputDefault: 'System Default Output',
-          outputUnlock: 'Select / Show Device Names...',
-          outputUnsupported: 'Audio output switching requires Chrome, Edge, or the Windows همزة app.',
-          outputSwitched: 'Audio output for this window: {name}',
-          outputFailed: 'Could not switch audio output device.',
-          outputNoExtra: 'No extra output devices detected.',
-          newWindowBrowserHint: 'In browser mode, open another tab of همزة to assign a separate audio output.',
-          cmdNewTab: 'New Tab',
-          scNewTab: 'Open new tab',
-          scCloseTab: 'Close current tab',
-          scSwitchTab: 'Switch to next tab',
-          cmdSubStyle: 'Subtitle Style & Font...',
-          subModalTitle: 'Subtitle Style & Font',
-          subFontFamily: 'Font Family (Installed System Fonts)',
-          subLoadSysFonts: 'Load System Fonts',
-          subFontSearchPlaceholder: 'Search or type any font name...',
-          subTypography: 'Typography & Text Color',
-          subFontSize: 'Font Size',
-          subFontWeight: 'Weight & Style',
-          subWeightNormal: 'Regular (400)',
-          subWeightSemi: 'SemiBold (600)',
-          subWeightBold: 'Bold (700)',
-          subWeightExtra: 'ExtraBold (800)',
-          subItalic: 'Italic',
-          subTextColor: 'Text Color',
-          subOutline: 'Text Outline (Stroke)',
-          subBgBox: 'Background, Border & Position',
-          subBgColor: 'Background & Opacity',
-          subBorder: 'Box Border',
-          subRadius: 'Corner Radius',
-          subShadow: 'Drop Shadow',
-          subPosition: 'Bottom Position',
-          subReset: 'Reset Defaults',
-          subDone: 'Done',
-          subPreviewSample: 'همزة — Subtitle Live Preview\nمعاينة مباشرة لشكل وخط الترجمة',
-          menuSubtitles: 'Subtitles',
-          headingSubSync: 'Subtitle Timing Sync',
-          cmdSubEarlier: 'Earlier (-0.25s)',
-          cmdSubLater: 'Later (+0.25s)',
-          cmdSubSyncReset: 'Reset Timing (0.0s)',
-          scSubSync: 'Subtitle timing earlier / later',
-          subSyncHint: 'Shortcuts: G (Earlier) / H (Later)',
-          subSyncNotice: 'Subtitle timing: {offset}',
-          subAutoLoaded: 'Auto-loaded subtitle: {name}',
-          cmdPrevFrame: 'Previous Frame',
-          cmdNextFrame: 'Next Frame',
-          cmdSnapshot: 'Take Snapshot',
-          headingAspect: 'Aspect Ratio',
-          aspectDefault: 'Default',
-          aspectFill: 'Fill / Stretch',
-          headingZoom: 'Zoom',
-          zoomQuarter: '1:4 Quarter (0.25x)',
-          zoomHalf: '1:2 Half (0.5x)',
-          zoomOriginal: '1:1 Original',
-          zoomLarge: '1.5:1 Large (1.5x)',
-          zoomDouble: '2:1 Double (2.0x)',
-          headingCrop: 'Crop',
-          cropDefault: 'Default (No Crop)',
-          cropFill: 'Fill Screen',
-          cmdResetVideo: 'Reset Video Adjustments',
-          scFrameStep: 'Step backward / forward 1 frame',
-          scSnapshot: 'Take video snapshot',
-          snapshotSaved: 'Snapshot saved: {name}',
-          snapshotFailed: 'Could not capture video snapshot.',
-          snapshotNoVideo: 'Play a video first to take a snapshot.',
-          aspectChanged: 'Aspect Ratio: {val}',
-          zoomChanged: 'Video Zoom: {val}',
-          cropChanged: 'Video Crop: {val}',
-          videoResetNotice: 'Video aspect ratio, zoom & crop reset to default.',
-          btnUndo: 'Undo',
-          sortCustom: 'Manual',
-          sortDuration: 'Length',
-          watchedWord: 'watched',
-          upNextBadge: 'Next #{n}',
-          stopAfterBadge: 'Stop After',
-          plAppendFiles: 'Add Files to Queue...',
-          plAppendFolder: 'Add Folder to Queue...',
-          plShuffleOrder: 'Shuffle Queue Order',
-          plRemoveDupes: 'Remove Duplicates',
-          plRemoveWatched: 'Remove Watched Items',
-          plClearUpNext: 'Clear Up Next Queue',
-          plCtxPlay: 'Play Now',
-          plCtxPlayNext: 'Play Next (Up Next)',
-          plCtxRemoveUpNext: 'Remove from Up Next',
-          plCtxStopAfter: 'Stop After This Track',
-          plCtxClearStopAfter: 'Cancel Stop After',
-          plCtxMoveTop: 'Move to Top',
-          plCtxMoveUp: 'Move Up',
-          plCtxMoveDown: 'Move Down',
-          plCtxMoveBottom: 'Move to Bottom',
-          plCtxStar: 'Star / Favorite',
-          plCtxUnstar: 'Remove Star',
-          plCtxWatched: 'Mark as Watched',
-          plCtxUnwatched: 'Mark as Unwatched',
-          plCtxResetProg: 'Reset Resume Position',
-          plCtxCopyName: 'Copy File Name',
-          plCtxRemove: 'Remove from Playlist',
-          plRemovedNotice: 'Removed "{name}" from playlist.',
-          plRestoredNotice: 'Restored "{name}" to playlist.',
-          plDupesRemoved: 'Removed {n} duplicate item(s).',
-          plNoDupes: 'No duplicate items found in playlist.',
-          plWatchedRemoved: 'Removed {n} watched item(s).',
-          plNoWatched: 'No watched items to remove.',
-          plShuffledNotice: 'Playlist queue order shuffled.',
-          plAppendedNotice: 'Added {n} item(s) to current playlist.',
-          plStopAfterSet: 'Playback will stop after "{name}".',
-          plStopAfterCleared: 'Stop-after-track cleared.',
-          plStoppedAfterNotice: 'Playback stopped after "{name}".',
-          plUpNextAdded: 'Queued "{name}" to play next.',
-          plCopiedName: 'Copied "{name}".',
-          savedCtxOpen: 'Open / Play Playlist',
-          savedCtxRename: 'Rename Playlist',
-          savedCtxDelete: 'Delete Saved Playlist',
-          savedDeletedNotice: 'Deleted saved playlist "{name}".',
-          savedRestoredNotice: 'Restored saved playlist "{name}".',
-          savedRenamedNotice: 'Renamed playlist to "{name}".',
-          savedFilesMissing: 'Could not find the files for "{name}" on disk (they may have been moved or deleted).',
-          savedUpdatedNotice: 'Saved "{name}" ({n} items).',
-          savedDragHint: 'Drag to reorder',
-          cmdCast: 'Cast to TV / Screen...',
-          scCast: 'Cast to TV / Smart Screen',
-          scReorder: 'Move focused playlist track up / down',
-          scRemoveTrack: 'Remove focused track from playlist',
-          castModalTitle: 'Cast to TV / Smart Screen',
-          castDlnaHeading: 'Smart TVs on Local Wi-Fi (DLNA / UPnP)',
-          castScan: 'Scan Network',
-          castScanning: 'Scanning Wi-Fi...',
-          castScanningHint: 'Click "Scan Network" to discover Samsung, LG, Sony, Android TV, Xbox, or DLNA screens on the same Wi-Fi.',
-          castNoneFound: 'No DLNA Smart TVs responded yet. Make sure your TV and PC are on the same Wi-Fi, or use Wi-Fi TV Browser Stream / Windows Cast below.',
-          castDesktopOnly: 'Automatic DLNA TV discovery and LAN streaming require the همزة Windows desktop app.',
-          castBtnSend: 'Cast Here',
-          castBtnConnected: 'Casting',
-          castLanHeading: 'Wi-Fi TV Browser & Phone Stream',
-          castStartLan: 'Start Wi-Fi Stream',
-          castStopLan: 'Stop Stream',
-          castLanDesc: 'Streams your local video & subtitles directly over home Wi-Fi. Open this link in any Smart TV browser or phone on the same Wi-Fi.',
-          castCopyUrl: 'Copy',
-          castUrlCopied: 'Cast link copied! Open it on your Smart TV or phone.',
-          castWirelessHeading: 'Wireless Display & Browser Cast',
-          castWinMiracast: 'Windows Cast (Miracast)',
-          castBrowserRemote: 'Browser / Chromecast',
-          castPlay: 'Play',
-          castPause: 'Pause',
-          castStop: 'Stop',
-          castNoTrack: 'Load a video or audio track first before casting.',
-          castSentNotice: 'Now casting "{title}" to {device}.',
-          castFailedNotice: 'Could not cast to {device}: {err}',
-          castBrowserUnsupported: 'Direct browser Chromecast is not available here. Use DLNA Smart TV, Wi-Fi Stream, or Windows Cast instead.'
-        },
-        ar: {
-          dropTitle: 'أفلت ملفات الصوت أو الفيديو أو المجلد أو قائمة التشغيل هنا',
-          dropSub: 'ملفات الصوت والفيديو والترجمة (.SRT / .VTT) وقوائم التشغيل (.XSPF / .M3U8 / .PLS)',
-          menuOverflow: 'القوائم',
-          menuMedia: 'الوسائط',
-          menuPlayback: 'التشغيل',
-          menuAudio: 'الصوت',
-          menuVideo: 'الفيديو',
-          menuView: 'العرض',
-          menuHelp: 'مساعدة',
-          cmdOpenFolder: 'فتح مجلد...',
-          cmdOpenFiles: 'فتح ملفات...',
-          cmdResume: 'استئناف آخر جلسة',
-          cmdSaveToLibrary: 'حفظ القائمة في المكتبة...',
-          cmdImportPl: 'استيراد قائمة تشغيل (.xspf / .m3u8 / .pls)',
-          headingExport: 'تصدير قائمة التشغيل الحالية',
-          cmdExportXspf: 'تصدير بصيغة .XSPF (VLC)',
-          cmdExportM3u8: 'تصدير بصيغة .M3U8',
-          cmdExportPls: 'تصدير بصيغة .PLS',
-          cmdClearQueue: 'مسح القائمة الحالية',
-          cmdPlayPause: 'تشغيل / إيقاف مؤقت',
-          cmdPrev: 'الملف السابق',
-          cmdNext: 'الملف التالي',
-          cmdShuffle: 'تشغيل عشوائي',
-          cmdRepeat: 'تبديل وضع التكرار',
-          cmdAbLoop: 'تكرار مقطع (A–B)',
-          cmdAddBookmark: 'حفظ علامة زمنية',
-          headingSpeed: 'سرعة التشغيل',
-          speedNormal: '1.0x (عادي)',
-          headingSleep: 'مؤقت النوم',
-          sleepOff: 'إيقاف',
-          sleep15: '15 دقيقة',
-          sleep30: '30 دقيقة',
-          sleep60: '60 دقيقة',
-          sleepTrack: 'عند نهاية الملف الحالي',
-          cmdEq: 'معادل الصوت (5 نطاقات)',
-          cmdMute: 'كتم / إعادة الصوت',
-          headingEqPresets: 'إعدادات المعادل الجاهزة',
-          eqFlat: 'متوازن',
-          eqBass: 'جهير عميق',
-          eqVocal: 'وضوح الصوت',
-          eqVocalShort: 'صوتي',
-          eqAcoustic: 'أكوستيك',
-          eqNight: 'الوضع الليلي',
-          eqNightShort: 'ليلي',
-          eqCinema: 'سينمائي',
-          eqBoost: 'تضخيم',
-          btnReset: 'إعادة ضبط',
-          cmdToggleVideoView: 'التبديل بين عرض الفيديو والصوت فقط',
-          cmdLoadSubs: 'إضافة ملف ترجمة (.srt / .vtt)...',
-          cmdToggleSubs: 'إظهار / إخفاء الترجمة',
-          cmdPip: 'صورة داخل صورة',
-          cmdFullscreen: 'ملء الشاشة',
-          cmdToggleTheme: 'التبديل بين الوضع الفاتح والداكن',
-          cmdToggleLang: 'تغيير اللغة (EN / عربي)',
-          cmdToggleSidebar: 'إظهار / إخفاء القائمة الجانبية',
-          cmdSavedLibrary: 'مكتبة القوائم المحفوظة',
-          cmdPinWindow: 'تثبيت النافذة بالأعلى',
-          cmdCheckUpdates: 'البحث عن تحديثات...',
-          cmdShortcuts: 'اختصارات لوحة المفاتيح',
-          btnOpenFolder: 'فتح مجلد',
-          btnOpenFiles: 'فتح ملفات',
-          resumeReady: 'جلسة محفوظة جاهزة للاستئناف',
-          btnResumeLast: 'استئناف آخر جلسة',
-          btnAudioView: 'وضع الصوت',
-          btnFull: 'ملء الشاشة',
-          btnExitFull: 'خروج',
-          stageEmptyTitle: 'افتح مجلدا أو اسحب ملفات الصوت والفيديو هنا',
-          stageEmptySub: 'يدعم جميع صيغ الصوت والفيديو والترجمة وقوائم التشغيل (.xspf / .m3u8 / .pls)',
-          stageEmptyTitleMobile: 'اختر ملفات الصوت أو الفيديو للتشغيل',
-          stageEmptySubMobile: 'افتح الملفات من هاتفك أو امسح مكتبة الوسائط على الجهاز',
-          speedNotice: 'السرعة: {rate}',
-          orientLockedNotice: 'تم قفل اتجاه الشاشة',
-          orientUnlockedNotice: 'تم فتح دوران الشاشة التلقائي',
-          btnShowVideo: 'العودة إلى عرض الفيديو',
-          cmdSplitToggle: 'تقسيم الشاشة',
-          cmdSplitOpenTwo: 'فتح ملفين جنبًا إلى جنب…',
-          splitOnlyTwoFiles: 'اختر ملفين على الأقل لعرضهما جنبًا إلى جنب.',
-          splitOpenWebHint: 'اختر ملفين أو أكثر — الملف الثاني يُفتح في الجانب الآخر.',
-          vizSpectrum: 'طيف متماثل',
-          vizSilk: 'موجة حريرية',
-          vizHalo: 'هالة صوتية',
-          vizStereo: 'أعمدة ستيريو',
-          vizLed: 'أعمدة استوديو',
-          vizHeat: 'خريطة حرارية',
-          vizRipple: 'تموّجات الإيقاع',
-          vizOff: 'إيقاف',
-          vizStyleTitle: 'شكل المرئيات',
-          vizPaletteTitle: 'الألوان',
-          vizPalTheme: 'حسب الثيم',
-          vizPalAurora: 'شفق',
-          vizPalSunset: 'غروب',
-          vizPalOcean: 'محيط',
-          vizPalMono: 'أحادي',
-          vizSensitivityLabel: 'الحساسية',
-          vizShowLogo: 'إظهار الشعار في المنتصف',
-          tabQueue: 'قائمة التشغيل',
-          tabSaved: 'القوائم المحفوظة',
-          tabSavedShort: 'المحفوظة',
-          resumeFilesMissing: 'تعذّر العثور على ملفات الجلسة السابقة على القرص. ربما تم نقلها أو حذفها.',
-          currentQueue: 'قائمة التشغيل الحالية',
-          btnSavePl: '+ حفظ القائمة',
-          btnClear: 'مسح',
-          btnSaveConfirm: 'حفظ',
-          filterAll: 'الكل',
-          filterAudio: 'صوت',
-          filterVideo: 'فيديو',
-          filterStarred: 'المفضلة',
-          emptyTitle: 'لا توجد ملفات محملة بعد',
-          emptyDesc: 'افتح مجلدا أو اختر ملفات صوت وفيديو أو قوائم تشغيل، أو اسحبها مباشرة إلى النافذة.',
-          emptyDescMobile: 'اضغط «فتح ملفات» لاختيار الصوت أو الفيديو أو قوائم التشغيل من هاتفك.',
-          savedSubtitle: 'كل قائمة تحتفظ بآخر ملف وثانية توقفت عندها',
-          btnImport: 'استيراد',
-          nothingPlaying: 'لا يوجد ملف قيد التشغيل',
-          idle: 'في وضع الاستعداد',
-          searchPlaceholder: 'ابحث داخل القائمة...',
-          playlistNamePlaceholder: 'اسم قائمة التشغيل...',
-          scPlay: 'تشغيل / إيقاف مؤقت',
-          scSeek: 'تقديم أو ترجيع 5 ثوان',
-          scVol: 'رفع أو خفض الصوت 5%',
-          scMute: 'كتم / إعادة الصوت',
-          scFull: 'ملء الشاشة للفيديو',
-          scPip: 'صورة داخل صورة',
-          scAb: 'تكرار مقطع A–B',
-          scBookmark: 'حفظ علامة زمنية',
-          scStar: 'إضافة الملف الحالي للمفضلة',
-          scOpen: 'فتح مجلد محلي',
-          scSavePl: 'حفظ القائمة في المكتبة',
-          itemsWord: 'عنصر',
-          audioWord: 'صوت',
-          videoWord: 'فيديو',
-          showingWord: 'عرض',
-          ofWord: 'من',
-          kindVideo: 'فيديو',
-          kindAudio: 'صوت',
-          savedEmptyHtml: 'لا توجد قوائم تشغيل محفوظة بعد.<br/>افتح مجلدا واضغط على <strong>+ حفظ القائمة</strong> لإضافتها إلى مكتبتك.',
-          resumePrefix: 'استئناف',
-          readyFromStart: 'جاهزة للتشغيل من البداية',
-          deleteWord: 'حذف',
-          sortType: 'النوع',
-          repeatOff: 'التكرار: متوقف',
-          repeatAll: 'التكرار: الكل',
-          repeatOne: 'التكرار: ملف واحد',
-          reselectHint: 'أعد اختيار المجلد للاستئناف',
-          updateChecking: 'جار البحث عن تحديثات جديدة...',
-          updateAvailable: 'يتوفر تحديث جديد (v{v}) جاهز للتحميل.',
-          updateDownloading: 'جار تحميل التحديث... {p}%',
-          updateDownloaded: 'تم تحميل التحديث (v{v}) — أعد التشغيل للتثبيت.',
-          updateLatest: 'أنت تستخدم أحدث إصدار من همزة بالفعل.',
-          updateDevHint: 'تعمل التحديثات التلقائية داخل نسخة برنامج ويندوز المثبتة.',
-          updatePreviewHint: 'دي نسخة معاينة جنب النسخة الأساسية: التحديثات مقفولة، فمش ممكن تستبدل همزة المثبتة عندك.',
-          updateBtnDownload: 'تحميل التحديث',
-          updateBtnLater: 'لاحقاً',
-          updateLaterLabel: 'إخفاء هذا التحديث حتى الإصدار التالي',
-          updateBtnRestart: 'إعادة التشغيل والتثبيت',
-          updateError: 'تعذر البحث عن التحديثات حاليا.',
-          cmdNewWindow: 'فتح نافذة جديدة',
-          cmdAudioOutput: 'مخرج الصوت (سماعة / هاند فري)...',
-          outputTitle: 'قناة إخراج الصوت',
-          outputSub: 'مستقلة لهذه النافذة أو التبويب فقط',
-          outputDefault: 'مخرج الصوت الافتراضي للنظام',
-          outputUnlock: 'اختيار أو إظهار أسماء السماعات...',
-          outputUnsupported: 'تغيير مخرج الصوت يتطلب متصفح كروم أو إيدج أو برنامج ويندوز.',
-          outputSwitched: 'تم تحويل صوت هذه النافذة إلى: {name}',
-          outputFailed: 'تعذر تحويل مخرج الصوت لهذا الجهاز.',
-          outputNoExtra: 'لم يتم العثور على مخارج صوت إضافية.',
-          newWindowBrowserHint: 'في المتصفح افتح تبويبا جديدا من البرنامج واختر مخرج صوت مختلفا له.',
-          cmdNewTab: 'تبويب جديد',
-          scNewTab: 'فتح تبويب جديد',
-          scCloseTab: 'إغلاق التبويب الحالي',
-          scSwitchTab: 'التبديل إلى التبويب التالي',
-          cmdSubStyle: 'تنسيق وخط الترجمة...',
-          subModalTitle: 'إعدادات خط وشكل الترجمة',
-          subFontFamily: 'نوع الخط (الخطوط المثبتة على الجهاز)',
-          subLoadSysFonts: 'جلب خطوط الجهاز',
-          subFontSearchPlaceholder: 'ابحث أو اكتب اسم أي خط مثبت...',
-          subTypography: 'الخط واللون والحدود',
-          subFontSize: 'حجم الخط',
-          subFontWeight: 'سُمك وشكل الخط',
-          subWeightNormal: 'عادي (400)',
-          subWeightSemi: 'متوسط (600)',
-          subWeightBold: 'عريض (700)',
-          subWeightExtra: 'عريض جدا (800)',
-          subItalic: 'مائل',
-          subTextColor: 'لون النص',
-          subOutline: 'حدود النص الخارجية',
-          subBgBox: 'الخلفية والإطار والموضع',
-          subBgColor: 'لون وشفافية الخلفية',
-          subBorder: 'إطار خلفية الترجمة',
-          subRadius: 'استدارة الحواف',
-          subShadow: 'ظل النص',
-          subPosition: 'المسافة من أسفل الشاشة',
-          subReset: 'استعادة الافتراضي',
-          subDone: 'تم',
-          subPreviewSample: 'معاينة مباشرة لشكل وخط الترجمة\nهمزة — Subtitle Live Preview',
-          menuSubtitles: 'الترجمة',
-          headingSubSync: 'تقديم وتأخير الترجمة',
-          cmdSubEarlier: 'تقديم الترجمة (-0.25 ثانية)',
-          cmdSubLater: 'تأخير الترجمة (+0.25 ثانية)',
-          cmdSubSyncReset: 'إعادة ضبط التوقيت (0.0 ثانية)',
-          scSubSync: 'تقديم أو تأخير الترجمة',
-          subSyncHint: 'اختصار سريع: G للتقديم / H للتأخير',
-          subSyncNotice: 'توقيت الترجمة: {offset}',
-          subAutoLoaded: 'تم ربط الترجمة تلقائيا: {name}',
-          cmdPrevFrame: 'الإطار السابق',
-          cmdNextFrame: 'الإطار التالي',
-          cmdSnapshot: 'التقاط صورة من الفيديو',
-          headingAspect: 'نسبة العرض إلى الارتفاع',
-          aspectDefault: 'الافتراضي',
-          aspectFill: 'ملء وتمديد الشاشة',
-          headingZoom: 'التكبير والتصغير',
-          zoomQuarter: 'ربع الحجم (0.25x)',
-          zoomHalf: 'نصف الحجم (0.5x)',
-          zoomOriginal: 'الحجم الأصلي (1:1)',
-          zoomLarge: 'تكبير متوسط (1.5x)',
-          zoomDouble: 'ضعف الحجم (2.0x)',
-          headingCrop: 'قص الحواف',
-          cropDefault: 'بدون قص (الافتراضي)',
-          cropFill: 'ملء الشاشة بدون حواف',
-          cmdResetVideo: 'إعادة ضبط أبعاد الفيديو',
-          scFrameStep: 'ترجيع أو تقديم إطار واحد',
-          scSnapshot: 'التقاط صورة من الفيديو',
-          snapshotSaved: 'تم حفظ الصورة: {name}',
-          snapshotFailed: 'تعذر التقاط صورة من الفيديو.',
-          snapshotNoVideo: 'شغّل فيديو أولاً لالتقاط صورة.',
-          aspectChanged: 'نسبة العرض: {val}',
-          zoomChanged: 'التكبير: {val}',
-          cropChanged: 'قص الحواف: {val}',
-          videoResetNotice: 'تمت إعادة ضبط أبعاد وتكبير وقص الفيديو للافتراضي.',
-          btnUndo: 'تراجع',
-          sortCustom: 'يدوي',
-          sortDuration: 'المدة',
-          watchedWord: 'تمت مشاهدته',
-          upNextBadge: 'التالي #{n}',
-          stopAfterBadge: 'إيقاف بعده',
-          plAppendFiles: 'إضافة ملفات للقائمة الحالية...',
-          plAppendFolder: 'إضافة مجلد للقائمة الحالية...',
-          plShuffleOrder: 'خلط ترتيب القائمة نهائياً',
-          plRemoveDupes: 'حذف العناصر المكررة',
-          plRemoveWatched: 'حذف ما تمت مشاهدته',
-          plClearUpNext: 'مسح قائمة التشغيل التالي',
-          plCtxPlay: 'تشغيل الآن',
-          plCtxPlayNext: 'تشغيل كالتالي فوراً',
-          plCtxRemoveUpNext: 'إزالة من التشغيل التالي',
-          plCtxStopAfter: 'إيقاف التشغيل بعد هذا الملف',
-          plCtxClearStopAfter: 'إلغاء الإيقاف بعد هذا الملف',
-          plCtxMoveTop: 'نقل إلى أعلى القائمة',
-          plCtxMoveUp: 'تحريك لأعلى',
-          plCtxMoveDown: 'تحريك لأسفل',
-          plCtxMoveBottom: 'نقل إلى أسفل القائمة',
-          plCtxStar: 'إضافة للمفضلة',
-          plCtxUnstar: 'إزالة من المفضلة',
-          plCtxWatched: 'تحديد كتمت مشاهدته',
-          plCtxUnwatched: 'تحديد كغير مشاهد',
-          plCtxResetProg: 'إعادة موضع الاستكمال للبداية',
-          plCtxCopyName: 'نسخ اسم الملف',
-          plCtxRemove: 'حذف من قائمة التشغيل',
-          plRemovedNotice: 'تم حذف "{name}" من قائمة التشغيل.',
-          plRestoredNotice: 'تمت استعادة "{name}" إلى قائمة التشغيل.',
-          plDupesRemoved: 'تم حذف {n} عنصر مكرر من القائمة.',
-          plNoDupes: 'لا توجد عناصر مكررة في القائمة.',
-          plWatchedRemoved: 'تم حذف {n} عنصر تمت مشاهدته.',
-          plNoWatched: 'لا توجد عناصر محددة كمشاهدة لحذفها.',
-          plShuffledNotice: 'تم خلط ترتيب عناصر قائمة التشغيل.',
-          plAppendedNotice: 'تمت إضافة {n} عنصر إلى القائمة الحالية.',
-          plStopAfterSet: 'سيتوقف التشغيل تلقائياً بعد "{name}".',
-          plStopAfterCleared: 'تم إلغاء الإيقاف بعد المقطع.',
-          plStoppedAfterNotice: 'توقف التشغيل تلقائياً بعد انتهاء "{name}".',
-          plUpNextAdded: 'تمت جدولة "{name}" ليعمل تالياً.',
-          plCopiedName: 'تم نسخ الاسم "{name}".',
-          savedCtxOpen: 'فتح وتشغيل القائمة',
-          savedCtxRename: 'إعادة تسمية القائمة',
-          savedCtxDelete: 'حذف القائمة المحفوظة',
-          savedDeletedNotice: 'تم حذف القائمة المحفوظة "{name}".',
-          savedRestoredNotice: 'تمت استعادة القائمة المحفوظة "{name}".',
-          savedRenamedNotice: 'تم تغيير اسم القائمة إلى "{name}".',
-          savedFilesMissing: 'تعذر العثور على ملفات القائمة "{name}" على الجهاز (ربما تم نقلها أو حذفها).',
-          savedUpdatedNotice: 'تم حفظ "{name}" ({n} عنصر).',
-          savedDragHint: 'اسحب لإعادة الترتيب',
-          cmdCast: 'بث إلى الشاشة / التلفاز...',
-          scCast: 'البث إلى الشاشة أو التلفاز الذكي',
-          scReorder: 'تحريك العنصر المحدد لأعلى أو لأسفل',
-          scRemoveTrack: 'حذف العنصر المحدد من القائمة',
-          castModalTitle: 'البث إلى التلفاز / الشاشة الذكية',
-          castDlnaHeading: 'الشاشات الذكية على نفس الشبكة',
-          castScan: 'بحث في الشبكة',
-          castScanning: 'جاري البحث عن الشاشات...',
-          castScanningHint: 'اضغط "بحث في الشبكة" لاكتشاف شاشات التلفاز الذكية المتصلة بنفس شبكة الواي فاي.',
-          castNoneFound: 'لم يتم العثور على شاشات متصلة حالياً. تأكد من اتصال التلفاز والكمبيوتر بنفس الشبكة أو استخدم البث عبر رابط الشبكة أو البث اللاسلكي بالأسفل.',
-          castDesktopOnly: 'الاكتشاف التلقائي للشاشات والبث المحلي يتطلب تشغيل تطبيق سطح المكتب على ويندوز.',
-          castBtnSend: 'بث الآن',
-          castBtnConnected: 'جاري البث',
-          castLanHeading: 'البث المباشر لمتصفح التلفاز أو الهاتف',
-          castStartLan: 'تشغيل بث الشبكة',
-          castStopLan: 'إيقاف البث',
-          castLanDesc: 'يبث الفيديو والترجمة مباشرة عبر شبكة الواي فاي المنزلية. افتح الرابط التالي في متصفح التلفاز أو الهاتف على نفس الشبكة.',
-          castCopyUrl: 'نسخ الرابط',
-          castUrlCopied: 'تم نسخ رابط البث! افتحه في التلفاز الذكي أو الهاتف.',
-          castWirelessHeading: 'البث اللاسلكي للشاشة والمتصفح',
-          castWinMiracast: 'بث شاشة ويندوز اللاسلكي',
-          castBrowserRemote: 'بث المتصفح / كروم كاست',
-          castPlay: 'تشغيل',
-          castPause: 'إيقاف مؤقت',
-          castStop: 'إيقاف',
-          castNoTrack: 'قم بتشغيل فيديو أو ملف صوتي أولاً قبل بدء البث.',
-          castSentNotice: 'جاري بث "{title}" على {device}.',
-          castFailedNotice: 'تعذر البث إلى {device}: {err}',
-          castBrowserUnsupported: 'بث المتصفح غير مدعوم هنا، استخدم اكتشاف الشاشات أو بث الواي فاي أو بث ويندوز اللاسلكي.',
-          cmdThemes: 'أشكال الثيمات (17)...',
-          themesBtnTitle: 'معرض الثيمات (17 شكلاً)',
-          themesModalTitle: 'معرض الثيمات (17 شكلاً)',
-          themesModalSub: 'استكشف 17 عالماً بصرياً منتقى: الفصول الأربعة والألعاب الكلاسيكية والخامات الإبداعية والواجهات القديمة والحضارة المصرية القديمة، مع الوضعين الداكن والفاتح.',
-          modeDark: 'داكن',
-          modeLight: 'فاتح',
-          setSkinLabel: 'شكل وتصميم الواجهة',
-          setSkinBtn: 'اختيار شكل الثيم (17)...',
-          skinAppliedNotice: 'تم تفعيل الثيم: {name}'
-        }
-      };
-
       function t(key, vars = {}) {
         const dict = I18N[state.lang] || I18N.en;
         let str = dict[key] ?? I18N.en[key] ?? key;
@@ -1197,7 +563,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       let themeMotionController = null;
       function syncThemeMotionButton(){if(!el.themeMotionToggleBtn)return;const on=state.themeMotionEnabled!==false;el.themeMotionToggleBtn.textContent=state.lang==='ar'?(on?'الحركة: مفعلة':'الحركة: متوقفة'):(on?'Motion: On':'Motion: Off');el.themeMotionToggleBtn.setAttribute('aria-pressed',String(on))}
-      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement,{mount:document.querySelector('.media-stage')||document.querySelector('#mediaStage')});themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('aaz-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
+      function applyThemeMotion(enabled,persist=true,broadcast=true){state.themeMotionEnabled=sanitizeThemeMotion(enabled);if(!themeMotionController)themeMotionController=createThemeMotionController(document.documentElement,{mount:document.querySelector('.media-stage')||document.querySelector('#mediaStage')});themeMotionController.setTheme(state.skin);themeMotionController.setEnabled(state.themeMotionEnabled);syncThemeMotionButton();if(persist){try{localStorage.setItem(MOTION_STORAGE_KEY,state.themeMotionEnabled?'on':'off')}catch(err){errorHandler.log('storage.themeMotion',err)}}if(broadcast)postToShell('hamza-sync-prefs',{themeMotionEnabled:state.themeMotionEnabled})}
       function syncStageMotion(){const playing=Boolean(el.media&&!el.media.paused&&!el.media.ended);themeMotionController?.setPlaying?.(playing);const disc=document.getElementById('stageDisc');if(disc)disc.classList.toggle('is-playing',playing)}
       function syncActiveSkinReadout() {
         const meta = getSkinMeta(state.skin);
@@ -1228,7 +594,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           miniTop.className = 'theme-mini-top';
           const miniTitle = document.createElement('span');
           miniTitle.className = 'theme-mini-title';
-          miniTitle.textContent = 'همزة';
+          miniTitle.textContent = 'همزة بلاير';
           const miniDots = document.createElement('span');
           miniDots.className = 'theme-mini-dots';
           miniDots.append(
@@ -1349,7 +715,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
         if (broadcast) {
-          postToShell('aaz-sync-prefs', { skin: state.skin });
+          postToShell('hamza-sync-prefs', { skin: state.skin });
         }
         syncActiveSkinReadout();
         syncAndroidSystemBars();
@@ -1360,8 +726,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             card.setAttribute('aria-selected', String(active));
           });
         }
-        if (AudioStudio && el.audioStage && !el.audioStage.hidden) {
-          if (el.media.paused) AudioStudio.renderIdleFrame();
+        if (AudioMixer && el.audioStage && !el.audioStage.hidden) {
+          if (el.media.paused) AudioMixer.renderIdleFrame();
         }
       }
 
@@ -1378,23 +744,23 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         syncAndroidSystemBars();
         if (persist) {
           try {
-            localStorage.setItem('aaz_theme', state.theme);
+            localStorage.setItem('hamza_theme', state.theme);
           } catch (err) {
             errorHandler.log('storage.theme', err);
           }
         }
         if (broadcast) {
-          postToShell('aaz-sync-prefs', { theme: state.theme });
+          postToShell('hamza-sync-prefs', { theme: state.theme });
         }
-        if (AudioStudio && el.audioStage && !el.audioStage.hidden) {
-          if (el.media.paused) AudioStudio.renderIdleFrame();
+        if (AudioMixer && el.audioStage && !el.audioStage.hidden) {
+          if (el.media.paused) AudioMixer.renderIdleFrame();
         }
       }
 
       function applyLanguage(lang, persist = true, broadcast = true) {
         state.lang = lang === 'ar' ? 'ar' : 'en';
         const isAr = state.lang === 'ar';
-        document.dispatchEvent(new CustomEvent('aaz-lang-changed', { detail: { lang: state.lang } }));
+        document.dispatchEvent(new CustomEvent('hamza-lang-changed', { detail: { lang: state.lang } }));
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';
 
@@ -1415,13 +781,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if (persist) {
           try {
-            localStorage.setItem('aaz_lang', state.lang);
+            localStorage.setItem('hamza_lang', state.lang);
           } catch (err) {
             errorHandler.log('storage.lang', err);
           }
         }
         if (broadcast) {
-          postToShell('aaz-sync-prefs', { lang: state.lang });
+          postToShell('hamza-sync-prefs', { lang: state.lang });
         }
 
         // Refresh dynamic strings immediately
@@ -1479,13 +845,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         syncVizPickerUI();
         if (persist) {
           try {
-            localStorage.setItem('aaz_viz_mode', mode);
+            localStorage.setItem('hamza_viz_mode', mode);
           } catch (err) {
             errorHandler.log('storage.vizMode', err);
           }
         }
-        if (AudioStudio.viz) AudioStudio.viz.setMode(mode);
-        else if (el.media.paused || el.media.ended) AudioStudio.renderIdleFrame();
+        if (AudioMixer.viz) AudioMixer.viz.setMode(mode);
+        else if (el.media.paused || el.media.ended) AudioMixer.renderIdleFrame();
       }
 
       /** 'V' shortcut: next visualizer style (skips "off"), announced as a short toast. */
@@ -1501,12 +867,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         syncVizPickerUI();
         if (persist) {
           try {
-            localStorage.setItem('aaz_viz_prefs', JSON.stringify(state.vizPrefs));
+            localStorage.setItem('hamza_viz_prefs', JSON.stringify(state.vizPrefs));
           } catch (err) {
             errorHandler.log('storage.vizPrefs', err);
           }
         }
-        if (AudioStudio.viz) AudioStudio.viz.setPrefs(state.vizPrefs);
+        if (AudioMixer.viz) AudioMixer.viz.setPrefs(state.vizPrefs);
       }
 
       function setVizPopoverOpen(open) {
@@ -1516,9 +882,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       /* =======================================================================
-         4. Web Audio Studio Engine (5-Band EQ + Preamp + 4-Mode Studio Visualizer)
+         4. Web Audio Player Engine (5-Band EQ + Preamp + 4-Mode Player Visualizer)
          ======================================================================= */
-      const AudioStudio = {
+      const channels = mountChannels(el.eqDrawer, () => {
+        if (AudioMixer.initialized) AudioMixer.routeChannels?.(channels.settings);
+        else if (channelsActive(channels.settings)) AudioMixer.ensureInit(true);
+        updateEQUI();
+      }, (name, err) => errorHandler.log(name, err));
+
+      const AudioMixer = {
         ctx: null,
         source: null,
         filters: [],
@@ -1540,6 +912,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         unlockListenerBound: false,
 
         hasActiveDSP() {
+          if (channelsActive(channels.settings)) return true;
           if (state.preampGain > 1.001) return true;
           if (Number.isFinite(state.volume) && state.volume > 1) return true;
           return Array.isArray(state.eqGains) && state.eqGains.some((g) => Math.abs(Number(g) || 0) > 0.05);
@@ -1641,7 +1014,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                   node = f;
                 }
                 node.connect(this.preamp);
-                this.preamp.connect(this.overdrive);
+                try {
+                  this.routeChannels = channelGraph(this.ctx, this.preamp, this.overdrive, el.media, channels.settings);
+                } catch (err) {
+                  errorHandler.log('audio.channelGraph', err);
+                  this.preamp.disconnect();
+                  this.preamp.connect(this.overdrive);
+                }
                 this.overdrive.connect(this.analyser);
                 this.analyser.connect(this.ctx.destination);
 
@@ -1963,6 +1342,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         showToast: (msg, kind) => showNotice(msg, kind === 'error'),
         getLang: () => state.lang,
       });
+      useErrorHandler(errorHandler);
 
       /* -----------------------------------------------------------------------
          Playback engines: the HTML element (default) or the native Media3 player (Android, opt-in build).
@@ -2095,37 +1475,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (mimeType.startsWith('audio/')) return { kind: 'audio', ext: (ext || 'AUDIO').toUpperCase() };
         }
         return null;
-      }
-
-      function escapeXml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&apos;');
-      }
-
-      function srtToWebVtt(rawText) {
-        return convertSrtToWebVtt(rawText, 0);
-      }
-
-      function formatTime(seconds) {
-        if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
-        const total = Math.floor(seconds);
-        const hrs = Math.floor(total / 3600);
-        const mins = Math.floor((total % 3600) / 60);
-        const secs = total % 60;
-        const mm = String(mins).padStart(2, '0');
-        const ss = String(secs).padStart(2, '0');
-        return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
-      }
-
-      function formatBytes(bytes) {
-        if (!Number.isFinite(bytes) || bytes <= 0) return '';
-        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-        if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-        return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
       }
 
       function setRangeFill(inputEl, ratio) {
@@ -2367,15 +1716,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
 
-        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة on Windows to open file paths directly).`);
+        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة بلاير on Windows to open file paths directly).`);
       }
 
       /* =======================================================================
          7. Built-In Saved Playlists Library (Exact Snapshots, Reorder & Delete)
          ======================================================================= */
-      function normalizeFsPath(p) {
-        return String(p || '').trim().replace(/\//g, '\\').toLowerCase();
-      }
+      function normalizeFsPath(p){ return pathKey(p); }
 
       function buildSavedTrackMeta(tr) {
         return {
@@ -2405,6 +1752,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function applyTracksSnapshotToSavedEntry(pl, tracks) {
         if (!pl || !Array.isArray(tracks)) return;
         const paths = tracks.map((tr) => tr.fullPath).filter(Boolean);
+        const oldPaths=new Set(pl.nativeFilePaths||[]);
+        const added=paths.filter(p=>!oldPaths.has(p));
+        if(added.length)void keepPlaylistFiles(added);
         pl.trackKeys = tracks.map((tr) => tr.key);
         pl.trackMeta = tracks.map(buildSavedTrackMeta);
         pl.nativeFilePaths = paths;
@@ -2418,6 +1768,22 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
+      async function keepPlaylistFiles(paths){
+        if(!desktopBridge||!paths.length)return;
+        const core=(window.__TAURI__||window.parent.__TAURI__)?.core;
+        if(!core)return;
+        try{
+          for(let i=0;i<paths.length;i+=900){
+            if(await core.invoke('player_save_access',{paths:paths.slice(i,i+900)})===false){
+              showInfo(state.lang==='ar'?'قد تحتاج لاختيار المجلد مرة أخرى. راجع أذونات القوائم في إعدادات الخصوصية.':'You may need to locate the folder again. Check saved playlist access in Privacy.');
+              return;
+            }
+          }
+        }catch(e){
+          errorHandler.log('savedPlaylist.permissions',e);
+          showInfo(state.lang==='ar'?'تعذر حفظ إذن فتح ملفات القائمة.':'Could not remember file access for this playlist.');
+        }
+      }
       async function saveCurrentQueueToLibrary(customName) {
         if (state.allTracks.length === 0) {
           showNotice('Load a folder or files first before saving a playlist.', true);
@@ -2475,6 +1841,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.savePlBar.hidden = true;
         el.savePlNameInput.value = '';
         showNotice(t('savedUpdatedNotice', { name, n: tracks.length }));
+        await keepPlaylistFiles(nativeFilePaths);
       }
 
       function applySavedPlaylistOrder(tracks, savedKeys, strictFilter = false) {
@@ -2501,68 +1868,60 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           ? pl.nativeFilePaths.filter(Boolean)
           : (Array.isArray(pl.trackMeta) ? pl.trackMeta.map((m) => m && m.fullPath).filter(Boolean) : []);
 
-        if (desktopBridge && exactFilePaths.length > 0) {
-          const res = await desktopBridge.inspectPaths(exactFilePaths);
-          if (seq !== savedPlaylistOpenSeq) return;
-          if (res && res.entries?.length) {
-            const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
-            const byNormPath = new Map();
-            for (const tr of rawTracks) {
-              if (tr.fullPath) byNormPath.set(normalizeFsPath(tr.fullPath), tr);
-            }
-            const metaByNormPath = new Map();
-            if (Array.isArray(pl.trackMeta)) {
-              for (const m of pl.trackMeta) {
-                if (m && m.fullPath) metaByNormPath.set(normalizeFsPath(m.fullPath), m);
-              }
-            }
-
-            const orderedTracks = [];
-            const usedKeys = new Set();
-            const seenPaths = new Set();
-            for (const fp of exactFilePaths) {
-              const norm = normalizeFsPath(fp);
-              if (!norm || seenPaths.has(norm)) continue;
-              const found = byNormPath.get(norm);
-              if (!found) continue;
-              seenPaths.add(norm);
-              const meta = metaByNormPath.get(norm);
-              let finalKey = (meta && meta.key) ? meta.key : found.key;
-              if (usedKeys.has(finalKey)) {
-                let suffix = 2;
-                while (usedKeys.has(`${finalKey} (${suffix})`)) suffix++;
-                finalKey = `${finalKey} (${suffix})`;
-              }
-              usedKeys.add(finalKey);
-              orderedTracks.push({
-                ...found,
-                key: finalKey,
-                displayName: (meta && meta.displayName) ? meta.displayName : found.displayName,
-                folderPath: (meta && meta.folderPath) ? meta.folderPath : found.folderPath,
-                duration: found.duration || (meta && meta.duration) || null
+        if(desktopBridge && (exactFilePaths.length || (!pl.nativeFolderPath && pl.trackMeta?.length))){
+          try{
+            const {rows,missing}=await resolveSaved(pl,desktopBridge,async n=>seq===savedPlaylistOpenSeq&&await ask(state.lang==='ar'?
+              'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?',state.lang==='ar'?'اختيار المجلد':'Locate folder'));
+            if(seq!==savedPlaylistOpenSeq)return;
+            if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
+            const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
+            // Persist successfully relinked items even when other drives are offline.
+            await keepPlaylistFiles(rows.map(row=>row.fullPath));
+            if(seq!==savedPlaylistOpenSeq)return;
+            if(rows.some(row=>pathKey(pl.trackMeta?.[row.savedIndex]?.fullPath||exactFilePaths[row.savedIndex])!==pathKey(row.fullPath))){
+              storageManager.update(latest=>{
+                const saved=latest.savedPlaylists?.find(p=>p.id===pl.id);
+                if(!saved)return latest;
+                const paths=[...(saved.nativeFilePaths||[])];
+                const meta=saved.trackMeta||[];
+                if(Math.max(paths.length,meta.length)!==rows.length+missing)return latest;
+                for(const row of rows){
+                  const index=row.savedIndex;
+                  const previous=meta[index];
+                  if(pathKey(paths[index]||previous?.fullPath)!==pathKey(exactFilePaths[index]||pl.trackMeta?.[index]?.fullPath))continue;
+                  paths[index]=row.fullPath;
+                  if(previous&&pathKey(previous.fullPath)!==pathKey(row.fullPath)){
+                    previous.fullPath=row.fullPath;
+                    previous.fileUrl=row.fileUrl;
+                    previous.folderPath=row.folderPath;
+                  }
+                }
+                saved.nativeFilePaths=paths.map((path,i)=>path||meta[i]?.fullPath).filter(Boolean);
+                return latest;
               });
             }
-
-            if (orderedTracks.length > 0) {
-              state.sortMode = 'custom';
-              updateSortButtonUI();
-              state.activeSavedPlaylistId = pl.id;
-              state.playlistMode = pl.playlistMode || 'all';
-              updateModeTabsUI();
-              await applyLoadedTracks(orderedTracks, subMap, pl.name, 'electron', {
-                restoreSavedPosition: false,
-                autoPlay: false,
-                keepActiveSavedPlaylist: true,
-                nativeFolderPath: ''
-              });
-              if (seq !== savedPlaylistOpenSeq) return;
-              const match = orderedTracks.find((tr) => tr.key === targetTrackKey || tr.name === targetTrackName) || orderedTracks[0];
-              if (match) await loadTrackByKey(match.key, { autoPlay: true, startTime: targetTime });
-              switchSidebarTab('queue');
-              renderSavedPlaylists();
-              return;
+            const used=new Set();
+            for(const item of tracks){
+              if(item.savedKey&&!used.has(item.savedKey))item.key=item.savedKey;
+              used.add(item.key);
             }
+            const named=tracks.filter(x=>x.name===targetTrackName);
+            const match=tracks.find(x=>x.key===targetTrackKey)||(named.length===1?named[0]:null);
+            state.sortMode='custom';updateSortButtonUI();
+            state.incompleteList=missing?pl.id:null;
+            state.activeSavedPlaylistId=pl.id;state.playlistMode='all';updateModeTabsUI();
+            await applyLoadedTracks(tracks,subMap,pl.name,'electron',{
+              restoreSavedPosition:false,autoPlay:true,keepActiveSavedPlaylist:true,
+              preferredKey:match?.key,startTime:match?targetTime:0
+            });
+            if(seq!==savedPlaylistOpenSeq)return;
+            switchSidebarTab('queue');renderSavedPlaylists();
+            if(missing)showInfo(state.lang==='ar'?'ملفات غير متاحة مؤقتاً: '+missing+'. القائمة محفوظة بالكامل.':missing+' files unavailable. The saved list is intact.');
+          }catch(e){
+            errorHandler.log('savedPlaylist.reopen',e);
+            showInfo(state.lang==='ar'?'تعذّر فتح القائمة. تأكد من اتصال القرص وإتاحة الملفات.':'Unable to reopen the playlist. Check the drive and file access.');
           }
+          return;
         }
 
         // 2. PRIORITY 2 (Desktop): Fallback to saved nativeFolderPath ONLY when no exact file paths existed (F11)
@@ -2585,7 +1944,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             updateModeTabsUI();
             await applyLoadedTracks(tracks, subMap, pl.name, 'electron', {
               restoreSavedPosition: false,
-              autoPlay: false,
+              autoPlay: true,
               keepActiveSavedPlaylist: true,
               nativeFolderPath: res.folderPath
             });
@@ -2633,7 +1992,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                   updateModeTabsUI();
                   await applyLoadedTracks(tracks, subMap, pl.name, 'fsa', {
                     restoreSavedPosition: false,
-                    autoPlay: false,
+                    autoPlay: true,
                     keepActiveSavedPlaylist: true,
                     nativeFolderPath: ''
                   });
@@ -2667,19 +2026,18 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       async function deleteSavedPlaylist(playlistId) {
         const latestList = StateStore.loadSavedPlaylists();
-        const source = latestList.length > 0 ? latestList : state.savedPlaylists;
+        const source = latestList.slice();
         const idx = source.findIndex((p) => p.id === playlistId);
         if (idx === -1) return;
         const [removed] = source.splice(idx, 1);
 
-        state.savedPlaylists = source;
+        if(!StateStore.saveSavedPlaylists(source))return; state.savedPlaylists = source;
         if (state.activeSavedPlaylistId === playlistId) {
           state.activeSavedPlaylistId = null;
         }
         state.lastDeletedSavedPlUndo = { entry: removed, index: idx };
 
         await HandleStore.deleteHandle(playlistId);
-        StateStore.saveSavedPlaylists(state.savedPlaylists);
         persistPlaybackState();
         renderSavedPlaylists();
         updateSidebarCounts();
@@ -2689,18 +2047,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function undoLastSavedPlaylistDelete() {
         const undo = state.lastDeletedSavedPlUndo;
         if (!undo || !undo.entry) return;
-        state.lastDeletedSavedPlUndo = null;
         const latestList = StateStore.loadSavedPlaylists();
         const list = latestList.length > 0 ? latestList : [...state.savedPlaylists];
         if (!list.some((p) => p.id === undo.entry.id)) {
           const insertAt = Math.min(Math.max(0, undo.index), list.length);
           list.splice(insertAt, 0, undo.entry);
         }
-        state.savedPlaylists = list;
-        StateStore.saveSavedPlaylists(state.savedPlaylists);
-        renderSavedPlaylists();
-        updateSidebarCounts();
-        showNotice(t('savedRestoredNotice', { name: undo.entry.name }));
+        if(!StateStore.saveSavedPlaylists(list))return;state.lastDeletedSavedPlUndo=null;state.savedPlaylists=list;renderSavedPlaylists();updateSidebarCounts();showNotice(t('savedRestoredNotice', { name: undo.entry.name }));
       }
 
       function renameSavedPlaylist(playlistId, rawNewName) {
@@ -2712,13 +2065,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (!pl) return;
         pl.name = cleanName;
         pl.updatedAt = Date.now();
+        if(!StateStore.saveSavedPlaylists(list))return;
         state.savedPlaylists = list;
         if (state.activeSavedPlaylistId === playlistId) {
           state.folderName = cleanName;
           updatePlaylistHeader();
           notifyShellTabState();
         }
-        StateStore.saveSavedPlaylists(state.savedPlaylists);
         renderSavedPlaylists();
         showNotice(t('savedRenamedNotice', { name: cleanName }));
       }
@@ -3237,17 +2590,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             clearFsIdleTimer();
             el.videoFrame.classList.remove('is-fs-idle');
             el.videoFrame.classList.remove('is-hud-visible');
-            requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+            requestAnimationFrame(() => AudioMixer.renderIdleFrame());
           }
         } else {
           clearFsIdleTimer();
           el.videoFrame.classList.remove('is-fs-idle');
           el.videoFrame.classList.remove('is-hud-visible');
           if (!el.audioStage.hidden) {
-            requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+            requestAnimationFrame(() => AudioMixer.renderIdleFrame());
           }
         }
-        document.dispatchEvent(new Event('aaz-fullscreen-state'));
+        document.dispatchEvent(new Event('hamza-fullscreen-state'));
       };
       document.addEventListener('fullscreenchange', onFullscreenChange);
       document.addEventListener('webkitfullscreenchange', onFullscreenChange);
@@ -3277,7 +2630,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       function getVisibleQueue() {
-        const queue = getModeQueue();
+        const queue = state.playerUIFavorites ? state.allTracks.filter(t=>state.starredKeys.has(t.key)) : getModeQueue();
         const q = state.searchQuery.trim().toLowerCase();
         if (!q) return queue;
         return queue.filter(
@@ -3310,8 +2663,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
           (state.electronFsFallback ? el.mediaStage : null);
         if (fullscreenHost) {
+          if(!document.documentElement.classList.contains('allowFsLyrics')&&!lyricsDialog.hidden)document.getElementById('lyricsCloseBtn').click();
           if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
-          fullscreenHost.append(lyricsToggle, lyricsDialog);
+          fullscreenHost.append(lyricsDialog);
           fullscreenHost.classList.add('has-lyrics-overlay');
           lyricsOverlayHost = fullscreenHost;
           return;
@@ -3324,13 +2678,24 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
       document.addEventListener('fullscreenchange', syncLyricsFullscreenPlacement);
       document.addEventListener('webkitfullscreenchange', syncLyricsFullscreenPlacement);
-      document.addEventListener('aaz-fullscreen-state', syncLyricsFullscreenPlacement);
+      document.addEventListener('hamza-fullscreen-state', syncLyricsFullscreenPlacement);
       syncLyricsFullscreenPlacement();
 
       function getCurrentQueuePosition() {
         const queue = getModeQueue();
         return { queue, idx: queue.findIndex((tItem) => tItem.key === state.currentKey) };
       }
+
+      const session = sessionWriter({
+        state, media: el.media, track: getCurrentTrack, storage: () => localStorage,
+        snapshot: persistPlaybackState,
+        onFailure(error) {
+          if (checkpointWarned) return;
+          checkpointWarned = true;
+          errorHandler.log('resume', error.name);
+          showNotice(state.lang === 'ar' ? 'تعذر حفظ موضع التشغيل.' : 'Resume point not saved.', true);
+        }
+      });
 
       function persistPlaybackState(overrideTime = null) {
         const track = getCurrentTrack();
@@ -3353,7 +2718,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               if (seen.has(norm)) continue;
               seen.add(norm);
               persistedNativeTrackPaths.push(tr.fullPath);
-              if (persistedNativeTrackPaths.length >= 500) break;
+              
             }
           }
         } else if (Array.isArray(state.savedSession?.nativeTrackPaths)) {
@@ -3402,7 +2767,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 pl.lastTime = cleanTime;
               }
               pl.playlistMode = state.playlistMode;
-              if (state.sortMode === 'custom') {
+              if (state.sortMode === 'custom' && state.incompleteList!==pl.id) {
                 applyTracksSnapshotToSavedEntry(pl, state.allTracks);
               }
               pl.updatedAt = Date.now();
@@ -3420,9 +2785,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
 
         if (res.ok) {
+          session.committed();
+          checkpointWarned = false;
           state.savedSession = { ...sessionPatch, savedPlaylists: res.state.savedPlaylists };
           if (state.sidebarTab === 'saved') renderSavedPlaylists();
         } else {
+          if(!checkpointWarned)showNotice(state.lang==='ar'?'تعذّر حفظ الجلسة. حرّر مساحة.':'Session not saved. Free storage.',true);checkpointWarned=true;
           errorHandler.log('storage.persistPlaybackState', new Error(res.error || 'Storage write failed'));
         }
       }
@@ -3431,7 +2799,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         stopAutosaveTimer();
         state.autosaveTimer = window.setInterval(() => {
           if (!el.media.paused && !el.media.ended && state.currentKey) {
-            persistPlaybackState();
+            session.position();
           }
         }, AUTOSAVE_INTERVAL_MS);
       }
@@ -3538,14 +2906,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               usedKeys,
             });
             tracks.push({
-              key,
-              name: item.name,
-              displayName: stripExtension(item.name),
+              ...item, key, name:item.name, displayName: item.title || stripExtension(item.name),
               folderPath: item.folderPath || extractParentFolderLabel(item.fullPath),
               kind: item.kind, ext: item.ext,
               fileHandle: null, file: null,
               fileUrl: item.fileUrl, fullPath: item.fullPath || '',
-              size: item.size || null, duration: null
+              size: item.size || null, duration: item.duration || null
             });
           }
         }
@@ -3555,7 +2921,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         return { tracks, subMap };
       }
 
-      async function openFolderWithPersistence(autoPlayOnLoad = false) {
+      async function openFolderWithPersistence(autoPlayOnLoad = true) {
         hideNotice();
 
         if (desktopBridge) {
@@ -3593,7 +2959,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
 
         try {
-          const dirHandle = await pickerFn({ id: 'aaz-media-folder', mode: 'read' });
+          const dirHandle = await pickerFn({ id: 'hamza-media-folder', mode: 'read' });
           await loadFromDirectoryHandle(dirHandle, {
             saveHandle: true, restoreSavedPosition: true, autoPlay: autoPlayOnLoad
           });
@@ -3669,7 +3035,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               restoreSavedPosition: true, autoPlay: true, nativeFolderPath: ''
             });
           }
-          postToShell('aaz-split-request', { action: 'open-paths', paths: [media[1].fullPath] });
+          postToShell('hamza-split-request', { action: 'open-paths', paths: [media[1].fullPath] });
           return;
         }
         // Browser: pick files, then hand the second one to the new pane.
@@ -3696,7 +3062,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
           if (tracks.length === 0) return;
           await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'electron', {
-            restoreSavedPosition: true, autoPlay: false, nativeFolderPath: ''
+            restoreSavedPosition: true, autoPlay: true, nativeFolderPath: ''
           });
           return;
         }
@@ -3789,7 +3155,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
           if (candidatePaths.length > 0) {
             try {
-              const res = await desktopBridge.inspectPaths(candidatePaths);
+              const res = await restoreChoices(desktopBridge,candidatePaths);
               if (res && res.entries?.length) {
                 const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
                 const byNorm = new Map();
@@ -3881,7 +3247,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.subtitlesByBaseKey = subMap || new Map();
         state.folderName = folderName;
         state.sourceMode = sourceMode;
-        state.currentKey = '';
+        stopConversion(); state.currentKey = '';
         state.searchQuery = '';
         el.searchInput.value = '';
         el.resumeBanner.hidden = true;
@@ -3909,7 +3275,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const seekTo = Number.isFinite(saved.currentTime) ? saved.currentTime : 0;
           await loadTrackByKey(matched.key, { autoPlay, startTime: seekTo });
         } else {
-          const first = getModeQueue()[0] || tracks[0];
+          const first = tracks.find(x=>x.key===options.preferredKey) || getModeQueue()[0] || tracks[0];
           const explicitStart = Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
           if (first) await loadTrackByKey(first.key, { autoPlay, startTime: explicitStart });
         }
@@ -3928,44 +3294,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
       }
 
-      function applySubtitleStyleToDOM() {
-        const s = state.subtitleStyle;
-        const fontStack = s.fontFamily ? `"${s.fontFamily.replace(/"/g, '')}", 'Cairo', 'Segoe UI', sans-serif` : `'Cairo', 'Segoe UI', sans-serif`;
-        const bgRgba = hexToRgba(s.bgColor, s.bgOpacity);
-        const shadowCss = s.shadowBlur > 0 ? `0 2px ${s.shadowBlur}px rgba(0, 0, 0, 0.92)` : 'none';
-
-        el.subtitleOverlay.style.setProperty('--sub-font', fontStack);
-        el.subtitleOverlay.style.setProperty('--sub-size', `${s.fontSize}px`);
-        el.subtitleOverlay.style.setProperty('--sub-weight', String(s.fontWeight));
-        el.subtitleOverlay.style.setProperty('--sub-italic', s.italic ? 'italic' : 'normal');
-        el.subtitleOverlay.style.setProperty('--sub-color', s.textColor);
-        el.subtitleOverlay.style.setProperty('--sub-bg', bgRgba);
-        el.subtitleOverlay.style.setProperty('--sub-border-color', s.borderColor);
-        el.subtitleOverlay.style.setProperty('--sub-border-w', `${s.borderWidth}px`);
-        el.subtitleOverlay.style.setProperty('--sub-radius', `${s.borderRadius}px`);
-        el.subtitleOverlay.style.setProperty('--sub-outline-color', s.outlineColor);
-        el.subtitleOverlay.style.setProperty('--sub-outline-w', `${s.outlineWidth}px`);
-        el.subtitleOverlay.style.setProperty('--sub-shadow', shadowCss);
-        el.subtitleOverlay.style.setProperty('--sub-bottom', `${s.bottomOffset}%`);
-
-        // Mirror exact styling on the Live Preview box inside the modal
-        const p = el.subPreviewBox.style;
-        p.fontFamily = fontStack;
-        p.fontSize = `${Math.min(36, Math.max(15, s.fontSize * 0.78))}px`;
-        p.fontWeight = String(s.fontWeight);
-        p.fontStyle = s.italic ? 'italic' : 'normal';
-        p.color = s.textColor;
-        p.backgroundColor = bgRgba;
-        p.border = `${s.borderWidth}px solid ${s.borderColor}`;
-        p.borderRadius = `${s.borderRadius}px`;
-        p.webkitTextStroke = `${s.outlineWidth}px ${s.outlineColor}`;
-        p.textShadow = shadowCss;
+      function applySubtitleStyleToDOM(){
+        styleCaptions(el,state.subtitleStyle,hexToRgba);
       }
-
+      watchCaptions(el,applySubtitleStyleToDOM);
       function syncSubtitleControlsUI() {
         const s = state.subtitleStyle;
         el.subFontSizeRange.value = String(s.fontSize);
-        el.subFontSizeVal.textContent = `${s.fontSize}px`;
+        el.subFontSizeVal.textContent = `${s.fontSize} / 720p`;
         el.subFontWeightSelect.value = String(s.fontWeight);
         el.subItalicBtn.classList.toggle('btn-primary', Boolean(s.italic));
         el.subItalicBtn.setAttribute('aria-pressed', String(Boolean(s.italic)));
@@ -4007,7 +3343,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
         if (broadcast) {
-          postToShell('aaz-sync-prefs', { subtitleStyle: state.subtitleStyle });
+          postToShell('hamza-sync-prefs', { subtitleStyle: state.subtitleStyle });
         }
       }
 
@@ -4051,7 +3387,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       async function loadSystemFonts(userTriggered = false) {
-        const found = new Set(FALLBACK_FONTS);
+        const found = new Set([state.subtitleStyle.fontFamily,'El Messiri',...FALLBACK_FONTS]);
         try {
           if (desktopBridge && typeof desktopBridge.listSystemFonts === 'function') {
             const sysList = await desktopBridge.listSystemFonts();
@@ -4088,6 +3424,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         applySubtitleStyleToDOM();
         syncSubtitleControlsUI();
         el.subtitleModal.hidden = false;
+        updateSubtitleOffsetUI();applySubtitleStyleToDOM();
         if (!state.systemFontsLoaded) {
           loadSystemFonts(false);
         } else {
@@ -4098,7 +3435,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function formatSubtitleOffset(sec) {
         const clean = Math.round((Number(sec) || 0) * 100) / 100;
         const sign = clean > 0 ? '+' : '';
-        return `${sign}${clean.toFixed(1)}s`;
+        return `${sign}${clean.toFixed(2)}s`;
       }
 
       function updateSubtitleOffsetUI() {
@@ -4109,16 +3446,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.subtitleOffsetSec = Math.max(-60, Math.min(60, Math.round((state.subtitleOffsetSec + deltaSec) * 100) / 100));
         updateSubtitleOffsetUI();
         renderActiveSubtitleCues();
-        if (showToast) {
-        }
+        if(showToast)showInfo(formatSubtitleOffset(state.subtitleOffsetSec));
       }
 
       function resetSubtitleOffset(showToast = true) {
         state.subtitleOffsetSec = 0;
         updateSubtitleOffsetUI();
         renderActiveSubtitleCues();
-        if (showToast) {
-        }
+        if(showToast)showInfo(formatSubtitleOffset(state.subtitleOffsetSec));
       }
 
       async function readSubtitleFileSmart(file) {
@@ -4176,7 +3511,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const effectiveTime = el.media.currentTime - state.subtitleOffsetSec;
           for (let i = 0; i < track.cues.length; i++) {
             const c = track.cues[i];
-            if (effectiveTime >= c.startTime && effectiveTime <= c.endTime) {
+            if (effectiveTime >= c.startTime && effectiveTime < c.endTime) {
               matchedCues.push(c);
             }
           }
@@ -4210,7 +3545,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.subtitleOverlay.hidden = el.subtitleCueStack.children.length === 0;
       }
 
-      function clearActiveSubtitles({ cancelPending = true } = {}) {
+      function clearActiveSubtitles({ cancelPending = true, keep = null } = {}) {
         if (cancelPending) subtitleOpGen += 1;
         if (state.activeSubtitleUrl) {
           URL.revokeObjectURL(state.activeSubtitleUrl);
@@ -4219,7 +3554,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.activeSubtitleVtt = null;
         state.subtitleOffsetSec = 0;
         updateSubtitleOffsetUI();
-        el.media.querySelectorAll('track').forEach((tr) => tr.remove());
+        el.media.querySelectorAll('track').forEach(tr => { if (tr !== keep) tr.remove(); });
         el.subtitleCueStack.innerHTML = '';
         el.subtitleOverlay.hidden = true;
         el.subtitleBtn.classList.remove('is-active');
@@ -4233,34 +3568,29 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         clearActiveSubtitles({ cancelPending: false });
       }
 
-      function attachSubtitleVttText(vttSourceText, label = 'Subtitles') {
-        clearActiveSubtitles({ cancelPending: false });
-        const vtt = srtToWebVtt(vttSourceText);
-        state.activeSubtitleVtt = vtt;
-        const blob = new Blob([vtt], { type: 'text/vtt;charset=utf-8' });
-        state.activeSubtitleUrl = URL.createObjectURL(blob);
-
-        const trackEl = document.createElement('track');
-        trackEl.kind = 'subtitles';
-        trackEl.label = label;
-        trackEl.src = state.activeSubtitleUrl;
-        trackEl.default = true;
-        el.media.appendChild(trackEl);
-
-        state.subtitlesEnabled = true;
-        const bindTrack = () => {
-          const tt = trackEl.track || (el.media.textTracks && el.media.textTracks[0]);
-          if (tt) {
-            // Keep native cue rendering 'hidden' so our custom styled overlay renders with full fonts/borders/colors & timing sync!
-            tt.mode = 'hidden';
-            tt.removeEventListener('cuechange', renderActiveSubtitleCues);
-            tt.addEventListener('cuechange', renderActiveSubtitleCues);
+      function attachSubtitleVttText(source, label = 'Subtitles', automatic = false) {
+        const operation = ++subtitleOpGen;
+        const owner = state.currentKey;
+        const result = readCues(source);
+        const fail = () => showNotice(state.lang === 'ar'
+          ? 'لا توجد سطور ترجمة قابلة للعرض. راجع الملف والتوقيتات.'
+          : 'No readable subtitles. Check the file and timestamps.', true);
+        if (!result.count) return fail();
+        stageCues(el.media, result, label,
+          () => operation === subtitleOpGen && state.currentKey === owner,
+          (track, url) => {
+            clearActiveSubtitles({ cancelPending: false, keep: track });
+            state.activeSubtitleVtt = result.vtt;
+            state.activeSubtitleUrl = url;
+            state.subtitlesEnabled = true;
+            track.track.addEventListener('cuechange', renderActiveSubtitleCues);
             renderActiveSubtitleCues();
-          }
-        };
-        trackEl.addEventListener('load', bindTrack);
-        bindTrack();
-        el.subtitleBtn.classList.add('is-active');
+            el.subtitleBtn.classList.add('is-active');
+            if (automatic && !result.rejected) showNotice(t('subAutoLoaded', { name: label }));
+            if (result.rejected) showInfo(state.lang === 'ar'
+              ? 'تم تخطي مقاطع ترجمة غير صالحة عددها ' + result.rejected
+              : 'Skipped invalid subtitle blocks: ' + result.rejected);
+          }, fail);
       }
 
       function getPreferredSubtitleLang() {
@@ -4316,8 +3646,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const found = await desktopBridge.findNearbySubtitle(track.fullPath, preferredLang, state.lang);
             if (!isStillCurrent()) return;
             if (found && found.text) {
-              attachSubtitleVttText(found.text, found.name || 'Subtitles');
-              showNotice(t('subAutoLoaded', { name: found.name || '' }));
+              attachSubtitleVttText(found.text, found.name || 'Subtitles', true);
             }
           } catch (err) {
             errorHandler.log('subtitle.findNearby', err);
@@ -4394,6 +3723,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (gen !== trackLoadGen) return;
 
           state.currentKey = track.key;
+          if(track.kind==='video')state.videoDisplayMode='video';
+          el.resumeBanner.hidden=true;
+          srcUrl=beginPlayback(track,el.media,srcUrl,autoPlay,startTime,getCurrentTrack,showInfo);
           state.pendingSeekTime = startTime > 0 ? startTime : null;
 
           // Register loadedmetadata/error listener BEFORE el.media.load() so fast loads never miss it (F09)
@@ -4442,7 +3774,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           setRangeFill(el.seekBar, 0);
           setRangeFill(el.fsSeekBar, 0);
 
-          persistPlaybackState(startTime);
+          session.selected(startTime);
           await autoLoadMatchingSubtitle(track, subGen);
           if (gen !== trackLoadGen) return;
 
@@ -4463,7 +3795,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             try {
               await ensureAudioOutputBound();
               if (gen !== trackLoadGen) return;
-              if (AudioStudio.needsAudioGraph()) AudioStudio.ensureInit(false);
+              if (AudioMixer.needsAudioGraph()) AudioMixer.ensureInit(false);
               await el.media.play();
             } catch (playErr) {
               if (playErr && playErr.name !== 'AbortError') console.warn('Autoplay blocked:', playErr);
@@ -4489,10 +3821,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (el.media.paused) {
           try {
             await ensureAudioOutputBound();
-            if (AudioStudio.needsAudioGraph()) AudioStudio.ensureInit(false);
+            if (AudioMixer.needsAudioGraph()) AudioMixer.ensureInit(false);
             await el.media.play();
           } catch (err) {
-            showNotice(`Playback failed: ${err?.message || 'Could not start media'}`, true);
+            showNotice(state.lang==='ar'?'تعذّر التشغيل. تحقّق من الملف ومخرج الصوت ثم أعد المحاولة.':'Playback failed. Check the file and audio output, then retry.',true);
           }
         } else {
           el.media.pause();
@@ -4553,7 +3885,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const clamped = Math.max(0, Math.min(el.media.duration, targetSeconds));
         el.media.currentTime = clamped;
         updateSeekUI();
-        persistPlaybackState(clamped);
+        session.position(clamped);
       }
 
       function skipBySeconds(delta) {
@@ -4616,7 +3948,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.volume = stages.clamped;
         el.media.volume = stages.elementVolume;
         if (stages.overdrive) {
-          if (!AudioStudio.setOverdrive(stages.gain)) {
+          if (!AudioMixer.setOverdrive(stages.gain)) {
             // Gain path unavailable: clamp honestly at 100% rather than claim
             // 200% while the output stays at 100%.
             el.media.volume = 1;
@@ -4633,7 +3965,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             state.volumeLimitNotified = false;
           }
         } else {
-          AudioStudio.setOverdrive(1);
+          AudioMixer.setOverdrive(1);
         }
         if (stages.clamped > 0 && el.media.muted) el.media.muted = false;
         updateVolumeUI();
@@ -4962,7 +4294,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const dataUrl = canvas.toDataURL('image/png');
           const safeBase = (track.displayName || 'video').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60);
           const timeStamp = formatTime(el.media.currentTime || 0).replace(/:/g, '-');
-          const fileName = `همزة_${safeBase}_${timeStamp}.png`;
+          const fileName = `همزة بلاير_${safeBase}_${timeStamp}.png`;
 
           // Brief shutter flash feedback
           el.videoSnapshotFlash.classList.remove('is-flashing');
@@ -5004,7 +4336,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         state.eqPreset = presetName;
         state.eqGains = [...values];
         updateEQUI();
-        AudioStudio.applyEQ();
+        AudioMixer.applyEQ();
         if (persist) persistPlaybackState();
       }
 
@@ -5022,7 +4354,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.preampSlider.value = String(state.preampGain);
         setRangeFill(el.preampSlider, (state.preampGain - 1) / 0.5);
         el.preampVal.textContent = `${Math.round(state.preampGain * 100)}%`;
-        const modified = state.eqGains.some((g) => g !== 0) || state.preampGain > 1.01;
+        const modified = channelsActive(channels.settings) || state.eqGains.some((g) => g !== 0) || state.preampGain > 1.01;
         el.eqToggleBtn.classList.toggle('is-active', !el.eqDrawer.hidden || modified);
       }
 
@@ -5030,6 +4362,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (!trackKey) return;
         if (state.starredKeys.has(trackKey)) state.starredKeys.delete(trackKey);
         else state.starredKeys.add(trackKey);
+        if(state.playerUIFavorites)updatePlaylistHeader();
         updateModeCounts();
         updateStarButtonsUI();
         renderPlaylist();
@@ -5102,7 +4435,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           del.type = 'button';
           del.className = 'bookmark-del';
           del.textContent = '×';
-          del.setAttribute('aria-label', `Remove bookmark at ${formatTime(sec)}`);
+          del.setAttribute('aria-label', (state.lang==='ar'?'حذف العلامة عند ':'Remove bookmark at ')+formatTime(sec));
           del.addEventListener('click', () => removeBookmark(track.key, sec));
 
           item.append(jump, del);
@@ -5196,14 +4529,16 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if (isSaved) renderSavedPlaylists();
         if (isLibrary && phase3) phase3.renderLibrary();
+        state.onDrawerChange?.();
       }
 
       function toggleSidebar() {
         state.sidebarHidden = !state.sidebarHidden;
         el.shell.classList.toggle('is-sidebar-hidden', state.sidebarHidden);
+        state.onDrawerChange?.();
         el.toggleSidebarBtn.classList.toggle('is-active', !state.sidebarHidden);
         el.toggleSidebarBtn.setAttribute('aria-pressed', String(!state.sidebarHidden));
-        requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+        requestAnimationFrame(() => AudioMixer.renderIdleFrame());
       }
 
       function setPlaylistMode(mode, persist = true) {
@@ -5225,8 +4560,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           clearFsIdleTimer();
           el.videoFrame.classList.remove('is-fs-idle');
           el.videoFrame.classList.remove('is-hud-visible');
-          if (!el.media.paused) AudioStudio.startVisualizer();
-          else requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+          if (!el.media.paused) AudioMixer.startVisualizer();
+          else requestAnimationFrame(() => AudioMixer.renderIdleFrame());
         } else if (isFullscreenActive()) {
           wakeFullscreenHud();
         }
@@ -5270,7 +4605,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         syncMobileMiniBar();
         if (nextView === 'player') {
-          requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+          requestAnimationFrame(() => AudioMixer.renderIdleFrame());
         }
       }
 
@@ -5289,7 +4624,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               state.electronFsFallback = false;
               el.mediaStage.classList.remove('is-pseudo-fullscreen');
               el.videoFrame.classList.remove('is-pseudo-fullscreen');
-              postToShell('aaz-shell-fullscreen', { active: false });
+              postToShell('hamza-shell-fullscreen', { active: false });
               if (desktopBridge && desktopBridge.setWindowFullscreen) {
                 await desktopBridge.setWindowFullscreen(false);
               }
@@ -5326,7 +4661,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               await desktopBridge.setWindowFullscreen(true);
               state.electronFsFallback = true;
               el.mediaStage.classList.add('is-pseudo-fullscreen');
-              postToShell('aaz-shell-fullscreen', { active: true });
+              postToShell('hamza-shell-fullscreen', { active: true });
               onFullscreenChange();
             } else if (!entered && desktopBridge?.isAndroid) {
               state.electronFsFallback = true;
@@ -5379,11 +4714,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.media.load();
         revokeMediaUrls();
         clearABLoop();
-        AudioStudio.stopVisualizer();
+        AudioMixer.stopVisualizer();
 
         state.allTracks = [];
         state.subtitlesByBaseKey.clear();
-        state.currentKey = '';
+        stopConversion(); state.currentKey = '';
         state.folderName = '';
         state.nativeFolderPath = '';
         state.currentDirHandle = null;
@@ -5423,7 +4758,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge?.isAndroid && typeof desktopBridge.setVideoMode === 'function') {
           desktopBridge.setVideoMode(showVideo).catch((err) => errorHandler.log('android.setVideoMode', err));
         }
-        if (!showVideo) requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+        if (!showVideo) requestAnimationFrame(() => AudioMixer.renderIdleFrame());
       }
 
       function updateNowPlayingUI() {
@@ -5432,7 +4767,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if (!track) {
           const isAndroid = Boolean(desktopBridge?.isAndroid);
-          el.nowPlayingKicker.textContent = 'همزة';
+          el.nowPlayingKicker.textContent = 'همزة بلاير';
           el.trackTitle.textContent = t(isAndroid ? 'stageEmptyTitleMobile' : 'stageEmptyTitle');
           el.trackTitle.classList.add('is-empty');
           if (el.audioStage) el.audioStage.classList.remove('has-track');
@@ -5447,7 +4782,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           setRangeFill(el.seekBar, 0);
           setRangeFill(el.fsSeekBar, 0);
           if (el.mobileStageCta) el.mobileStageCta.hidden = !isAndroid;
-          document.title = 'همزة';
+          document.title = 'همزة بلاير';
           notifyShellTabState();
           return;
         }
@@ -5461,15 +4796,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.trackTitle.textContent = track.displayName;
         el.trackTitle.classList.remove('is-empty');
         if (el.audioStage) el.audioStage.classList.add('has-track');
-        el.trackSubpath.textContent = track.folderPath
-          ? `${state.folderName} / ${track.folderPath} · ${track.name}`
-          : `${state.folderName} · ${track.name}`;
+        el.trackSubpath.textContent = [track.artist,track.album,track.year].filter(Boolean).join(" · ") || track.ext;
 
         el.dockNowTitle.textContent = track.displayName;
         el.dockNowTitle.title = track.name;
         el.dockNowMeta.textContent = `${pos} · ${track.ext} · ${state.folderName}`;
         el.fsTitleLabel.textContent = track.displayName;
-        document.title = `${track.displayName} — همزة`;
+        document.title = `${track.displayName} — همزة بلاير`;
         notifyShellTabState();
       }
 
@@ -5479,8 +4812,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge?.isAndroid && typeof desktopBridge.updateMediaSession === 'function') {
           Promise.resolve(
             desktopBridge.updateMediaSession({
-              title: track ? track.displayName || track.name || 'همزة' : 'همزة',
-              artist: state.folderName || 'همزة',
+              title: track ? track.displayName || track.name || 'همزة بلاير' : 'همزة بلاير',
+              artist: state.folderName || 'همزة بلاير',
               isPlaying: Boolean(track && isPlaying),
               durationMs: Number.isFinite(el.media.duration) ? Math.round(el.media.duration * 1000) : 0,
               positionMs: Number.isFinite(el.media.currentTime) ? Math.round(el.media.currentTime * 1000) : 0,
@@ -5491,9 +4824,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         try {
           if (track && typeof MediaMetadata === 'function') {
             navigator.mediaSession.metadata = new MediaMetadata({
-              title: track.displayName || track.name || 'همزة',
-              artist: state.folderName || 'همزة',
-              album: 'همزة',
+              title: track.displayName || track.name || 'همزة بلاير',
+              artist: state.folderName || 'همزة بلاير',
+              album: 'همزة بلاير',
             });
           } else if (!track) {
             navigator.mediaSession.metadata = null;
@@ -5510,7 +4843,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const { queue, idx } = getCurrentQueuePosition();
         const canPrev = queue.length > 0 && (idx > 0 || state.repeatMode === 'all' || el.media.currentTime > 3);
         const canNext = queue.length > 0 && (idx < queue.length - 1 || state.repeatMode === 'all' || (state.shuffle && queue.length > 1));
-        postToShell('aaz-tab-state', {
+        postToShell('hamza-tab-state', {
           title: track ? track.displayName : '',
           isPlaying,
           hasMedia: state.allTracks.length > 0,
@@ -5529,7 +4862,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.pauseIcon.style.display = playing ? 'block' : 'none';
         el.fsPlayIcon.style.display = playing ? 'none' : 'block';
         el.fsPauseIcon.style.display = playing ? 'block' : 'none';
-        el.playPauseBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+        el.playPauseBtn.setAttribute('aria-label', state.lang==='ar'?(playing?'إيقاف مؤقت':'تشغيل'):(playing?'Pause':'Play'));
         notifyShellTabState();
       }
 
@@ -5649,7 +4982,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function updatePlaylistHeader() {
         const total = state.allTracks.length;
         const visible = getVisibleQueue().length;
-        el.playlistTitle.textContent = state.folderName || t('currentQueue');
+        el.playlistTitle.textContent = state.playerUIFavorites ? (state.lang==='ar'?'المفضلة':'Favorites') : state.folderName || t('currentQueue');
         if (total === 0) {
           el.playlistMeta.textContent = `0 ${t('itemsWord')}`;
         } else {
@@ -5759,8 +5092,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             el.media.load();
             revokeMediaUrls();
             clearABLoop();
-            AudioStudio.stopVisualizer();
-            state.currentKey = '';
+            AudioMixer.stopVisualizer();
+            stopConversion(); state.currentKey = '';
           }
         }
 
@@ -5970,7 +5303,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             : (typeof window.showDirectoryPicker === 'function' ? window.showDirectoryPicker.bind(window) : null);
         if (pickerFn) {
           try {
-            const dirHandle = await pickerFn({ id: 'aaz-media-folder', mode: 'read' });
+            const dirHandle = await pickerFn({ id: 'hamza-media-folder', mode: 'read' });
             const subMap = new Map();
             const tracks = await scanDirectoryHandle(dirHandle, '', subMap);
             tracks.sort((a, b) => naturalCollator.compare(a.key, b.key));
@@ -6137,7 +5470,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function renderPlaylist(visibleOverride = null) {
         const previousScrollTop = el.playlistList.scrollTop;
         el.playlistList.innerHTML = '';
-        if (state.allTracks.length === 0) {
+        if (!state.playerUIFavorites && state.allTracks.length === 0) {
           lastRenderedVisibleQueue = null;
           el.playlistList.classList.remove('is-virtualized');
           playlistVirtualRenderedScrollTop = 0;
@@ -6153,8 +5486,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           msg.className = 'no-results';
           msg.textContent = state.searchQuery.trim()
             ? `No files matching "${state.searchQuery.trim()}"`
-            : state.playlistMode === 'starred'
-              ? 'No starred tracks yet.'
+            : state.playerUIFavorites || state.playlistMode === 'starred'
+              ? (state.lang==='ar'?'لا توجد مقاطع في المفضلة بعد. اضغط على النجمة بجوار المقطع لإضافته.':'No favorites yet. Select the star next to a track to add it.')
               : `No ${state.playlistMode} files in this playlist.`;
           el.playlistList.appendChild(msg);
           return;
@@ -6244,7 +5577,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (track.kind === 'video') subParts.push('Video');
           subParts.push(track.ext);
           if (hasSub) subParts.push('CC');
-          if (track.folderPath) subParts.push(track.folderPath);
+          if(track.artist) subParts.unshift(track.artist); if(track.album) subParts.push(track.album);
 
           const subSpan = document.createElement('span');
           subSpan.className = 'track-sub';
@@ -6254,8 +5587,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const starBtn = document.createElement('button');
           starBtn.type = 'button';
           starBtn.className = `track-star-btn${isStarred ? ' is-starred' : ''}`;
-          starBtn.setAttribute('aria-label', isStarred ? 'Unstar track' : 'Star track');
-          starBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="${isStarred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+          starBtn.setAttribute('aria-label', state.lang==='ar'?(isStarred?'إزالة من المفضلة':'إضافة إلى المفضلة'):(isStarred?'Unstar track':'Star track'));
+          starBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+          starBtn.querySelector('svg').setAttribute('fill', isStarred ? 'currentColor' : 'none');
           starBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleStarKey(track.key);
@@ -6506,7 +5840,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
-      function refreshResumeBanner() {
+      let resumeOffered=false;
+      function refreshResumeBanner(initial=false) {
+        if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}
+        if(!initial||resumeOffered)return;
+        resumeOffered=true;
         const saved = state.savedSession;
         const hasSavedPl = Boolean(
           saved?.activeSavedPlaylistId && state.savedPlaylists.some((p) => p.id === saved.activeSavedPlaylistId)
@@ -6700,7 +6038,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
         e.preventDefault();
-        if (e.target.closest('#aazContextMenu, #playlistContextMenu, #savedPlContextMenu, .track-row, .saved-pl-card')) return;
+        if (e.target.closest('#hamzaContextMenu, #playlistContextMenu, #savedPlContextMenu, .track-row, .saved-pl-card')) return;
         if (e.target.closest('#mediaStage')) {
           openStageContextMenu(e.clientX, e.clientY);
         } else {
@@ -6752,10 +6090,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
 
         switch (cmd) {
-          case 'open-folder': openFolderWithPersistence(false); break;
+          case 'open-folder': openFolderWithPersistence(true); break;
           case 'open-files': openFilesPicker(); break;
-          case 'new-tab': postToShell('aaz-new-tab'); break;
-          case 'split-toggle': postToShell('aaz-split-request', { action: 'toggle' }); break;
+          case 'new-tab': postToShell('hamza-new-tab'); break;
+          case 'split-toggle': postToShell('hamza-split-request', { action: 'toggle' }); break;
           case 'split-open-two': openTwoFilesSplit(); break;
           case 'new-window': openNewPlayerWindow(); break;
           case 'resume-session': handleResumeLastSession(); break;
@@ -7138,6 +6476,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (state.updateSilent && status === 'available' && version && version === readDismissedUpdateVersion()) return;
 
         if (status === 'checking') {
+          if (state.updateState === 'available') {
+            state.updateState = 'idle';
+            state.updateOfferedVersion = '';
+            el.updateBanner.hidden = true;
+          }
           showInfo(t('updateChecking'));
         } else if (status === 'available') {
           state.updateState = 'available';
@@ -7167,65 +6510,25 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         } else if (status === 'not-available') {
           showInfo(t('updateLatest'));
         } else if (status === 'error') {
+          if(state.updateState==='downloading'&&state.updateOfferedVersion){
+            handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+          }
           errorHandler.notify(ErrorCategory.UPDATE, message || t('updateError'));
         }
       }
 
-      const UPDATE_LAST_CHECK_KEY = 'aaz_update_last_check';
-      const UPDATE_DISMISSED_KEY = 'aaz_update_dismissed_ver';
-      const UPDATE_AUTO_INTERVAL_MS = 6 * 60 * 60 * 1000;
-      const UPDATE_AUTO_DELAY_MS = 6000;
-
-      function readDismissedUpdateVersion() {
-        try { return localStorage.getItem(UPDATE_DISMISSED_KEY) || ''; } catch { return ''; }
+      const UPDATE_DISMISSED_KEY='hamza_update_dismissed_ver';
+      const UPDATE_AUTO_DELAY_MS=1200;
+      function readDismissedUpdateVersion(){
+        try{return localStorage.getItem(UPDATE_DISMISSED_KEY)||''}catch{return ''}
       }
-
-      // Silent check shortly after launch (Windows and Android): shows the update banner only when a
-      // newer version exists; stays quiet when up to date or offline. Once per launch, at most every 6 hours.
-      async function runStartupUpdateCheck() {
-        // Only the first tab (or the single Android view) checks, so tabs do not repeat it.
-        if (!(IS_INITIAL_TAB || !IS_TAB_FRAME) || state.startupUpdateChecked) return;
-        state.startupUpdateChecked = true;
-        if (!desktopBridge || !desktopBridge.checkForUpdates) return;
-        try {
-          const last = Number(localStorage.getItem(UPDATE_LAST_CHECK_KEY) || 0);
-          if (last && Date.now() - last >= 0 && Date.now() - last < UPDATE_AUTO_INTERVAL_MS) return;
-        } catch { /* storage unavailable: check anyway */ }
-        state.updateSilent = true;
-        try {
-          const res = await desktopBridge.checkForUpdates();
-          if (res && res.status && res.status !== 'error' && res.status !== 'dev-mode' && res.status !== 'preview') {
-            try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); } catch { /* ignore */ }
-          }
-        } catch (err) {
-          errorHandler.log('update.startupCheck', err);
-        } finally {
-          window.setTimeout(() => { state.updateSilent = false; }, 1500);
-        }
-      }
-
-      async function triggerUpdateCheck() {
-        state.updateSilent = false;
-        if (!desktopBridge || !desktopBridge.checkForUpdates) {
-          showInfo(t('updateDevHint'));
-          return;
-        }
-        showInfo(t('updateChecking'));
-        const res = await desktopBridge.checkForUpdates();
-        if (res?.status === 'preview') {
-          showInfo(t('updatePreviewHint'));
-        } else if (res?.status === 'dev-mode') {
-          showInfo(t('updateDevHint'));
-        } else if (res?.status === 'error') {
-          errorHandler.notify(ErrorCategory.UPDATE, res.message || t('updateError'));
-        }
-      }
+      const {runStartupUpdateCheck,triggerUpdateCheck}=updateChecks(desktopBridge,state,handleUpdateStatus,t);
 
       /* =======================================================================
          14C. Per-Window / Per-Tab Audio Output Routing (Speakers / Hands-Free)
          ======================================================================= */
-      const SESSION_SINK_KEY = `aaz_tab_audio_sink_${CURRENT_TAB_ID || 'main'}`;
-      const LOCAL_SINK_KEY = 'aaz_audio_output_pref_v1';
+      const SESSION_SINK_KEY = `hamza_tab_audio_sink_${CURRENT_TAB_ID || 'main'}`;
+      const LOCAL_SINK_KEY = 'hamza_audio_output_pref_v1';
 
       function openNewPlayerWindow() {
         if (desktopBridge && desktopBridge.openNewWindow) {
@@ -7271,9 +6574,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const { silent = false, persistFallback = true } = options;
         errorHandler.log(context, err);
 
-        if (AudioStudio.initialized && AudioStudio.ctx && typeof AudioStudio.ctx.setSinkId === 'function' && AudioStudio.ctx.sinkId) {
+        if (AudioMixer.initialized && AudioMixer.ctx && typeof AudioMixer.ctx.setSinkId === 'function' && AudioMixer.ctx.sinkId) {
           try {
-            await AudioStudio.ctx.setSinkId('');
+            await AudioMixer.ctx.setSinkId('');
           } catch (resetErr) {
             errorHandler.log('audio.ctx.resetDefaultSink', resetErr);
           }
@@ -7322,10 +6625,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         const effectiveId = resolveEffectiveSinkId(state.audioSinkId);
         if (effectiveId) {
-          if (AudioStudio.initialized && AudioStudio.ctx && typeof AudioStudio.ctx.setSinkId === 'function') {
-            if (AudioStudio.ctx.sinkId !== effectiveId) {
+          if (AudioMixer.initialized && AudioMixer.ctx && typeof AudioMixer.ctx.setSinkId === 'function') {
+            if (AudioMixer.ctx.sinkId !== effectiveId) {
               try {
-                await AudioStudio.ctx.setSinkId(effectiveId);
+                await AudioMixer.ctx.setSinkId(effectiveId);
               } catch (err) {
                 await handleAudioSinkFallback('audio.ensureBound.ctx', err);
               }
@@ -7340,9 +6643,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
           }
         }
-        if (AudioStudio.initialized && AudioStudio.ctx && AudioStudio.ctx.state === 'suspended') {
+        if (AudioMixer.initialized && AudioMixer.ctx && AudioMixer.ctx.state === 'suspended') {
           try {
-            await AudioStudio.ctx.resume();
+            await AudioMixer.ctx.resume();
           } catch (err) {
             errorHandler.log('audio.ensureBound.resume', err);
           }
@@ -7374,7 +6677,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const effectiveId = resolveEffectiveSinkId(logicalId);
         const applyTarget = effectiveId || logicalId;
 
-        const ctxAttempted = Boolean(AudioStudio.initialized && AudioStudio.ctx && typeof AudioStudio.ctx.setSinkId === 'function');
+        const ctxAttempted = Boolean(AudioMixer.initialized && AudioMixer.ctx && typeof AudioMixer.ctx.setSinkId === 'function');
         const mediaAttempted = typeof el.media.setSinkId === 'function';
         let ctxApplied = false;
         let mediaApplied = false;
@@ -7383,13 +6686,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         // 1. Primary path when Web Audio EQ/Visualizer is active: route AudioContext sink
         if (ctxAttempted) {
           try {
-            await AudioStudio.ctx.setSinkId(applyTarget);
+            await AudioMixer.ctx.setSinkId(applyTarget);
             ctxApplied = true;
           } catch (err) {
             errorHandler.log('audio.ctx.setSinkId', err);
             if (applyTarget !== logicalId) {
               try {
-                await AudioStudio.ctx.setSinkId(logicalId);
+                await AudioMixer.ctx.setSinkId(logicalId);
                 ctxApplied = true;
               } catch (err2) {
                 errorHandler.log('audio.ctx.setSinkIdLogical', err2);
@@ -7414,16 +6717,16 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 mediaApplied = true;
               } catch (err2) {
                 errorHandler.log('audio.media.setSinkIdLogical', err2);
-                if (!ctxApplied && !AudioStudio.initialized) lastErr = err2;
+                if (!ctxApplied && !AudioMixer.initialized) lastErr = err2;
               }
-            } else if (!ctxApplied && !AudioStudio.initialized) {
+            } else if (!ctxApplied && !AudioMixer.initialized) {
               lastErr = err;
             }
           }
         }
 
         const primaryFailed = (ctxAttempted && !ctxApplied) || (!ctxAttempted && mediaAttempted && !mediaApplied);
-        const applied = !primaryFailed && (ctxApplied || mediaApplied || (!AudioStudio.initialized && window.AudioContext && typeof AudioContext.prototype.setSinkId === 'function'));
+        const applied = !primaryFailed && (ctxApplied || mediaApplied || (!AudioMixer.initialized && window.AudioContext && typeof AudioContext.prototype.setSinkId === 'function'));
         if (!applied) {
           await handleAudioSinkFallback('audio.applyOutputDevice', lastErr || new Error('setSinkId failed'), {
             silent,
@@ -7454,13 +6757,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateAudioOutputButtonUI();
         renderAudioOutputList();
         notifyShellTabState();
-        if (!silent) {
-          const shownName = state.audioSinkLabel || state.defaultAudioDevice?.label || t('outputDefault');
-        }
         return true;
       }
 
-      async function refreshAudioOutputDevices() {
+      let outputRevision = 0;
+      async function refreshAudioOutputDevices(snapshot = null) {
+        const revision = ++outputRevision;
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
           state.audioDevices = [];
           state.defaultAudioDevice = null;
@@ -7469,7 +6771,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
         try {
-          const all = await navigator.mediaDevices.enumerateDevices();
+          const all = snapshot ?? await navigator.mediaDevices.enumerateDevices();
+          if (revision !== outputRevision) return;
           const outputs = all.filter((d) => d.kind === 'audiooutput');
           const defaultEntry = outputs.find((d) => d.deviceId === 'default') || null;
           const seen = new Set();
@@ -7497,17 +6800,14 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               }
             }
           }
-          if (!matchedDefault && concrete.length > 0) {
-            matchedDefault = concrete[0];
-          }
           state.defaultAudioDevice = matchedDefault;
 
           const comms = outputs.find((d) => d.deviceId === 'communications' && d.label);
           state.audioDevices = comms ? [...concrete, comms] : concrete;
         } catch (err) {
+          if (revision !== outputRevision) return;
           errorHandler.log('audio.enumerateDevices', err);
-          state.audioDevices = [];
-          state.defaultAudioDevice = null;
+          if (!el.audioOutputPopover.hidden) showInfo(t('outputReadFailed'));
         }
         state.audioDevicesLoaded = true;
         updateAudioOutputButtonUI();
@@ -7536,8 +6836,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
           btn.append(nameSpan, checkSpan);
           btn.addEventListener('click', async () => {
-            await applyAudioOutputDevice(id, id ? label : '', false, true);
-            toggleAudioOutputPopover(false);
+            if (await applyAudioOutputDevice(id, id ? label : '', false, true)) toggleAudioOutputPopover(false);
           });
           return btn;
         };
@@ -7547,56 +6846,60 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           : t('outputDefault');
         el.audioOutputList.appendChild(makeRow('', defaultRowLabel));
 
-        let hasMaskedLabels = false;
         state.audioDevices.forEach((dev, idx) => {
-          if (!dev.label) hasMaskedLabels = true;
           const cleanLabel = dev.label || `${t('outputTitle')} ${idx + 1}`;
           el.audioOutputList.appendChild(makeRow(dev.deviceId, cleanLabel));
         });
 
-        // Show unlock/native picker button if browser hides labels or supports selectAudioOutput()
-        const supportsSelect = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === 'function');
-        el.audioOutputFooter.hidden = !(supportsSelect || hasMaskedLabels || state.audioDevices.length === 0);
+        const devices = navigator.mediaDevices;
+        el.chooseOutputNativeBtn.hidden = typeof devices?.selectAudioOutput !== 'function';
+        el.discoverOutputsBtn.hidden = typeof devices?.getUserMedia !== 'function' ||
+          typeof devices?.enumerateDevices !== 'function';
+        el.audioOutputFooter.hidden = el.chooseOutputNativeBtn.hidden && el.discoverOutputsBtn.hidden;
+      }
+
+      async function showHiddenOutputs() {
+        const button = el.discoverOutputsBtn;
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const snapshot = await discoverOutputs(navigator.mediaDevices,
+            () => ask(t('outputAccess'), t('outputProceed')));
+          if (!snapshot) return;
+          await refreshAudioOutputDevices(snapshot);
+          if (!state.audioDevices.length) showInfo(t('outputNoExtra'));
+        } catch (err) {
+          errorHandler.log('audio.discoverOutputs', err);
+          showInfo(t(['NotAllowedError', 'SecurityError'].includes(err.name) ? 'outputDenied' : 'outputReadFailed'));
+        } finally {
+          button.disabled = false;
+        }
       }
 
       async function toggleAudioOutputPopover(forceState) {
         const willOpen = typeof forceState === 'boolean' ? forceState : el.audioOutputPopover.hidden;
         if (willOpen) {
           closeAllMenus();
-          await refreshAudioOutputDevices();
           el.audioOutputPopover.hidden = false;
           el.audioOutputBtn.setAttribute('aria-expanded', 'true');
+          await refreshAudioOutputDevices();
         } else {
           el.audioOutputPopover.hidden = true;
           el.audioOutputBtn.setAttribute('aria-expanded', 'false');
         }
       }
 
-      async function unlockOrSelectAudioOutput() {
-        if (navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === 'function') {
-          try {
-            const dev = await navigator.mediaDevices.selectAudioOutput();
-            if (dev && dev.deviceId) {
-              await refreshAudioOutputDevices();
-              await applyAudioOutputDevice(dev.deviceId, dev.label || t('outputTitle'), false);
-              toggleAudioOutputPopover(false);
-              return;
-            }
-          } catch (err) {
-            if (err && err.name === 'NotAllowedError') return;
-            errorHandler.log('audio.selectAudioOutput', err);
+      async function selectNativeOutput() {
+        try {
+          const dev = await navigator.mediaDevices.selectAudioOutput();
+          if (!dev?.deviceId) return;
+          await refreshAudioOutputDevices();
+          if (await applyAudioOutputDevice(dev.deviceId, dev.label || t('outputTitle'), false)) {
+            toggleAudioOutputPopover(false);
           }
-        }
-        // Fallback: brief mic permission probe unlocks full Windows audiooutput device labels in Chromium
-        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            stream.getTracks().forEach((tr) => tr.stop());
-            await refreshAudioOutputDevices();
-          } catch (err) {
-            errorHandler.log('audio.unlockDevices', err);
-            showNotice(t('outputNoExtra'));
-          }
+        } catch (err) {
+          errorHandler.log('audio.selectAudioOutput', err);
+          showInfo(t('outputPickerFailed'));
         }
       }
 
@@ -7631,7 +6934,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       function adaptAndroidOrientationToVideo(track) {
         if (!desktopBridge?.isAndroid || typeof desktopBridge.setOrientation !== 'function') return;
         if (!track || track.kind !== 'video' || state.videoDisplayMode !== 'video') return;
-        if (window.__aazOrientLocked) return;
+        if (window.__hamzaOrientLocked) return;
         const w = el.media.videoWidth;
         const h = el.media.videoHeight;
         if (!(w > 0 && h > 0)) return;
@@ -7670,20 +6973,20 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       });
 
       el.media.addEventListener('play', () => {
-        if (AudioStudio.needsAudioGraph()) AudioStudio.ensureInit(false);
-        else if (AudioStudio.initialized && AudioStudio.ctx && AudioStudio.ctx.state === 'suspended') {
-          AudioStudio.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlay', err));
+        if (AudioMixer.needsAudioGraph()) AudioMixer.ensureInit(false);
+        else if (AudioMixer.initialized && AudioMixer.ctx && AudioMixer.ctx.state === 'suspended') {
+          AudioMixer.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlay', err));
         }
         applyEffectivePlaybackRate(speedBoost.active ? speedBoost.boostedRate : (state.playbackRate || 1));
         updatePlayButtonUI();
         startAutosaveTimer();
         syncStageMotion();
-        if (!el.audioStage.hidden) AudioStudio.startVisualizer();
+        if (!el.audioStage.hidden) AudioMixer.startVisualizer();
       });
 
       el.media.addEventListener('playing', () => {
-        if (AudioStudio.initialized && AudioStudio.ctx && AudioStudio.ctx.state === 'suspended') {
-          AudioStudio.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlaying', err));
+        if (AudioMixer.initialized && AudioMixer.ctx && AudioMixer.ctx.state === 'suspended') {
+          AudioMixer.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeOnPlaying', err));
         }
         syncStageMotion();
       });
@@ -7693,9 +6996,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         stopSpeedBoost();
         updatePlayButtonUI();
         stopAutosaveTimer();
-        AudioStudio.stopVisualizer();
+        AudioMixer.stopVisualizer();
         syncStageMotion();
-        if (state.currentKey) persistPlaybackState();
+        if (state.currentKey) session.position();
       });
 
       // Android background playback: when the app goes to the background (home, another app, screen off)
@@ -7723,7 +7026,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       el.media.addEventListener('seeked', () => {
         if (state.activeSubtitleUrl && state.subtitlesEnabled) renderActiveSubtitleCues();
-        if (state.currentKey) persistPlaybackState();
+        if (state.currentKey) session.position();
       });
 
       el.media.addEventListener('ended', () => {
@@ -7731,7 +7034,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         stopSpeedBoost();
         stopAutosaveTimer();
         updatePlayButtonUI();
-        AudioStudio.stopVisualizer();
+        AudioMixer.stopVisualizer();
         const finishedKey = state.currentKey;
         const finishedTrack = getCurrentTrack();
         if (finishedKey) {
@@ -7790,14 +7093,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       el.media.addEventListener('error', async () => {
         stopAutosaveTimer();
         updatePlayButtonUI();
-        AudioStudio.stopVisualizer();
+        AudioMixer.stopVisualizer();
         const track = getCurrentTrack();
         // Native errors are already reported with the exact codec/container by the engine.
         if (mediaEngine.isNative()) return;
         const code = el.media.error ? el.media.error.code : 0;
         if (track && (code === 2 || code === 3 || code === 4)) {
           // The WebView cannot decode it: hand the file to the native player (once) before anything else.
-          if (await mediaEngine.fallbackAfterElementFailure(engineTrackFor(track), { autoPlay: true })) return;
+          if (track.fullPath && await recoverPlayback(track)) return;
+            if (await mediaEngine.fallbackAfterElementFailure(engineTrackFor(track), { autoPlay: true })) return;
         }
         if (track && (code === 2 || code === 3 || code === 4) && blobRetryKey !== track.key) {
           if (await retryTrackAsBlob(track)) return;
@@ -7907,8 +7211,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       });
 
       // Source buttons (Clean & Deduplicated)
-      el.openFolderBtn.addEventListener('click', () => openFolderWithPersistence(false));
-      el.emptyOpenFolderBtn.addEventListener('click', () => openFolderWithPersistence(false));
+      el.openFolderBtn.addEventListener('click', () => openFolderWithPersistence(true));
+      el.emptyOpenFolderBtn.addEventListener('click', () => openFolderWithPersistence(true));
       el.openFilesBtn.addEventListener('click', openFilesPicker);
       el.emptyOpenFilesBtn.addEventListener('click', openFilesPicker);
       el.savedImportBtn.addEventListener('click', () => {
@@ -7916,7 +7220,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.playlistImportInput.click();
       });
 
-      // Theme, Visual Skin Studio, Language, Visualizer Mode & Auto-Update Controls
+      // Theme, Visual Skin Player, Language, Visualizer Mode & Auto-Update Controls
       el.themeToggleBtn.addEventListener('click', () => applyTheme(state.theme === 'dark' ? 'light' : 'dark', true));
       if (el.closeThemeGalleryBtn) {
         el.closeThemeGalleryBtn.addEventListener('click', () => closeThemeGalleryModal());
@@ -7972,7 +7276,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (state.updateState === 'available' && desktopBridge.downloadUpdate) {
           el.updateActionBtn.disabled = true;
           try {
-            await desktopBridge.downloadUpdate();
+            state.updateState='downloading';
+            try {
+              if(!await desktopBridge.downloadUpdate() && state.updateState==='downloading'){
+                handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+              }
+            }catch(err){
+              handleUpdateStatus({status:'available',version:state.updateOfferedVersion});
+              throw err;
+            }
           } catch (err) {
             el.updateActionBtn.disabled = false;
             errorHandler.notify(ErrorCategory.UPDATE, err);
@@ -7985,8 +7297,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               el.updateActionBtn.disabled = false;
               showNotice(
                 state.lang === 'ar'
-                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ همزة ثم اضغط تثبيت مجدداً.'
-                  : (launched.message || "Allow 'Install unknown apps' for همزة, then tap Install again."),
+                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ همزة بلاير ثم اضغط تثبيت مجدداً.'
+                  : (launched.message || "Allow 'Install unknown apps' for همزة بلاير, then tap Install again."),
                 true
               );
             } else if (!launched || (typeof launched === 'object' && launched.status === 'error')) {
@@ -8034,7 +7346,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       });
       el.audioOutputPopover.addEventListener('click', (e) => e.stopPropagation());
       el.refreshOutputsBtn.addEventListener('click', () => refreshAudioOutputDevices());
-      el.chooseOutputNativeBtn.addEventListener('click', () => unlockOrSelectAudioOutput());
+      el.chooseOutputNativeBtn.addEventListener('click', selectNativeOutput);
+      el.discoverOutputsBtn.addEventListener('click', showHiddenOutputs);
       document.addEventListener('click', () => {
         if (!el.audioOutputPopover.hidden) toggleAudioOutputPopover(false);
       });
@@ -8049,7 +7362,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       el.dirInput.addEventListener('change', async (e) => {
         const files = e.target.files;
-        const shouldPlay = state.resumeAutoPlayPending;
+        const shouldPlay = true;
         const isAppend = state.appendModePending === 'folder';
         state.resumeAutoPlayPending = false;
         state.appendModePending = null;
@@ -8071,7 +7384,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         const files = Array.from(e.target.files || []);
         const isAppend = state.appendModePending === 'files';
         state.appendModePending = null;
-        const autoPlayLoaded = state.splitAutoPlayNext === true;
+        const autoPlayLoaded = !isAppend || state.splitAutoPlayNext === true;
         state.splitAutoPlayNext = false;
         const splitRequested = state.splitFileRequest === true;
         state.splitFileRequest = false;
@@ -8089,7 +7402,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           await applyLoadedTracks(firstBatch.tracks, firstBatch.subMap, firstBatch.folderName, 'input', {
             restoreSavedPosition: true, autoPlay: true
           });
-          postToShell('aaz-split-request', { action: 'open-files', files: [usable[1]] });
+          postToShell('hamza-split-request', { action: 'open-files', files: [usable[1]] });
           return;
         }
         if (!isAppend && files.length === 1 && PLAYLIST_EXTENSIONS.has(getExtension(files[0].name))) {
@@ -8125,7 +7438,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       });
 
-      el.subtitleBtn.addEventListener('click', (e) => {
+      dualAction(el.subtitleBtn,(e)=>{
         if (!e.shiftKey && state.activeSubtitleUrl) {
           state.subtitlesEnabled = !state.subtitlesEnabled;
           el.subtitleBtn.classList.toggle('is-active', state.subtitlesEnabled);
@@ -8134,7 +7447,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         el.subtitleInput.value = '';
         el.subtitleInput.click();
-      });
+      },openSubtitleStyleModal);
 
       el.closeSubtitleModalBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
       el.subDoneBtn.addEventListener('click', () => { el.subtitleModal.hidden = true; });
@@ -8170,7 +7483,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       });
       el.subOffsetResetBtn.addEventListener('click', () => resetSubtitleOffset(false));
       el.subResetBtn.addEventListener('click', () => {
-        updateSubtitleStyle({ ...SUBTITLE_STYLE_DEFAULTS }, true, true);
+        el.subFontSearchInput.value=''; resetSubtitleOffset(false); updateSubtitleStyle({ ...SUBTITLE_STYLE_DEFAULTS }, true, true);
         renderFontPickerList();
       });
 
@@ -8190,16 +7503,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
       // Resume & Notice
       el.resumeSessionBtn.addEventListener('click', handleResumeLastSession);
-      el.dismissResumeBtn.addEventListener('click', async () => {
-        await HandleStore.deleteHandle(IDB_LAST_DIR_KEY);
-        StateStore.clearSessionOnly();
-        state.savedDirHandle = null;
-        if (state.savedSession) {
-          state.savedSession.trackName = '';
-          state.savedSession.nativeFolderPath = '';
-        }
-        el.resumeBanner.hidden = true;
-      });
+      el.dismissResumeBtn.addEventListener('click',()=>{el.resumeBanner.hidden=true});
       el.closeNoticeBtn.addEventListener('click', () => hideNotice());
       if (el.videoZoomChip) {
         el.videoZoomChip.addEventListener('click', (ev) => {
@@ -8308,11 +7612,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             phase3.renderShortcutsEditor?.();
             phase3.syncSettingsModalUI?.();
           }
-        } else if (e.key === 'aaz_theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
+        } else if (e.key === 'hamza_theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
           applyTheme(e.newValue, false, false);
         } else if (e.key === SKIN_STORAGE_KEY && e.newValue) {
           applySkin(sanitizeSkin(e.newValue), false, false);
-        } else if (e.key === 'aaz_lang' && (e.newValue === 'en' || e.newValue === 'ar')) {
+        } else if (e.key === 'hamza_lang' && (e.newValue === 'en' || e.newValue === 'ar')) {
           applyLanguage(e.newValue, false, false);
         }
       });
@@ -8339,7 +7643,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       el.pipBtn.addEventListener('click', togglePictureInPicture);
 
       // Resizable Split-Pane Playlist Sidebar (LTR & RTL aware + persisted width)
-      const SIDEBAR_WIDTH_KEY = 'aaz_sidebar_width';
+      const SIDEBAR_WIDTH_KEY = 'hamza_sidebar_width';
       function applySidebarWidth(widthPx, persist = false) {
         if (!el.workspace) return;
         const maxW = Math.max(280, Math.min(720, Math.floor(window.innerWidth * 0.65)));
@@ -8353,7 +7657,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
         if (el.audioStage && !el.audioStage.hidden) {
-          requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+          requestAnimationFrame(() => AudioMixer.renderIdleFrame());
         }
       }
 
@@ -8370,7 +7674,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const onMove = (ev) => {
             // LTR: sidebar is on the right -> moving left increases sidebar width
             // RTL: sidebar is on the left  -> moving right increases sidebar width
-            const delta = isRtl ? (ev.clientX - startX) : (startX - ev.clientX);
+            const delta = startX - ev.clientX;
             applySidebarWidth(startW + delta, false);
           };
           const onUp = () => {
@@ -8429,20 +7733,20 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateEQUI();
       });
       el.eqPresetBtns.forEach((btn) => btn.addEventListener('click', () => applyEQPreset(btn.dataset.preset, true)));
-      el.eqResetBtn.addEventListener('click', () => { state.preampGain = 1; applyEQPreset('flat', true); });
+      el.eqResetBtn.addEventListener('click', () => { channels.reset(); state.preampGain = 1; applyEQPreset('flat', true); });
       el.eqBandSliders.forEach((slider, idx) => {
         slider.addEventListener('input', () => {
           state.eqPreset = 'custom';
           state.eqGains[idx] = Number(slider.value);
           updateEQUI();
-          AudioStudio.applyEQ();
+          AudioMixer.applyEQ();
         });
         slider.addEventListener('change', () => persistPlaybackState());
       });
       el.preampSlider.addEventListener('input', () => {
         state.preampGain = Number(el.preampSlider.value);
         updateEQUI();
-        AudioStudio.applyEQ();
+        AudioMixer.applyEQ();
       });
       el.preampSlider.addEventListener('change', () => persistPlaybackState());
 
@@ -8597,7 +7901,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
 
         // Background shortcuts must stay inactive even if focus escaped a dialog.
-        const modal = document.querySelector('.aaz-select-backdrop') ||
+        const modal = document.querySelector('.hamza-select-backdrop') ||
           document.querySelector('.modal-backdrop:not([hidden]), dialog[open]');
         if (modal && e.key !== 'Escape') {
           if (e.key === 'Tab' && !e.defaultPrevented) {
@@ -8641,34 +7945,34 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 't') {
           e.preventDefault();
-          postToShell('aaz-new-tab');
+          postToShell('hamza-new-tab');
           return;
         }
         if (IS_TAB_FRAME && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === '\\') {
           e.preventDefault();
-          postToShell('aaz-split-request', { action: 'toggle' });
+          postToShell('hamza-split-request', { action: 'toggle' });
           return;
         }
         if (IS_TAB_FRAME && state.split.active && (e.ctrlKey || e.metaKey) && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           e.preventDefault();
-          postToShell('aaz-split-request', { action: 'focus' });
+          postToShell('hamza-split-request', { action: 'focus' });
           return;
         }
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'w') {
           if (IS_TAB_FRAME) {
             e.preventDefault();
-            postToShell('aaz-close-tab');
+            postToShell('hamza-close-tab');
             return;
           }
         }
         if (e.ctrlKey && e.key === 'Tab') {
           e.preventDefault();
-          postToShell('aaz-cycle-tab', { dir: e.shiftKey ? -1 : 1 });
+          postToShell('hamza-cycle-tab', { dir: e.shiftKey ? -1 : 1 });
           return;
         }
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && /^[1-9]$/.test(e.key) && IS_TAB_FRAME) {
           e.preventDefault();
-          postToShell('aaz-activate-index', { index: Number(e.key) - 1 });
+          postToShell('hamza-activate-index', { index: Number(e.key) - 1 });
           return;
         }
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
@@ -8679,7 +7983,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
           e.preventDefault();
           if (e.shiftKey) openFilesPicker();
-          else openFolderWithPersistence(false);
+          else openFolderWithPersistence(true);
           return;
         }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -8777,7 +8081,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const handle = await items[0].getAsFileSystemHandle();
             if (handle && handle.kind === 'directory') {
               state.activeSavedPlaylistId = null;
-              await loadFromDirectoryHandle(handle, { saveHandle: true, restoreSavedPosition: true, autoPlay: false });
+              await loadFromDirectoryHandle(handle, { saveHandle: true, restoreSavedPosition: true, autoPlay: true });
               return;
             }
           } catch (err) {
@@ -8791,8 +8095,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (droppedFiles.length === 1) {
           const ext = getExtension(droppedFiles[0].name);
           if (SUBTITLE_EXTENSIONS.has(ext)) {
-            attachSubtitleVttText(await readSubtitleFileSmart(droppedFiles[0]), droppedFiles[0].name);
-            showNotice(`Loaded subtitles: ${droppedFiles[0].name}`);
+            const request = ++subtitleOpGen;
+            const text = await readSubtitleFileSmart(droppedFiles[0]);
+            if (request === subtitleOpGen) attachSubtitleVttText(text, droppedFiles[0].name, true);
             return;
           }
           if (PLAYLIST_EXTENSIONS.has(ext)) {
@@ -8808,19 +8113,18 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         state.currentDirHandle = null;
         state.activeSavedPlaylistId = null;
-        await applyLoadedTracks(tracks, subMap, folderName, 'input', { restoreSavedPosition: true, autoPlay: false });
+        await applyLoadedTracks(tracks, subMap, folderName, 'input', { restoreSavedPosition: true, autoPlay: true });
       });
 
       /* =======================================================================
          18. Lifecycle Persistence & Initialization
          ======================================================================= */
-      window.addEventListener('beforeunload', () => { if (state.currentKey) persistPlaybackState(); });
       window.addEventListener('pagehide', () => { if (state.currentKey) persistPlaybackState(); });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden' && state.currentKey) persistPlaybackState();
+        if (document.visibilityState === 'hidden' && state.currentKey) session.position();
       });
       window.addEventListener('resize', () => {
-        if (!el.audioStage.hidden && el.media.paused) AudioStudio.renderIdleFrame();
+        if (!el.audioStage.hidden && el.media.paused) AudioMixer.renderIdleFrame();
       });
 
       async function init() {
@@ -8832,7 +8136,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           el.media.muted = Boolean(saved.muted);
           setPlaybackRate(saved.playbackRate || 1, false);
           if (['all', 'audio', 'video', 'starred'].includes(saved.playlistMode)) state.playlistMode = saved.playlistMode;
-          if (['video', 'audio'].includes(saved.videoDisplayMode)) state.videoDisplayMode = saved.videoDisplayMode;
+          state.videoDisplayMode = 'video';
           if (['custom', 'asc', 'desc', 'type', 'duration'].includes(saved.sortMode)) state.sortMode = saved.sortMode;
           state.shuffle = Boolean(saved.shuffle);
           if (['off', 'all', 'one'].includes(saved.repeatMode)) state.repeatMode = saved.repeatMode;
@@ -8853,10 +8157,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           setPlaybackRate(1, false);
         }
 
+        state.playerUIOpen = handleExternalOpenPaths;
         async function handleExternalOpenPaths(paths, options = {}) {
           const { startTime = 0 } = options;
           if (!desktopBridge || !paths || !paths.length) return false;
-          const inspected = await desktopBridge.inspectPaths(paths);
+          const inspected = await restoreChoices(desktopBridge,paths);
           if (!inspected) return false;
           if (inspected.playlists && inspected.playlists.length > 0) {
             await handleImportedPlaylistContent(
@@ -8874,8 +8179,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const subText = await desktopBridge.readTextFile(inspected.entries[0].fullPath);
             if (opGen !== subtitleOpGen || state.currentKey !== expectedTrackKey) return true;
             if (subText) {
-              attachSubtitleVttText(subText, inspected.entries[0].name);
-              showNotice(t('subAutoLoaded', { name: inspected.entries[0].name }));
+              attachSubtitleVttText(subText, inspected.entries[0].name, true);
               return true;
             }
           }
@@ -8935,9 +8239,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               const ver = await desktopBridge.getAppVersion();
               if (ver) {
                 state.appVersion = ver;
-                el.menuVersionLabel.textContent = `همزة v${ver}`;
+                el.menuVersionLabel.textContent = `همزة بلاير v${ver}`;
                 const setVerLabel = document.getElementById('setAppVersionLabel');
-                if (setVerLabel) setVerLabel.textContent = `همزة v${ver}`;
+                if (setVerLabel) setVerLabel.textContent = `همزة بلاير v${ver}`;
               }
             } catch (err) {
               errorHandler.log('desktop.getAppVersion', err);
@@ -8969,7 +8273,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
             const syncOrientationUI = (locked, landscape = null) => {
               androidOrientationLocked = Boolean(locked);
-              window.__aazOrientLocked = androidOrientationLocked;
+              window.__hamzaOrientLocked = androidOrientationLocked;
               const buttons = [
                 [el.orientLockBtn, el.orientUnlockedIcon, el.orientLockedIcon],
                 [el.fsOrientLockBtn, el.fsOrientUnlockedIcon, el.fsOrientLockedIcon],
@@ -9124,7 +8428,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 showInfo(
                   state.lang === 'ar'
                     ? 'اضغط رجوع مرة أخرى للخروج من التطبيق.'
-                    : 'Press Back again to exit همزة.'
+                    : 'Press Back again to exit همزة بلاير.'
                 );
               },
             });
@@ -9296,9 +8600,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               el.mediaStage.addEventListener('touchcancel', (ev) => handleTouchFinish(ev, true), { passive: true });
             }
 
-            window.__aazHandleAndroidBack = () => {
+            window.__hamzaHandleAndroidBack = () => {
               // An open dropdown sheet is the top-most layer: Back closes it first
-              if (typeof window.__aazCloseCustomSelect === 'function' && window.__aazCloseCustomSelect()) return true;
+              if (typeof window.__hamzaCloseCustomSelect === 'function' && window.__hamzaCloseCustomSelect()) return true;
               // A zoomed picture is the top-most "layer": Back first returns it to 1x
               if (state.videoZoom > 1 || state.videoPanX || state.videoPanY) {
                 state.videoZoom = 1;
@@ -9331,32 +8635,32 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           window.addEventListener('message', (e) => {
             const msg = receiveShellMessage(e, window.parent);
             if (!msg) return;
-            if (msg.type === 'aaz-open-external') {
+            if (msg.type === 'hamza-open-external') {
               handleExternalOpenPaths(msg.paths);
-            } else if (msg.type === 'aaz-update-status') {
+            } else if (msg.type === 'hamza-update-status') {
               handleUpdateStatus(msg.payload);
-            } else if (msg.type === 'aaz-apply-prefs') {
+            } else if (msg.type === 'hamza-apply-prefs') {
               if (msg.theme) applyTheme(msg.theme, false, false);
               if (msg.skin) applySkin(msg.skin, false, false);
               if(typeof msg.themeMotionEnabled==='boolean')applyThemeMotion(msg.themeMotionEnabled,false,false);
               if (msg.lang) applyLanguage(msg.lang, false, false);
               if (msg.subtitleStyle) updateSubtitleStyle(msg.subtitleStyle, false, false);
-            } else if (msg.type === 'aaz-shell-mini-state') {
+            } else if (msg.type === 'hamza-shell-mini-state') {
               if (phase3) phase3.applyMiniPlayerVisuals(msg.enabled, msg.alwaysOnTop);
-            } else if (msg.type === 'aaz-taskbar-action') {
+            } else if (msg.type === 'hamza-taskbar-action') {
               handleTaskbarMediaAction(msg.action);
-            } else if (msg.type === 'aaz-split-state') {
+            } else if (msg.type === 'hamza-split-state') {
               applySplitState(msg);
-            } else if (msg.type === 'aaz-open-picker') {
+            } else if (msg.type === 'hamza-open-picker') {
               openFilesPicker();
-            } else if (msg.type === 'aaz-open-files') {
+            } else if (msg.type === 'hamza-open-files') {
               openFilesFromList(msg.files);
             }
           });
 
           // Tell the shell which split side the user is working in (keyboard/pointer/focus).
           const reportSplitFocus = () => {
-            if (state.split.active && !state.split.focused) postToShell('aaz-split-focus');
+            if (state.split.active && !state.split.focused) postToShell('hamza-split-focus');
           };
           window.addEventListener('pointerdown', reportSplitFocus, true);
           window.addEventListener('focus', reportSplitFocus);
@@ -9371,12 +8675,12 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         let savedViz = 'spectrum';
         let savedVizPrefs = null;
         try {
-          savedTheme = localStorage.getItem('aaz_theme') || 'dark';
+          savedTheme = localStorage.getItem('hamza_theme') || 'dark';
           savedSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
           savedThemeMotion = sanitizeThemeMotion(localStorage.getItem(MOTION_STORAGE_KEY) || 'on');
-          savedLang = localStorage.getItem('aaz_lang') || 'en';
-          savedViz = localStorage.getItem('aaz_viz_mode') || 'spectrum';
-          const savedVizPrefsRaw = localStorage.getItem('aaz_viz_prefs');
+          savedLang = localStorage.getItem('hamza_lang') || 'en';
+          savedViz = localStorage.getItem('hamza_viz_mode') || 'spectrum';
+          const savedVizPrefsRaw = localStorage.getItem('hamza_viz_prefs');
           if (savedVizPrefsRaw) savedVizPrefs = JSON.parse(savedVizPrefsRaw);
           const savedSubRaw = localStorage.getItem(SUBTITLE_STYLE_KEY);
           if (savedSubRaw) {
@@ -9477,7 +8781,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           loadTrackByKey,
           enqueueExternalPath: async (fullPath) => {
             if (!desktopBridge || !fullPath || typeof desktopBridge.inspectPaths !== 'function') return false;
-            const inspected = await desktopBridge.inspectPaths([fullPath]);
+            const inspected = await restoreChoices(desktopBridge,[fullPath]);
             const entries = inspected?.entries || [];
             if (!entries.length) return false;
             const { tracks, subMap } = buildTracksFromElectronEntries(entries);
@@ -9505,7 +8809,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           skipBySeconds,
           adjustVolume: (delta) =>
             setVolume((Number.isFinite(state.volume) ? state.volume : el.media.volume) + delta, true),
-          setVolume: (vol) => setVolume(vol, true),
+          setVolume: (vol, persist = true) => setVolume(vol, persist),
           setPlaybackRate: (rate) => setPlaybackRate(rate, true),
           adjustPlaybackSpeed: (delta) => adjustPlaybackSpeed(delta, true),
           cycleVizMode: () => cycleVizMode(),
@@ -9551,7 +8855,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
             if (prefs?.split) {
               try {
-                localStorage.setItem('aaz_split_prefs', JSON.stringify(prefs.split));
+                localStorage.setItem('hamza_split_prefs', JSON.stringify(prefs.split));
               } catch (err) {
                 errorHandler.log('storage.splitPrefs', err);
               }
@@ -9563,13 +8867,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         phase3.applyTranslations();
 
         state.savedDirHandle = await HandleStore.getHandle(IDB_LAST_DIR_KEY);
+        refreshResumeBanner(true);
         if (IS_INITIAL_TAB || !IS_TAB_FRAME) {
-          refreshResumeBanner();
           window.setTimeout(() => { runStartupUpdateCheck(); }, UPDATE_AUTO_DELAY_MS);
         }
         notifyShellTabState();
-        postToShell('aaz-tab-ready');
-        requestAnimationFrame(() => AudioStudio.renderIdleFrame());
+        postToShell('hamza-tab-ready');
+        requestAnimationFrame(() => AudioMixer.renderIdleFrame());
 
         if (desktopBridge?.isAndroid && !IS_TAB_FRAME && typeof desktopBridge.getLaunchFiles === 'function') {
           try {
@@ -9583,5 +8887,16 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
-      init();
+      init().then(()=>playerUI({attachSubtitleVttText,reopen:state.playerUIOpen,library:()=>phase3, applyTheme,applyLanguage,setVizMode, closeAllMenus, updatePlaylistHeader, toggleSidebar, setPlaylistMode,state,getCurrentTrack,showInfo,renderPlaylist,applySkin,loadTrackByKey,openSavedPlaylist,handleResumeLastSession,switchSidebarTab}));
 }
+
+import {playerUI,restoreChoices} from '../player/player-ui.js';
+import {beginPlayback,recoverPlayback,stopConversion} from '../player/playback.js';
+
+import {pathKey,resolveSaved} from '../player/restore.js';
+
+import { mountChannels, channelGraph, enabled as channelsActive } from '../player/channel-tools.js';
+import { discoverOutputs } from '../player/audio-outputs.js';
+import {ask,dualAction} from '../player/overlays.js';
+import {updateChecks} from '../player/updates.js';
+import {styleCaptions,watchCaptions} from '../player/captions.js';

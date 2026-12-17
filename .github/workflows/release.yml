@@ -1,446 +1,289 @@
-name: Build & Release Hamza (Windows & Android — Rust / Tauri)
-
+name: همزة بلاير · Windows
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
-      allow_unsigned_preview:
-        description: 'Allow publishing an unsigned/preview prerelease when signing secrets are not configured'
-        required: false
+      signed_package:
+        description: 'Build the signed Windows installer on main (required before publishing).'
         type: boolean
         default: false
-
+      publish_release:
+        description: 'Publish a GitHub release with the signed installer built by this run.'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag, a numeric version such as 2.0.1. Also selects the CHANGELOG section.'
+        type: string
+        default: ''
+      release_title:
+        description: 'Release title. Defaults to the Arabic brand followed by the tag.'
+        type: string
+        default: ''
 permissions:
   contents: read
-
 jobs:
-  build-windows:
+  codecs:
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: media
+        with:
+          path: |
+            media-build/codecs
+            media-build/Windows-codec-sources.tar.gz
+          key: hamza-media-x64-${{ hashFiles('desktop/player/codecs.sh') }}
+      - name: Build Windows media tools
+        if: steps.media.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 nasm pkg-config meson ninja-build
+          bash desktop/player/codecs.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Windows-codec-sources
+          path: media-build/Windows-codec-sources.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Windows-shared-tools
+          # FFmpeg creates extra, unversioned DLL aliases for development.
+          path: |
+            media-build/codecs/*.exe
+            media-build/codecs/*-*.dll
+            media-build/codecs/*.txt
+          if-no-files-found: error
+  windows:
+    env:
+      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Hamza Player 2.0.1') }}
+    needs: codecs
+    timeout-minutes: 40
     runs-on: windows-latest
-    outputs:
-      should_release: ${{ steps.version_check.outputs.should_release }}
-      version: ${{ steps.version_check.outputs.version }}
-      tag: ${{ steps.version_check.outputs.tag }}
-      prerelease: ${{ steps.signing_gate.outputs.prerelease }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          node-version: 20
-
-      - name: Check version & skip if release already exists
-        id: version_check
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: desktop/src-tauri -> target
+      - name: Verify frontend, security and manifest parity
         run: |
-          $pkg = Get-Content "desktop/package.json" -Raw | ConvertFrom-Json
-          $ver = $pkg.version
-          $tag = "v$ver"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$ver"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
-
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $ErrorActionPreference = "Continue"
-            gh release view $tag *> $null
-            $exists = ($LASTEXITCODE -eq 0)
-            $global:LASTEXITCODE = 0
-            if ($exists) {
-              Write-Host "::error::Release $tag already exists. workflow_dispatch is fail-closed: it never publishes or uploads into an existing release. Bump the version in desktop/package.json for a new release."
-              exit 1
-            }
-            Add-Content -Path $env:GITHUB_OUTPUT -Value "should_release=true"
-            exit 0
-          }
-
-          $ErrorActionPreference = "Continue"
-          gh release view $tag *> $null
-          $exists = ($LASTEXITCODE -eq 0)
-          $global:LASTEXITCODE = 0
-
-          if ($exists) {
-            Write-Host "Release $tag already exists. Bump version in desktop/package.json to publish a new update."
-            Add-Content -Path $env:GITHUB_OUTPUT -Value "should_release=false"
-          } else {
-            Write-Host "New version $tag detected! Proceeding with Rust/Tauri Windows build & GitHub Release."
-            Add-Content -Path $env:GITHUB_OUTPUT -Value "should_release=true"
-          }
-          exit 0
-
-      - name: Verify Minisign signing configuration (fail closed)
-        id: signing_gate
-        if: steps.version_check.outputs.should_release == 'true'
-        shell: pwsh
-        env:
-          AAZ_UPDATER_SIGNING_KEY: ${{ secrets.AAZ_UPDATER_SIGNING_KEY }}
-          AAZ_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
-          ALLOW_UNSIGNED_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_unsigned_preview }}
-        run: |
-          $hasSigningKey = -not [string]::IsNullOrWhiteSpace($env:AAZ_UPDATER_SIGNING_KEY)
-          $hasPublicKey = -not [string]::IsNullOrWhiteSpace($env:AAZ_UPDATER_PUBLIC_KEY)
-          $allowPreview = ($env:ALLOW_UNSIGNED_PREVIEW -eq "true")
-
-          if ($hasSigningKey -and -not $hasPublicKey) {
-            Write-Error "AAZ_UPDATER_SIGNING_KEY is configured, but AAZ_UPDATER_PUBLIC_KEY is missing. Both secrets are required so the compiled binary can verify signatures."
-            exit 1
-          }
-
-          if (-not $hasSigningKey -or -not $hasPublicKey) {
-            if ($allowPreview) {
-              Write-Host "::warning::Publishing an UNSIGNED PRERELEASE preview because allow_unsigned_preview=true. The in-app updater will refuse unsigned builds."
-              Add-Content -Path $env:GITHUB_OUTPUT -Value "signed=false"
-              Add-Content -Path $env:GITHUB_OUTPUT -Value "prerelease=true"
-              exit 0
-            }
-            Write-Error "Release blocked (fail-closed): AAZ_UPDATER_SIGNING_KEY and AAZ_UPDATER_PUBLIC_KEY must both be configured in GitHub Secrets/Variables before publishing a stable release. To build an unsigned test preview manually, run workflow_dispatch with allow_unsigned_preview=true."
-            exit 1
-          }
-
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "signed=true"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "prerelease=false"
-
-      - name: Setup Rust stable toolchain
-        if: steps.version_check.outputs.should_release == 'true'
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npm run lint
+          if ($LASTEXITCODE) { exit 1 }
+          npm run build
+          if ($LASTEXITCODE) { exit 1 }
+          node tests/run-tests.cjs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          toolchain: stable
-
-      - name: Cache Rust dependencies
-        if: steps.version_check.outputs.should_release == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          workspaces: "desktop/src-tauri -> target"
-
-      - name: Prepare modular frontend, version & GitHub repo for Rust auto-updater
-        if: steps.version_check.outputs.should_release == 'true'
+          name: Windows-shared-tools
+          path: desktop/codecs
+      - name: Prepare Windows assets
         env:
-          AAZ_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
-        run: node desktop/scripts/prepare-ci.cjs
-
-      - name: Run automated JavaScript tests
-        if: steps.version_check.outputs.should_release == 'true'
-        run: node tests/run-tests.cjs
-
-      - name: Run Rust unit & security tests
-        if: steps.version_check.outputs.should_release == 'true'
-        working-directory: desktop/src-tauri
-        run: cargo test
-
-      - name: Install Tauri CLI
-        if: steps.version_check.outputs.should_release == 'true'
+          HAMZA_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
         working-directory: desktop
-        run: npm install
-
-      - name: Generate Tauri icon bundle
-        if: steps.version_check.outputs.should_release == 'true'
-        working-directory: desktop
-        run: npx @tauri-apps/cli icon assets/icon.png -o src-tauri/icons
-
-      - name: Build lightweight Rust/Tauri Windows NSIS Installer & Portable EXE
-        if: steps.version_check.outputs.should_release == 'true'
-        working-directory: desktop
-        run: npx @tauri-apps/cli build --bundles nsis
-
-      - name: Collect artifacts, generate SHA256SUMS.txt, sign with Minisign & publish GitHub Release
-        if: steps.version_check.outputs.should_release == 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AAZ_UPDATER_SIGNING_KEY: ${{ secrets.AAZ_UPDATER_SIGNING_KEY }}
-          AAZ_UPDATER_SIGNING_KEY_PASSWORD: ${{ secrets.AAZ_UPDATER_SIGNING_KEY_PASSWORD }}
-          AAZ_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
-          SIGNED_RELEASE: ${{ steps.signing_gate.outputs.signed }}
-          IS_PRERELEASE: ${{ steps.signing_gate.outputs.prerelease }}
         run: |
-          $ver = "${{ steps.version_check.outputs.version }}"
-          $tag = "${{ steps.version_check.outputs.tag }}"
-          New-Item -ItemType Directory -Force -Path "release-out" | Out-Null
-
-          $nsisInstaller = Get-ChildItem -Path "desktop/src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
-          if (-not $nsisInstaller) {
-            Write-Error "Could not locate built NSIS installer!"
-            exit 1
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npx tauri icon assets/icon.png
+          if ($LASTEXITCODE) { exit 1 }
+          choco install ffmpeg -y --no-progress --version=9.1.0
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($name in 'ffmpeg.exe','ffprobe.exe') {
+            $exe = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter $name | Select-Object -First 1
+            Copy-Item -LiteralPath $exe.FullName -Destination .
           }
-          $setupDest = "release-out/Hamza-Setup-$ver.exe"
-          Copy-Item $nsisInstaller.FullName -Destination $setupDest -Force
-
-          $portableBin = "desktop/src-tauri/target/release/aaz-player.exe"
-          if (-not (Test-Path $portableBin)) {
-            Write-Error "Could not locate built portable Rust binary!"
-            exit 1
-          }
-          $portableDest = "release-out/Hamza-Portable-$ver.exe"
-          Copy-Item $portableBin -Destination $portableDest -Force
-
-          # Generate SHA256SUMS.txt for fail-closed integrity verification
-          $setupHash = (Get-FileHash -Path $setupDest -Algorithm SHA256).Hash.ToLower()
-          $portableHash = (Get-FileHash -Path $portableDest -Algorithm SHA256).Hash.ToLower()
-          $sumsPath = "release-out/SHA256SUMS.txt"
-          @(
-            "$setupHash  Hamza-Setup-$ver.exe",
-            "$portableHash  Hamza-Portable-$ver.exe"
-          ) | Set-Content -Path $sumsPath -Encoding UTF8
-
-          $uploadFiles = @($setupDest, $portableDest, $sumsPath)
-
-          if ($env:SIGNED_RELEASE -eq "true") {
-            $minisignZip = Join-Path $env:RUNNER_TEMP "minisign-0.12-win64.zip"
-            $minisignDir = Join-Path $env:RUNNER_TEMP "minisign-0.12"
-            if (Test-Path $minisignDir) { Remove-Item -Path $minisignDir -Recurse -Force }
-            Invoke-WebRequest -Uri "https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip" -OutFile $minisignZip
-            Expand-Archive -Path $minisignZip -DestinationPath $minisignDir -Force
-            $minisignBin = Get-ChildItem -Path $minisignDir -Filter "minisign.exe" -Recurse |
-              Where-Object { $_.FullName -match 'x86_64' } |
-              Select-Object -First 1
-            if (-not $minisignBin) {
-              $minisignBin = Get-ChildItem -Path $minisignDir -Filter "minisign.exe" -Recurse |
-                Where-Object { $_.FullName -notmatch 'aarch64|arm64' } |
-                Select-Object -First 1
-            }
-            if (-not $minisignBin) {
-              Write-Error "Could not locate minisign.exe in downloaded Minisign 0.12 archive"
-              exit 1
-            }
-            $minisignExe = $minisignBin.FullName
-            & $minisignExe -v
-
-            $keyFile = Join-Path $env:RUNNER_TEMP "aaz-updater.key"
-            $pubKey = $env:AAZ_UPDATER_PUBLIC_KEY.Trim()
-            try {
-              $cleanKey = ($env:AAZ_UPDATER_SIGNING_KEY -replace "`r`n", "`n").Trim() + "`n"
-              [System.IO.File]::WriteAllText($keyFile, $cleanKey, [System.Text.UTF8Encoding]::new($false))
-              foreach ($targetFile in @($setupDest, $portableDest, $sumsPath)) {
-                $fileName = [System.IO.Path]::GetFileName($targetFile)
-                $fileHash = (Get-FileHash -Path $targetFile -Algorithm SHA256).Hash.ToLower()
-                $trustedComment = "aaz-player|version=$ver|file=$fileName|sha256=$fileHash"
-                if ([string]::IsNullOrEmpty($env:AAZ_UPDATER_SIGNING_KEY_PASSWORD)) {
-                  & $minisignExe -S -s $keyFile -m $targetFile -t $trustedComment
-                } else {
-                  $env:AAZ_UPDATER_SIGNING_KEY_PASSWORD | & $minisignExe -S -s $keyFile -m $targetFile -t $trustedComment
-                }
-                if ($LASTEXITCODE -ne 0) {
-                  Write-Error "Minisign signing failed for $targetFile"
-                  exit 1
-                }
-                $sigPath = "$targetFile.minisig"
-                if (-not (Test-Path $sigPath)) {
-                  Write-Error "Expected signature file missing: $sigPath"
-                  exit 1
-                }
-                & $minisignExe -V -P $pubKey -m $targetFile -x $sigPath
-                if ($LASTEXITCODE -ne 0) {
-                  Write-Error "Minisign self-verification failed for $targetFile"
-                  exit 1
-                }
-                $uploadFiles += $sigPath
-              }
-            } finally {
-              if (Test-Path $keyFile) { Remove-Item -Path $keyFile -Force }
-            }
-          } else {
-            Write-Host "::warning::Publishing unsigned prerelease preview (allow_unsigned_preview=true)."
-          }
-
-          Write-Host "Built artifacts & checksums:"
-          Get-ChildItem "release-out" | ForEach-Object { Write-Host " - $($_.Name) ($([math]::Round($_.Length / 1MB, 2)) MB)" }
-          Get-Content $sumsPath
-
-          # Extract release notes for this version from CHANGELOG.md
-          $notes = ""
-          if (Test-Path "CHANGELOG.md") {
-            $changelog = Get-Content "CHANGELOG.md" -Raw
-            $escapedVer = [regex]::Escape($ver)
-            $pattern = "(?ms)^## \[$escapedVer\][^\r\n]*\r?\n(.*?)(?=\r?\n---|\r?\n## \[|\z)"
-            $match = [regex]::Match($changelog, $pattern)
-            if ($match.Success) {
-              $notes = $match.Groups[1].Value.Trim()
-            }
-          }
-          if ([string]::IsNullOrWhiteSpace($notes)) {
-            $notes = "همزة $tag — Local audio and video player for Windows and Android with lyrics and translation, enriched media-library metadata, five Windows taskbar controls, a curated 17-theme studio with interactive motion, and signed SHA-256 + Minisign updates."
-          }
-          if ($env:IS_PRERELEASE -eq "true") {
-            $notes = "> **Unsigned Preview Build:** Minisign secrets were not configured for this manual preview build. The in-app auto-updater refuses unsigned updates.`n`n$notes"
-          }
-          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$ver.md"
-          Set-Content -Path $notesFile -Value $notes -Encoding UTF8
-
-          Copy-Item $notesFile release-out/notes.md
-
-      - name: Stage Windows files
-        if: steps.version_check.outputs.should_release == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Hamza-stage-windows
-          path: release-out/
-
-  build-android:
-    needs: build-windows
-    if: needs.build-windows.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Verify Android signing configuration (fail closed)
-        id: android_signing_gate
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ALLOW_UNSIGNED_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_unsigned_preview }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          elif [ "$ALLOW_UNSIGNED_PREVIEW" = "true" ]; then
-            echo "::warning::Android release keystore secrets not configured; signing with ephemeral preview key because allow_unsigned_preview=true."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Release blocked (fail-closed): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD must be configured in GitHub Secrets for stable Android releases. Use workflow_dispatch with allow_unsigned_preview=true for a preview build."
-            exit 1
-          fi
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 20
-
-      - name: Setup Java 17 (Temurin)
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Rust stable with Android ARM64 target
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
-        with:
-          toolchain: stable
-          targets: aarch64-linux-android
-
-      - name: Cache Rust Android dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          workspaces: "desktop/src-tauri -> target"
-          key: android-release
-
-      - name: Configure Android SDK & NDK
-        run: |
-          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Prepare frontend, version & GitHub repo config
-        run: node desktop/scripts/prepare-ci.cjs
-
-      - name: Install Tauri CLI
+          $full = (Get-Item ffmpeg.exe,ffprobe.exe | Measure-Object Length -Sum).Sum
+          $compact = (Get-ChildItem codecs -File | Measure-Object Length -Sum).Sum
+          Write-Host ("Tools uncompressed - general {0:N2} MiB, shared {1:N2} MiB" -f ($full/1MB),($compact/1MB))
+          .\codecs\ffmpeg.exe -version
+          if ($LASTEXITCODE) { exit 1 }
+          .\codecs\ffprobe.exe -version
+          if ($LASTEXITCODE) { exit 1 }
+          npm run check:player
+          if ($LASTEXITCODE) { exit 1 }
+          cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Check player update feed without downloading installers
         working-directory: desktop
-        run: npm install
-
-      - name: Initialize Tauri Android project, adaptive icons & Phase 4 native Kotlin bridge
-        working-directory: desktop
-        env:
-          # Ship the native Media3 player (fallback for files the WebView cannot play, e.g. some mp3). The WebView stays first.
-          AAZ_MEDIA3: '1'
         run: |
-          npx @tauri-apps/cli android init --skip-targets-install
-          npx @tauri-apps/cli icon assets/icon.png
-          node scripts/configure-android.cjs
-
-      - name: Build lightweight ARM64 Release APK
+          $config = Get-Content src-tauri/src/repo_config.json -Raw | ConvertFrom-Json
+          if ($config.preview -or $config.repo -ne 'ahmedzoraa0/hamza') { throw 'Invalid Windows update feed' }
+          if ([string]::IsNullOrWhiteSpace($config.updaterPublicKey)) {
+            if ($env:HAMZA_STABLE -eq 'true') { throw 'Missing update verification key' }
+            Write-Warning 'No update key in local QA' 
+          } else { Write-Host 'Player update verification key present.' }
+          try {
+            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$($config.repo)/releases/latest" -TimeoutSec 20
+            if ($release.tag_name -match '^v?[0-9]+\.[0-9]+\.[0-9]+$') {
+              Write-Host "Player feed latest stable tag $($release.tag_name)"
+            } else { Write-Warning 'Unexpected release version' }
+          } catch { Write-Warning "Unable to read public update feed. $($_.Exception.Message)" }
+      - name: Capture Windows interface
         working-directory: desktop
-        run: npx @tauri-apps/cli android build --apk --target aarch64
-
-      - name: Align, sign, verify APK & publish to GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REL_VERSION: ${{ needs.build-windows.outputs.version }}
-          REL_TAG: ${{ needs.build-windows.outputs.tag }}
-          ANDROID_SIGNED: ${{ steps.android_signing_gate.outputs.signed }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          mkdir -p release-android
-          RAW_APK=$(find desktop/src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | head -n 1)
-          if [ -z "$RAW_APK" ]; then
-            echo "No built Android APK found!"
-            exit 1
-          fi
-
-          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
-          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
-
-          ALIGNED_APK="$RUNNER_TEMP/aaz-aligned.apk"
-          FINAL_NAME="Hamza-Android-arm64-${REL_VERSION}.apk"
-          FINAL_APK="release-android/${FINAL_NAME}"
-          KEYSTORE_FILE="$RUNNER_TEMP/aaz-release.keystore"
-
-          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
-
-          if [ "$ANDROID_SIGNED" = "true" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-            "$APKSIGNER" sign \
-              --ks "$KEYSTORE_FILE" \
-              --ks-key-alias "$ANDROID_KEY_ALIAS" \
-              --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
-              --key-pass "env:ANDROID_KEY_PASSWORD" \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-          else
-            keytool -genkeypair -v -keystore "$KEYSTORE_FILE" -storepass android -keypass android \
-              -alias aazpreview -keyalg RSA -keysize 2048 -validity 365 \
-              -dname "CN=Hamza Preview,O=Hamza,C=US"
-            "$APKSIGNER" sign \
-              --ks "$KEYSTORE_FILE" \
-              --ks-key-alias aazpreview \
-              --ks-pass pass:android \
-              --key-pass pass:android \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-          fi
-
-          "$APKSIGNER" verify --verbose "$FINAL_APK"
-
-          (cd release-android && sha256sum "${FINAL_NAME}" > "${FINAL_NAME}.sha256")
-          ls -lh "release-android/${FINAL_NAME}"
-          cat "release-android/${FINAL_NAME}.sha256"
-
-      - name: Stage Android files
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Hamza-stage-android
-          path: release-android/
-
-      - name: Clean temporary Android signing keystore
+          node player/preview.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
-        run: rm -f "$RUNNER_TEMP/aaz-release.keystore" "$RUNNER_TEMP/aaz-aligned.apk"
+        with:
+          name: Windows-UI
+          path: desktop/captures/
+      - name: Build Windows
+        working-directory: desktop
+        run: |
+          npx tauri build --bundles nsis -- --locked
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Get-ChildItem -Path 'src-tauri/target/release/bundle/nsis/*.exe' | Select-Object -First 1
+          if (-not $setup) { throw "Missing Windows installer" }
+          Write-Host ("Installer size {0:N2} MiB" -f ($setup.Length/1MB))
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $builtVersion = $setup.VersionInfo.FileVersion
+          Write-Host "Player version $v; built installer reports $builtVersion"
+          if ($builtVersion -notlike "$v*") { throw "Installer reports $builtVersion, expected $v" }
+          7z x -y "-o$pwd/installer-inspection" $setup.FullName | Out-Null
+          if ($LASTEXITCODE) { throw "Could not unpack installer for validation" }
+          $probe = Get-ChildItem installer-inspection -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          if (-not $probe -or $probe.Directory.Name -ne 'codecs') { throw "Missing packaged compatibility tools" }
+          foreach ($item in Get-ChildItem -File codecs) {
+            $packaged = Join-Path $probe.Directory.FullName $item.Name
+            if ((Get-FileHash -LiteralPath $packaged).Hash -ne (Get-FileHash -LiteralPath $item.FullName).Hash) { throw "Incorrectly packaged $($item.Name)" }
+          }
+          Write-Host "Installer media files and license hashes passed"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & (Join-Path $probe.Directory.FullName 'ffmpeg.exe') -version
+          if ($LASTEXITCODE) { throw "Packaged FFmpeg needs an external dependency" }
+          & $probe.FullName -v error -show_entries stream=codec_name -of csv samples/sample.mp4
+          if ($LASTEXITCODE) { throw "Packaged FFprobe smoke check failed" }
+      - name: Test native player, playlist access, update and signature checks
+        working-directory: desktop/src-tauri
+        run: |
+          cargo test --locked --release --lib
+      - name: Install and verify Arabic shortcuts and Apps entry
+        working-directory: desktop
+        shell: pwsh
+        timeout-minutes: 6
+        run: ./player/install-check.ps1
+      - name: Exercise packaged Minimize to Tray on Windows
+        working-directory: desktop
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./player/tray-smoke.ps1
 
+      - name: Prepare verified signing tool
+        if: env.HAMZA_STABLE == 'true'
+        shell: pwsh
+        run: |
+          # minisign 0.12 predates GitHub's asset digests, so the release API reports none.
+          # The archive is pinned by hash instead; it is immutable on a published tag.
+          $expected = '37b600344e20c19314b2e82813db2bfdcc408b77b876f7727889dbd46d539479'
+          $archive = Join-Path $env:RUNNER_TEMP 'minisign.zip'
+          Invoke-WebRequest 'https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip' -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Signing tool sha256 $actual"
+          if ($actual -ne $expected) { throw 'Signing tool mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'minisign'
+          Expand-Archive $archive $dir
+          $exe = Get-ChildItem $dir -Recurse -Filter minisign.exe | Where-Object FullName -Match 'x86_64' | Select-Object -First 1
+          if (!$exe) { throw 'Missing signing tool' }
+          $exe.DirectoryName >> $env:GITHUB_PATH
+      - name: Stage signed Windows installer
+        if: env.HAMZA_STABLE == 'true'
+        working-directory: desktop
+        env:
+          HAMZA_UPDATER_PUBLIC_KEY: ${{ secrets.AAZ_UPDATER_PUBLIC_KEY || vars.AAZ_UPDATER_PUBLIC_KEY }}
+          HAMZA_UPDATER_SIGNING_KEY: ${{ secrets.AAZ_UPDATER_SIGNING_KEY }}
+          HAMZA_UPDATER_SIGNING_KEY_PASSWORD: ${{ secrets.AAZ_UPDATER_SIGNING_KEY_PASSWORD }}
+        run: ./player/package.ps1 -Sign
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: env.HAMZA_STABLE == 'true'
+        with:
+          name: Hamza-Player-Signed
+          path: desktop/player-out/
+          if-no-files-found: error
   publish:
-    needs: [build-windows, build-android]
-    if: needs.build-windows.outputs.should_release == 'true' && inputs.allow_unsigned_preview != true
+    needs: windows
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Hamza Player 2.0.1')
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          pattern: Hamza-stage-*
+          persist-credentials: false
+      - name: Take the signed installer this run built
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Hamza-Player-Signed
           path: stage
-          merge-multiple: true
-      - name: Create a new signed release only
+      - name: Include the corresponding codec sources
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Windows-codec-sources
+          path: stage
+      - name: Refuse to publish anything unverified
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.build-windows.outputs.tag }}
+          TAG: ${{ inputs.release_tag || '2.0.1' }}
         run: |
           set -euo pipefail
-          mv stage/notes.md notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "همزة $TAG" --notes-file notes.md stage/*
+          case "$TAG" in ''|*[!0-9.]*) echo "::error::release_tag must be a numeric version such as 2.0.1"; exit 1 ;; esac
+          ls -l stage
+          setup=$(find stage -maxdepth 1 -name 'Hamza-Player-Setup-*.exe' -print -quit)
+          if [ -z "$setup" ]; then echo "::error::the artifact carries no Player installer"; exit 1; fi
+          name=$(basename "$setup")
+          version=$(node -p "require('./desktop/package.json').version")
+          test "$TAG" = "$version"
+          [[ $TAG =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$name" = "Hamza-Player-Setup-$TAG.exe"
+          (cd stage && sha256sum -c SHA256SUMS.txt)
+          if [ ! -f "$setup.minisig" ]; then echo "::error::$name has no Minisign signature"; exit 1; fi
+          if ! grep -q '^untrusted comment: signature from minisign secret key' "$setup.minisig"; then echo "::error::$name.minisig is not a Minisign signature"; exit 1; fi
+          if [ ! -f stage/SHA256SUMS.txt ]; then echo "::error::SHA256SUMS.txt is missing"; exit 1; fi
+          if ! grep -qi "  $name$" stage/SHA256SUMS.txt; then echo "::error::SHA256SUMS.txt does not cover $name"; exit 1; fi
+          test "$(sed -n '3p' "$setup.minisig" | tr -d '\r')" = "trusted comment: hamza-player|version=$TAG|file=$name|sha256=$(sha256sum "$setup" | cut -d' ' -f1)"
+          size=$(stat -c%s "$setup")
+          if [ "$size" -lt 2000000 ]; then echo "::error::installer is implausibly small: $size bytes"; exit 1; fi
+          echo "installer=$name bytes=$size"
+      - name: Take the release notes for this version from the changelog
+        env:
+          TAG: ${{ inputs.release_tag || '2.0.1' }}
+        run: |
+          set -euo pipefail
+          awk -v heading="## [$TAG]" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md | sed -e '/^---$/d' -e '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then echo "::error::CHANGELOG.md has no section headed '## [$TAG]'"; exit 1; fi
+          cat notes.md
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag || '2.0.1' }}
+          TITLE: ${{ inputs.release_title }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::release $TAG already exists; bump release_tag"; exit 1; fi
+          title="${TITLE:-همزة بلاير $TAG}"
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest stage/*
+
+      - name: Verify the published feed read by Check for Updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag || '2.0.1' }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if gh api "repos/$GH_REPO/releases/latest" > feed.json && jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft == false) and (.prerelease == false) and ([.assets[].name] | contains(["Hamza-Player-Setup-"+$tag+".exe","Hamza-Player-Setup-"+$tag+".exe.minisig","SHA256SUMS.txt"]))' feed.json; then
+              echo "Verified latest stable feed $TAG"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1

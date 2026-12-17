@@ -14,31 +14,31 @@ import { sanitizeSubtitleStyle as sanitizeSharedSubtitleStyle } from '../modules
 
 export const TAB_TO_SHELL_TYPES = Object.freeze(
   new Set([
-    'aaz-tab-ready',
-    'aaz-tab-state',
-    'aaz-new-tab',
-    'aaz-close-tab',
-    'aaz-cycle-tab',
-    'aaz-activate-index',
-    'aaz-shell-fullscreen',
-    'aaz-sync-prefs',
-    'aaz-tab-mini-mode',
-    'aaz-window-action',
-    'aaz-split-focus',
-    'aaz-split-request',
+    'hamza-tab-ready',
+    'hamza-tab-state',
+    'hamza-new-tab',
+    'hamza-close-tab',
+    'hamza-cycle-tab',
+    'hamza-activate-index',
+    'hamza-shell-fullscreen',
+    'hamza-sync-prefs',
+    'hamza-tab-mini-mode',
+    'hamza-window-action',
+    'hamza-split-focus',
+    'hamza-split-request',
   ])
 );
 
 export const SHELL_TO_TAB_TYPES = Object.freeze(
   new Set([
-    'aaz-open-external',
-    'aaz-apply-prefs',
-    'aaz-update-status',
-    'aaz-shell-mini-state',
-    'aaz-taskbar-action',
-    'aaz-split-state',
-    'aaz-open-picker',
-    'aaz-open-files',
+    'hamza-open-external',
+    'hamza-apply-prefs',
+    'hamza-update-status',
+    'hamza-shell-mini-state',
+    'hamza-taskbar-action',
+    'hamza-split-state',
+    'hamza-open-picker',
+    'hamza-open-files',
   ])
 );
 
@@ -113,12 +113,12 @@ export function validateTabToShellMessage(data, expectedTabId) {
   if (expectedTabId && tabId !== expectedTabId) return null;
 
   switch (type) {
-    case 'aaz-tab-ready':
-    case 'aaz-new-tab':
-    case 'aaz-close-tab':
+    case 'hamza-tab-ready':
+    case 'hamza-new-tab':
+    case 'hamza-close-tab':
       return { type, tabId };
 
-    case 'aaz-tab-state': {
+    case 'hamza-tab-state': {
       const kind = typeof data.kind === 'string' && ALLOWED_KINDS.has(data.kind) ? data.kind : '';
       return {
         type,
@@ -133,19 +133,19 @@ export function validateTabToShellMessage(data, expectedTabId) {
       };
     }
 
-    case 'aaz-cycle-tab':
+    case 'hamza-cycle-tab':
       return { type, tabId, dir: data.dir === -1 ? -1 : 1 };
 
-    case 'aaz-activate-index': {
+    case 'hamza-activate-index': {
       const idx = Number.isInteger(data.index) ? data.index : -1;
       if (idx < 0 || idx > 99) return null;
       return { type, tabId, index: idx };
     }
 
-    case 'aaz-shell-fullscreen':
+    case 'hamza-shell-fullscreen':
       return { type, tabId, active: Boolean(data.active) };
 
-    case 'aaz-sync-prefs': {
+    case 'hamza-sync-prefs': {
       const out = { type, tabId };
       if (ALLOWED_THEMES.has(data.theme)) out.theme = data.theme;
       if (ALLOWED_LANGS.has(data.lang)) out.lang = data.lang;
@@ -156,7 +156,7 @@ export function validateTabToShellMessage(data, expectedTabId) {
       return out;
     }
 
-    case 'aaz-tab-mini-mode':
+    case 'hamza-tab-mini-mode':
       return {
         type,
         tabId,
@@ -164,10 +164,10 @@ export function validateTabToShellMessage(data, expectedTabId) {
         alwaysOnTop: typeof data.alwaysOnTop === 'boolean' ? data.alwaysOnTop : undefined,
       };
 
-    case 'aaz-split-focus':
+    case 'hamza-split-focus':
       return { type, tabId };
 
-    case 'aaz-split-request': {
+    case 'hamza-split-request': {
       const action = typeof data.action === 'string' ? data.action.trim() : '';
       if (!ALLOWED_SPLIT_ACTIONS.has(action)) return null;
       const out = { type, tabId, action };
@@ -189,7 +189,7 @@ export function validateTabToShellMessage(data, expectedTabId) {
       return out;
     }
 
-    case 'aaz-window-action': {
+    case 'hamza-window-action': {
       const action = typeof data.action === 'string' ? data.action.trim() : '';
       if (!ALLOWED_WINDOW_ACTIONS.has(action)) return null;
       const out = { type, tabId, action };
@@ -217,7 +217,7 @@ export function validateShellToTabMessage(data) {
   if (!SHELL_TO_TAB_TYPES.has(type)) return null;
 
   switch (type) {
-    case 'aaz-open-external': {
+    case 'hamza-open-external': {
       if (!Array.isArray(data.paths)) return null;
       const paths = data.paths
         .filter((p) => typeof p === 'string' && p.trim().length > 0 && p.length <= 1024)
@@ -226,7 +226,7 @@ export function validateShellToTabMessage(data) {
       return { type, paths };
     }
 
-    case 'aaz-apply-prefs': {
+    case 'hamza-apply-prefs': {
       const out = { type };
       if (ALLOWED_THEMES.has(data.theme)) out.theme = data.theme;
       if (ALLOWED_LANGS.has(data.lang)) out.lang = data.lang;
@@ -237,7 +237,7 @@ export function validateShellToTabMessage(data) {
       return out;
     }
 
-    case 'aaz-update-status': {
+    case 'hamza-update-status': {
       if (!data.payload || typeof data.payload !== 'object' || Array.isArray(data.payload)) {
         return null;
       }
@@ -256,20 +256,20 @@ export function validateShellToTabMessage(data) {
       return { type, payload };
     }
 
-    case 'aaz-shell-mini-state':
+    case 'hamza-shell-mini-state':
       return {
         type,
         enabled: Boolean(data.enabled),
         alwaysOnTop: typeof data.alwaysOnTop === 'boolean' ? data.alwaysOnTop : undefined,
       };
 
-    case 'aaz-taskbar-action': {
+    case 'hamza-taskbar-action': {
       const action = typeof data.action === 'string' ? data.action.trim() : '';
       if (!ALLOWED_TASKBAR_ACTIONS.has(action)) return null;
       return { type, action };
     }
 
-    case 'aaz-split-state':
+    case 'hamza-split-state':
       return {
         type,
         active: Boolean(data.active),
@@ -278,10 +278,10 @@ export function validateShellToTabMessage(data) {
         soloAudio: Boolean(data.soloAudio),
       };
 
-    case 'aaz-open-picker':
+    case 'hamza-open-picker':
       return { type };
 
-    case 'aaz-open-files': {
+    case 'hamza-open-files': {
       if (!Array.isArray(data.files)) return null;
       const files = data.files.filter(isFileLike).slice(0, 50);
       if (files.length === 0) return null;

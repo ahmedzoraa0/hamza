@@ -1,3 +1,4 @@
+import { report } from '../player/diagnostics.js';
 /**
  * Window Layout Persistence & Mini Player Coordinator (Phase 3 Features 4 & 5).
  *
@@ -108,7 +109,7 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
   function scheduleGeometrySave(delayMs = 350) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      captureAndSaveCurrentGeometry().catch(() => {});
+      captureAndSaveCurrentGeometry().catch(error => report('layout.save', error));
     }, delayMs);
   }
 
@@ -143,7 +144,7 @@ export function createWindowLayoutManager({ storageManager, desktopBridge }) {
               }
             });
           }
-        } catch {}
+        } catch (error) { report('layout.restore', error); }
       }
 
       if (desktopBridge && typeof desktopBridge.setMiniMode === 'function') {

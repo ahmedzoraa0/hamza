@@ -16,6 +16,7 @@ function copyDirClean(src, dest) {
 }
 
 // 1. Copy modular frontend (index.html + css/ + js/ + public/fonts/) into desktop/app/
+fs.rmSync(appDir, { recursive: true, force: true });
 fs.mkdirSync(appDir, { recursive: true });
 fs.copyFileSync(path.join(rootDir, 'index.html'), path.join(appDir, 'index.html'));
 copyDirClean(path.join(rootDir, 'css'), path.join(appDir, 'css'));
@@ -32,6 +33,11 @@ const version = pkg.version;
 const tauriConfPath = path.join(tauriDir, 'tauri.conf.json');
 const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, 'utf8'));
 tauriConf.version = version;
+tauriConf.bundle.resources = {};
+fs.mkdirSync(path.join(desktopDir, 'codecs'), {recursive:true});
+for (const file of fs.readdirSync(path.join(desktopDir, 'codecs'), {withFileTypes:true}).filter(f=>f.isFile()).map(f=>f.name)) {
+  if (/^[a-zA-Z0-9_.-]+\.(dll|exe|txt)$/.test(file)) tauriConf.bundle.resources['../codecs/' + file] = 'codecs/' + file;
+}
 fs.writeFileSync(tauriConfPath, JSON.stringify(tauriConf, null, 2) + '\n', 'utf8');
 
 const cargoPath = path.join(tauriDir, 'Cargo.toml');
@@ -75,7 +81,7 @@ if (fs.existsSync(srcPng)) {
 }
 
 // 4. Bind GitHub repository & Minisign public key into compile-time Rust repo_config.json
-const repoSlug = process.env.GITHUB_REPOSITORY || '';
+const repoSlug = process.env.GITHUB_REPOSITORY || 'ahmedzoraa0/hamza';
 const repoCfgPath = path.join(tauriDir, 'src', 'repo_config.json');
 let existingPubKey = '';
 if (fs.existsSync(repoCfgPath)) {
@@ -88,10 +94,10 @@ if (fs.existsSync(repoCfgPath)) {
     existingPubKey = '';
   }
 }
-const updaterPublicKey = (process.env.AAZ_UPDATER_PUBLIC_KEY || existingPubKey || '').trim();
+const updaterPublicKey = (process.env.HAMZA_UPDATER_PUBLIC_KEY || existingPubKey || '').trim();
 fs.writeFileSync(
   repoCfgPath,
-  JSON.stringify({ repo: repoSlug, updaterPublicKey }, null, 2) + '\n',
+  JSON.stringify({ repo: repoSlug, updaterPublicKey, preview: false }, null, 2) + '\n',
   'utf8'
 );
 console.log(

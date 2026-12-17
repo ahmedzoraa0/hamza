@@ -29,6 +29,7 @@ export function createArtworkCache(fetchArtwork, { maxEntries = 72 } = {}) {
       ))
       .catch(() => null)
       .then((value) => {
+        if (pending.get(key) !== request) return null;
         pending.delete(key);
         entries.set(key, value);
         while (entries.size > limit) entries.delete(entries.keys().next().value);

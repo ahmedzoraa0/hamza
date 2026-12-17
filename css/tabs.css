@@ -1,0 +1,562 @@
+    /* =========================================================================
+       Browser-Style Multi-Tab Workspace Shell
+       ========================================================================= */
+    html.is-tab-shell #appShell {
+      display: none !important;
+    }
+
+    .workspace-shell {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    .workspace-shell[hidden] {
+      display: none !important;
+    }
+
+    .tabstrip {
+      height: 36px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      padding: 4px 0 0 8px;
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-hairline);
+      overflow: hidden;
+    }
+
+    html[dir="rtl"] .tabstrip {
+      padding: 4px 8px 0 0;
+    }
+
+    html.is-shell-fullscreen .tabstrip {
+      display: none !important;
+    }
+
+    .tabstrip-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 31px;
+      padding: 0 9px 1px 3px;
+      margin-inline-end: 2px;
+      border-inline-end: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+      color: var(--text-primary);
+      font-family: var(--font-ar);
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .tabstrip-brand-accent {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    /* Mobile top bar: logo only, no wordmark crowding the header.
+       Applies on Android generally and on any narrow (phone-width) layout;
+       desktop keeps the full "Hamza" wordmark. */
+    html.is-android .tabstrip-brand > span,
+    html.is-android .tabstrip-brand-accent {
+      display: none;
+    }
+
+    html.is-android .tabstrip-brand {
+      padding: 0 6px 1px;
+      border-inline-end: none;
+    }
+
+    @media (max-width: 768px) {
+      .tabstrip-brand > span,
+      .tabstrip-brand-accent {
+        display: none;
+      }
+      .tabstrip-brand {
+        padding: 0 6px 1px;
+        border-inline-end: none;
+      }
+    }
+
+    .tabstrip-drag-spacer {
+      flex: 1 1 32px;
+      min-width: 24px;
+      align-self: stretch;
+      margin-top: -4px;
+      cursor: default;
+    }
+
+    .win-controls {
+      display: inline-flex;
+      align-items: stretch;
+      align-self: stretch;
+      margin-top: -4px;
+      flex-shrink: 0;
+    }
+
+    .win-controls[hidden] {
+      display: none !important;
+    }
+
+    .win-ctrl-btn {
+      width: 44px;
+      height: 35px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      border-radius: 0;
+      transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+    }
+
+    @media (hover: hover) {
+  .win-ctrl-btn:hover {
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+}
+
+    @media (hover: hover) {
+  .win-ctrl-btn.is-close:hover {
+      background-color: #e81123;
+      color: #ffffff;
+    }
+}
+
+    .tabstrip-tabs {
+      flex: 0 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+
+    .tabstrip-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .workspace-tab {
+      position: relative;
+      height: 28px;
+      min-width: 112px;
+      max-width: 220px;
+      flex: 0 1 186px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 7px 0 10px;
+      border-radius: 7px 7px 0 0;
+      border: 1px solid transparent;
+      border-bottom: none;
+      background-color: var(--bg-inset);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+      flex-shrink: 0;
+    }
+
+    html[dir="rtl"] .workspace-tab {
+      padding: 0 10px 0 7px;
+    }
+
+    @media (hover: hover) {
+  .workspace-tab:hover {
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+}
+
+    .workspace-tab.is-active {
+      background-color: var(--bg-surface);
+      border-color: var(--border-hairline);
+      color: var(--text-primary);
+      font-weight: 600;
+      margin-bottom: -1px;
+      height: 29px;
+      z-index: 2;
+    }
+
+    .workspace-tab.is-active::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      border-radius: 0 0 2px 2px;
+      background-color: var(--accent);
+    }
+
+    .tab-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .workspace-tab.is-active .tab-status-dot {
+      background-color: var(--accent);
+    }
+
+    .tab-eq-anim {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 1.5px;
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
+    }
+
+    .tab-eq-anim span {
+      width: 2.5px;
+      border-radius: 1px;
+      background-color: var(--accent);
+      animation: hamzaTabEq 0.78s ease-in-out infinite alternate;
+    }
+
+    .tab-eq-anim span:nth-child(1) { height: 45%; animation-delay: 0s; }
+    .tab-eq-anim span:nth-child(2) { height: 100%; animation-delay: 0.2s; }
+    .tab-eq-anim span:nth-child(3) { height: 65%; animation-delay: 0.4s; }
+
+    @keyframes hamzaTabEq {
+      0% { transform: scaleY(0.32); }
+      100% { transform: scaleY(1); }
+    }
+
+    .tab-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: start;
+    }
+
+    .tab-sink-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background-color: var(--accent-soft);
+      color: var(--accent-text, var(--accent));
+      flex-shrink: 0;
+    }
+
+    .tab-close-btn {
+      width: 19px;
+      height: 19px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 120ms, color 120ms;
+    }
+
+    @media (hover: hover) {
+  .tab-close-btn:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+}
+
+    .tab-add-btn {
+      width: 25px;
+      height: 25px;
+      margin-bottom: 2px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 17px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms, color 140ms, border-color 140ms;
+    }
+
+    @media (hover: hover) {
+  .tab-add-btn:hover {
+      background-color: var(--bg-surface-elevated);
+      border-color: var(--border-hairline);
+      color: var(--accent-text, var(--accent));
+    }
+}
+
+    .tab-frames-host {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background-color: var(--bg-surface);
+    }
+
+    .tab-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background-color: var(--bg-surface);
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .tab-frame.is-active {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 2;
+    }
+
+    /* =========================================================================
+       Split view (two tabs side by side / stacked on phones)
+       ========================================================================= */
+    .tab-split-btn.is-on {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text, var(--accent));
+    }
+
+    .workspace-tab.in-split::after {
+      content: "";
+      position: absolute;
+      inset-inline: 8px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+      opacity: 0.55;
+    }
+
+    .tab-frame.is-split {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 2;
+    }
+
+    .tab-frame.is-split.split-focus {
+      box-shadow: inset 0 0 0 2px var(--accent);
+      z-index: 3;
+    }
+
+    .tab-frame.split-fs {
+      z-index: 9;
+      box-shadow: none;
+    }
+
+    .split-divider {
+      position: absolute;
+      z-index: 6;
+      background-color: var(--border-strong);
+      touch-action: none;
+      cursor: col-resize;
+      transition: background-color 120ms var(--ease-out);
+    }
+
+    .split-divider[hidden] {
+      display: none;
+    }
+
+    .split-divider[data-orientation="v"] {
+      cursor: row-resize;
+    }
+
+    .split-divider:focus-visible,
+    .split-divider.is-dragging {
+      background-color: var(--accent);
+      outline: none;
+    }
+
+    @media (hover: hover) {
+      .split-divider:hover {
+      background-color: var(--accent);
+      outline: none;
+    }
+    }
+
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface-elevated);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      opacity: 0.55;
+      transition: opacity 140ms var(--ease-out);
+    }
+
+    .split-divider[data-orientation="v"] .split-handle {
+      flex-direction: row;
+    }
+
+    .split-divider:focus-within .split-handle,
+    .split-divider.is-dragging .split-handle {
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      .split-divider:hover .split-handle {
+      opacity: 1;
+    }
+    }
+
+    @media (hover: none) {
+      .split-handle {
+        opacity: 1;
+      }
+    }
+
+    .split-handle-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .split-handle-btn:focus-visible {
+      background-color: var(--accent-soft);
+      color: var(--accent-text, var(--accent));
+      outline: none;
+    }
+
+    @media (hover: hover) {
+      .split-handle-btn:hover {
+      background-color: var(--accent-soft);
+      color: var(--accent-text, var(--accent));
+      outline: none;
+    }
+    }
+
+    .split-handle-btn.is-close:focus-visible {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    @media (hover: hover) {
+      .split-handle-btn.is-close:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+    }
+
+    .split-drag-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      cursor: col-resize;
+    }
+
+    .split-drag-shield[hidden] {
+      display: none;
+    }
+
+    .split-menu {
+      position: fixed;
+      z-index: 4000;
+      min-width: 230px;
+      max-width: min(360px, calc(100vw - 16px));
+      padding: 6px;
+      border-radius: var(--radius-panel);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface-elevated);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .split-menu-item {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .split-menu-item:focus-visible {
+      background-color: var(--accent-soft);
+      outline: none;
+    }
+
+    @media (hover: hover) {
+      .split-menu-item:hover {
+      background-color: var(--accent-soft);
+      outline: none;
+    }
+    }
+
+    .split-menu-item.is-checked::before {
+      content: "✓ ";
+      color: var(--accent-text, var(--accent));
+      font-weight: 800;
+    }
+
+    .split-menu-sep {
+      margin: 4px 6px 2px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .split-menu-sep:empty {
+      padding: 0;
+      margin: 3px 0;
+    }
+
+    /* Inside a split pane that is short (stacked layout / phones): give the media the space, queue stays one tap away via its toggle */
+    @media (max-height: 540px) {
+      html.is-split-pane .sidebar-pane,
+      html.is-split-pane .sidebar-resizer {
+        display: none;
+      }
+    }
+

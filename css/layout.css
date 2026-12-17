@@ -1,0 +1,460 @@
+/* The reading direction is independent of the physical placement of the drawer. */
+html:root:not([data-theme=light]){
+ --text-muted:#b3c2cd;--range-track:color-mix(in srgb,var(--night) 72%,white);
+ --accent-ink:#101d23;--bg-surface-hover:color-mix(in srgb,var(--night) 86%,white)
+}
+html:root[data-theme=light]{
+ --accent:color-mix(in srgb,var(--tone) 40%,#081626);--accent-ink:#fff;
+ --bg-surface-hover:color-mix(in srgb,var(--light) 85%,var(--rim));
+ --range-track:color-mix(in srgb,var(--light) 76%,#102436)
+}
+html:root.adaptive:not([data-theme=light]){--accent:color-mix(in srgb,var(--artTone,var(--tone)) 36%,white)}
+html:root.adaptive[data-theme=light]{--accent:color-mix(in srgb,var(--artTone,var(--tone)) 34%,#071421)}
+html .playerUIRail button:hover{color:var(--accent)}
+#appShell #audioStage{color:var(--text-primary)}
+#appShell #trackSubpath{color:var(--text-secondary)}
+#appShell .playerUIHome h1{text-align:center;color:var(--text-primary)}
+#appShell #trackTitle,.playerUIHome h1{font-family:"El Messiri",var(--font-sans);line-height:1.48}
+html[lang=ar] #appShell .playerUIHome h1,html[lang=ar] :is(#playerUIDialog>header strong,.modal-title){
+  font-family:"El Messiri",var(--font-ar),sans-serif;
+  font-weight:700;font-synthesis:none;line-height:1.65;letter-spacing:normal
+}
+html[lang=ar] :is(#playerUIDialog>header strong,.modal-title){font-size:23px}
+html[lang=ar] :is(#trackTitle,.settings-group-title,.playlist-title,.presetGrid button,.lyrics-panel-head strong){
+ font-family:"El Messiri",var(--font-ar),sans-serif;font-weight:700;letter-spacing:normal
+}
+html[lang=ar] .playerUIRail button{font-family:"El Messiri",var(--font-ar);font-size:13px}
+html[lang=ar] .playerUIHome small{letter-spacing:.3em}
+html[lang=ar] :is(.menu-trigger,.stage-kicker){letter-spacing:normal}
+/* Keep the scroll gutter, icon rows and captions anchored across both languages. */
+html #playerUIDialog[open]:has(.playerUIGrid)>header strong{line-height:38px}
+#playerUIDialog .playerUIBody:has(.playerUIGrid){direction:rtl}
+html[lang=en] #playerUIDialog .playerUIBody:has(.playerUIGrid) .playerUIRow{direction:ltr}
+#playerUIDialog .playerUIBody:has(.playerUIGrid) button{line-height:20px}
+#playerUIDialog .playerUIGrid{direction:rtl;grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
+#playerUIDialog .playerUIGrid button{
+ min-width:0;text-align:center;white-space:normal;overflow-wrap:anywhere;
+ background:linear-gradient(150deg,color-mix(in srgb,var(--swatch) 14%,transparent),transparent),var(--bg-surface);
+ color:var(--text-primary);border:1px solid var(--border-hairline);padding:14px 8px;align-content:start
+}
+#playerUIDialog .playerUIGrid button:is(:hover,[aria-pressed=true]){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#playerUIDialog .playerUIGrid span{color:var(--swatch);width:46px;height:46px}
+html[data-theme=light] #playerUIDialog .playerUIGrid span{color:color-mix(in srgb,var(--swatch) 54%,black)}
+#playerUIDialog .playerUIGrid svg{stroke-width:3.5;overflow:visible}
+html[lang=en] .playerUIGrid button{direction:ltr}
+#playerUIDialog:has(.prefTabs),#settingsModal .settings-modal-card{width:min(760px,94vw);max-width:94vw}
+#settingsModal .settings-modal-card{overflow:hidden;padding:0;gap:0}
+#settingsModal .settings-body{padding:16px 20px;max-width:none;margin:0}
+#settingsModal .modal-header{justify-content:space-between;padding-inline:18px}
+#settingsModal .modal-title{text-align:start}
+#settingsModal #closeSettingsBtn{position:static;transform:none;width:34px;height:34px;background:var(--accent-soft);color:var(--text-primary)}
+#settingsModal .settings-row-stack{flex-direction:row;align-items:center}
+#settingsModal .settings-row-stack .settings-label-col{align-items:flex-start;text-align:start}
+#settingsModal .settings-row-stack .settings-control{width:auto;min-width:0}
+#settingsModal .settings-row-stack .btn{width:auto;padding-inline:14px}
+#settingsModal .settings-label{font-size:14px}
+#settingsModal .settings-sub{font-size:12px}
+#settingsModal .settingsExtras button{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-hairline)}
+#settingsModal .settingsExtras button:after{content:'›';color:var(--accent);font:18px/1 sans-serif}
+html[dir=rtl] #settingsModal .settingsExtras button:after{content:'‹'}
+#settingsModal .settings-row{gap:10px;flex-wrap:wrap}
+#settingsModal .settings-control{max-width:100%}
+#settingsModal .settings-label-col{flex:1 1 174px;min-width:0}
+#settingsModal .settings-backup-actions{flex-wrap:wrap}
+#settingsModal .prefsPanel[hidden]{display:none!important}
+.prefsPanel,.settingsExtras,.prefList{display:grid;gap:8px;min-width:0;align-content:start}
+.settingsExtras:empty{display:none}
+.settingsExtras button{text-align:start;padding:12px 14px}
+.prefTabs{display:flex;flex-wrap:wrap;gap:4px;flex:none;padding:10px 14px;border-bottom:1px solid var(--border-strong);background:var(--bg-surface)}
+.prefTabs .playerUIBtn{background:transparent;color:var(--text-secondary);font-size:13px;padding:7px 10px;border-radius:9px}
+.prefTabs .playerUIBtn:hover{background:var(--accent-soft);color:var(--accent)}
+.prefTabs [aria-pressed=true],#playerUIDialog [data-scheme][aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+#playerUIDialog:has(.prefTabs) .playerUIBody{height:min(390px,55vh);align-content:start;overflow-x:hidden}
+.prefNote{color:var(--text-secondary);font-size:13px;margin:0 0 4px;line-height:1.6}
+.presetGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.presetGrid button{display:grid;gap:3px;text-align:start;border:1px solid var(--border-hairline);font-size:15px;padding:14px}
+.presetGrid button small{font:12px/1.55 var(--font-sans);color:var(--text-secondary)}
+.presetGrid button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.profileLine,.prefLine,.prefLine label{display:flex;gap:9px;align-items:center;min-width:0}
+.prefLine{min-height:40px;padding:5px 3px;border-bottom:1px solid var(--border-hairline);justify-content:space-between;font-size:14px}
+#playerUIDialog .prefLine label{flex:auto;justify-content:flex-start;cursor:pointer}
+.prefLine input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:var(--accent)}
+.prefLine input[type=range]{width:38%;margin-inline-start:auto;accent-color:var(--accent)}
+.prefLine output{font:13px var(--font-mono);width:5ch;direction:ltr;text-align:end}
+.prefLine button{width:34px;height:32px;padding:0}
+.prefLine button:disabled{opacity:.32}
+.profileLine{flex-wrap:wrap;margin-block-start:8px}
+.profileLine input{flex:1;min-width:120px}
+@media(max-width:600px){.presetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.prefTabs .playerUIBtn{padding:5px 7px}.prefTabs{padding:8px}}
+/* Each control owns its hit area. Let a group wrap before shrinking a single button. */
+#appShell .transport-dock{flex:none;max-width:100%;padding:7px 14px 10px;gap:6px}
+#appShell .dock-controls .dock-right{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ width:auto;min-width:0;max-width:100%;height:auto;gap:var(--playerUI-gap,6px)
+}
+
+#appShell .dock-controls :is(.dock-center,.dock-right)>*{flex:none;max-width:100%;margin:0}
+#appShell .dock-controls :is(.dock-center,.dock-right)>button:not(#playPauseBtn),#appShell #audioOutputBtn{
+ min-width:max(36px,calc(var(--playerUI-size,18px) + 14px));height:36px;width:auto;min-height:36px;
+ padding-inline:7px;white-space:nowrap;justify-content:center;align-items:center;box-sizing:border-box
+}
+#appShell .dock-controls #lyricsToggleBtn{border-radius:var(--shape);box-shadow:none;color:var(--accent);background:var(--accent-soft)}
+#appShell .dock-controls #playPauseBtn{flex:none;min-width:46px;min-height:46px;margin-inline:5px}
+#appShell .output-picker-wrap:has(#audioOutputBtn.playerUIHidden):has(#audioOutputPopover[hidden]){display:none}
+#appShell .transport-end .volume-group{display:flex;align-items:center;gap:5px}
+#appShell .dock-right .playerUIMore{order:51}
+#appShell #volumeSlider{width:clamp(72px,9vw,136px);min-width:68px}
+#appShell .dock-controls button.playerUIHidden,#appShell .video-tool-btn.playerUIHidden,#appShell .mini-hud-btn.playerUIHidden{display:none!important}
+#appShell .dock-controls .volume-group>*{flex:none}
+#appShell .dock-controls button svg{max-width:none;flex:none}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider]){direction:ltr}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider])::-webkit-slider-runnable-track{
+ background:linear-gradient(90deg,var(--accent) var(--progress,0%),var(--range-track) var(--progress,0%));height:6px
+}
+#appShell :is(#seekBar,#volumeSlider,#fsSeekBar,#miniSeekSlider,#miniVolSlider,[data-vol-slider])::-webkit-slider-thumb{outline:1px solid var(--accent);outline-offset:1px}
+#appShell .playerUIWave{opacity:.18}
+
+@media(max-width:670px){
+ #appShell .transport-dock{padding-inline:7px}
+ #appShell .dock-controls :is(.dock-right,.dock-center){column-gap:min(var(--playerUI-gap,6px),6px)}
+ #appShell .dock-controls .volume-readout{display:none}
+}
+#appShell #videoToolbar{
+ position:static;display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:center;
+ width:auto;max-width:100%;gap:4px;padding:0;opacity:1;visibility:inherit;pointer-events:inherit;
+ transform:none;border:0;box-shadow:none;background:none;backdrop-filter:none;color:var(--text-primary)
+}
+#appShell #videoToolbar .video-tool-btn{flex:none;min-width:36px;height:32px;white-space:nowrap;justify-content:center;border-radius:var(--shape);padding-inline:8px}
+#appShell #videoToolbar .video-tool-btn[hidden],#appShell #fsBottomHud #videoToolbar :is(#prevFrameBtn,#nextFrameBtn,#snapshotBtn),
+html:not(.is-video-playing) #appShell :is(#videoToolbar,.miniTools),
+#miniPlayerHud .mini-hud-bottom:not(:has(.miniTools[aria-expanded=true])) #videoToolbar{display:none!important}
+html:not(.allowFsLyrics) #appShell #fsLyricsBtn,#appShell #fsOrientLockBtn[hidden]{display:none!important}
+#appShell #fsBottomHud :is(.fs-hud-row,.fs-hud-left,.fs-hud-right){flex-wrap:wrap;justify-content:center;max-width:100%;gap:6px}
+
+#appShell #fsBottomHud .fs-hud-right :is(#fsPrevFrameBtn,#fsNextFrameBtn):not(.playerUIHidden){display:inline-flex}
+#appShell #fsBottomHud :is(.fs-hud-left,.fs-hud-right)>:not(#fsTitleLabel){flex:none}
+#appShell #fsBottomHud,#appShell .mini-hud-bottom{--text-primary:#fff;--text-secondary:#e0e7eb;--accent:var(--tone);--range-track:#566472}
+#appShell #fsBottomHud :is(button,#videoToolbar){color:white}
+
+#appShell #fsBottomHud{background:linear-gradient(transparent,#060e19cf 28%,#060e19ed)}
+#appShell #fsBottomHud #fsPlayBtn,#appShell #miniPlayBtn{background:var(--button);color:var(--ink);border-radius:var(--hand)}
+html #appShell #mediaStage:has(#videoFrame.is-fs-idle),html #appShell #mediaStage:has(#videoFrame.is-fs-idle) *{cursor:none!important}
+#appShell #videoFrame.is-fs-idle #fsBottomHud,#appShell #videoFrame.is-fs-idle #fsBottomHud *{visibility:hidden!important;pointer-events:none!important}
+#appShell .mini-hud-transport{display:flex;flex-wrap:wrap;gap:3px}
+#appShell .mini-hud-controls-row{flex-wrap:wrap;justify-content:center;gap:5px}
+#appShell #miniPlayerHud #videoToolbar{background:#07151fe6;padding:3px}
+html.is-video-playing.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom:has(.miniTools[aria-expanded=true]) #videoToolbar{
+ display:flex!important;max-height:36vh;overflow:auto
+}
+html.is-mini-player #appShell #miniPlayerHud #videoToolbar .video-tool-btn{height:28px;min-width:30px;padding-inline:6px}
+html.is-mini-player #appShell .playerUIModes{display:none}
+html.is-mini-player #appShell #miniPlayerHud{--accent:var(--tone);--text-primary:#fff;--text-secondary:#e1eae6}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom{min-height:0;overflow-y:auto}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-bottom>*{flex:none}
+html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
+#appShell .mini-hud-btn{flex:none}
+
+#playerUIDialog .prefLine .choiceButton{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ width:clamp(156px,40%,248px);height:38px;max-width:60%;padding-inline:13px;
+ border:1px solid var(--border-strong);color:var(--text-primary);text-align:start
+}
+#playerUIDialog .choiceButton[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.choiceArrow{color:var(--accent);font:18px/1 sans-serif;transform:translateY(-2px)}
+.choiceButton[aria-expanded=true] .choiceArrow{transform:rotate(180deg)}
+#playerUIDialog .choiceList{
+ position:absolute;z-index:50;flex:none;box-sizing:border-box;display:grid;gap:2px;
+ padding:5px;background:var(--bg-surface-elevated);border:1px solid var(--accent-border);border-radius:13px;
+ box-shadow:0 9px 30px #0004;overflow-y:auto;overscroll-behavior:contain
+}
+#playerUIDialog .choiceList [role=option]{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;
+ text-align:start;border-radius:8px;min-height:37px;background:transparent;color:var(--text-primary)
+}
+#playerUIDialog .choiceList [aria-selected=true]{color:var(--accent)}
+#playerUIDialog .choiceList [aria-selected=true]:after{content:'✓'}
+#playerUIDialog .choiceList [role=option]:is(:hover,:focus){background:var(--accent-soft);outline:1px solid var(--accent-border)}
+
+/* A short View menu, with secondary commands available in Settings and search. */
+#menuBar .playerUIView>.settingsOnly{display:none!important}
+#menuBar .playerUIView{min-width:235px;padding:7px}
+#menuBar .playerUIView .menu-action{height:38px;text-align:start;justify-content:start;gap:10px;font-size:13px}
+#menuBar .playerUIView .menu-action:hover{background:var(--accent-soft)}
+#menuBar .playerUIView .menu-action[data-appearance]:before{
+ content:"";width:16px;height:16px;flex:none;box-sizing:border-box;border-radius:50%;
+ background:conic-gradient(from 40deg,#f39894,#e8c35d,#45c89e,#77bdf8,#f39894)
+}
+#menuBar .playerUIView .menu-action[data-appearance=customize]:before{
+ border-radius:4px;background:linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 6px,var(--accent) 6px);
+ border:2px solid var(--accent);padding:2px;background-clip:content-box
+}
+#menuBar .playerUIView .menu-action[data-cmd=open-settings]{
+ margin-top:4px;border-top:1px solid var(--border-strong);justify-content:space-between;border-radius:0
+}
+#settingsModal .settings-body{min-height:min(96px,20vh);max-height:min(465px,59vh);overscroll-behavior:contain}
+#settingsModal .prefsPanel{flex:none}
+#settingsModal .settingsCommands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#settingsModal .settingsExtras{display:grid;gap:9px}
+#settingsModal .settingsExtras:empty{display:none}
+#settingsModal .settingsExtras .settingsAction{
+ display:flex;gap:8px;justify-content:space-between;text-align:start;align-items:center;
+ border:1px solid transparent;border-radius:9px;padding:9px 12px;color:var(--text-primary);
+ background:color-mix(in srgb,var(--bg-surface-elevated) 55%,transparent);
+ min-height:39px;font-size:13px;line-height:1.5;min-width:0;overflow-wrap:anywhere
+}
+#settingsModal .settingsExtras .settingsAction:hover:not(:disabled),#settingsModal .settingsExtras .currentOption{
+ background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)
+}
+#settingsModal .settingsExtras .settingsAction:after{content:none}
+#settingsModal .settingsExtras .currentOption:after{content:'✓'}
+#settingsModal .settingsAction kbd,#settingsModal .settingsAction small{color:var(--text-secondary);font-size:11px;direction:ltr}
+#settingsModal .commandGroup{border-top:1px solid var(--border-strong);padding:0 3px}
+#settingsModal .commandGroup summary{padding:12px 8px;cursor:pointer;color:var(--text-primary);font-size:13px;font-weight:600}
+#settingsModal .commandGroup summary small{margin-inline-start:14px;color:var(--accent)}
+#settingsModal .settingsHistory{display:grid;gap:6px;margin-top:8px}
+#settingsModal .settingsHistoryLine{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:4px}
+#settingsModal .settingsExtras .settingsAction.careful{border-inline-start:3px solid #cf7359}
+#settingsModal .settingsAction:disabled{opacity:.48;cursor:default}
+@media(max-width:560px){#settingsModal .settingsCommands{grid-template-columns:1fr}}
+
+#appShell #videoFrame{background:#020303}
+#appShell #videoEdges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.54;z-index:0}
+#appShell #videoEdges[hidden]{display:none!important}
+#appShell #videoViewportStage{position:relative;z-index:1;background:transparent}
+#appShell #mediaEngine{background:transparent}
+#menuBar .menu-action[data-playerUI]{text-align:start}
+#settingsModal .settingsExtras .settingsAction[aria-checked=true]{color:var(--accent)}
+
+/* Settings hierarchy and keyboard focus */
+#settingsModal .playerUILevel{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent);margin:0 0 10px;flex-wrap:wrap}
+#settingsModal .playerUILevel button{flex:1;min-height:36px;background:transparent;border:0;color:inherit}
+#settingsModal .playerUILevel [aria-pressed=true]{background:color-mix(in srgb,var(--tone) 22%,transparent);box-shadow:inset 0 0 0 1px var(--tone)}
+#settingsModal .storageTools{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+#settingsModal .storageTools label{grid-column:1/-1}
+#settingsModal .storageNote{font-size:.9em;line-height:1.65;margin:0;overflow-wrap:anywhere}
+#settingsModal .settingsExtras h3{font-size:1em;margin:12px 0 0}
+#settingsModal .settingsExtras .playerUIBtn{height:auto;white-space:normal;min-height:40px}
+#settingsModal .careful{border-inline-start:3px solid #cf7359}
+.playerUIFeedback{position:sticky;top:0;z-index:4;background:#152532;color:#fff;padding:10px 14px;border-radius:12px;line-height:1.6;border-inline-start:4px solid var(--tone);overflow-wrap:anywhere}
+.playerUIFeedback[role=alert]{border-color:#f28b72}
+:is(#settingsModal,#playerUIDialog,.playerUIHome,.playerUIRail) :is(button,summary,input):focus-visible{outline:2px solid var(--tone);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.playerUIHome *,.playerUIRail *,#playerUIDialog *,#settingsModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Windows player surfaces */
+#appShell #playerUIFileInfo{order:49;color:var(--text-primary);display:inline-flex}
+#appShell #playerUIFileInfo:disabled{opacity:.42}
+#appShell #playerUIFileInfo svg{width:var(--playerUI-size,18px);height:var(--playerUI-size,18px)}
+html[lang=en] :is(#playerUIDialog>header strong,.modal-title,.settings-group-title,.playlist-title,.presetGrid button,.lyrics-panel-head strong),
+#appShell :is(#trackTitle,#fsTitleLabel,.dock-now-title),.playerUIHome h1,.playerUIQuestion strong{
+ font-family:"El Messiri",var(--font-sans),sans-serif;letter-spacing:normal;font-weight:700
+}
+#appShell .playerUIModes{align-items:center;gap:2px;overflow:hidden;max-width:calc(100% - 14px);padding:4px;border-radius:999px}
+#appShell .playerUIModes .playerUIBtn{min-width:0;flex:0 1 auto;white-space:nowrap;line-height:1.5;border-radius:999px;margin:0;transform:none}
+#appShell .playerUIModes button:focus-visible{outline-offset:-3px}
+#mediaStage>.modal-backdrop{position:fixed;inset:0;z-index:2147483600;pointer-events:auto}
+html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice),
+html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice) *{cursor:auto!important}
+html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice) button{cursor:pointer!important}
+.playerUIQuestion{position:fixed;inset:0;margin:auto;color:var(--text-primary);background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:20px;
+ padding:22px;max-width:min(410px,90vw);max-height:86dvh;box-sizing:border-box;box-shadow:0 18px 64px #0006;font:inherit}
+.playerUIQuestion::backdrop{background:rgb(4 12 21/.64);backdrop-filter:blur(5px)}
+.playerUIQuestion strong{color:var(--accent);font-size:22px}
+.playerUIQuestion p{line-height:1.7;overflow-wrap:anywhere;white-space:pre-line;margin:8px 0 20px}
+.playerUIQuestion footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.playerUIQuestion button{min-width:86px;min-height:38px}
+.playerUIQuestion [data-answer=accept]{background:var(--accent);color:var(--accent-ink)}
+.playerUIQuestion button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html .status-notice{background:var(--bg-surface);color:var(--text-primary);border-radius:16px;border:1px solid var(--border-strong);box-shadow:0 12px 32px #0004}
+html .status-notice-text{overflow-wrap:anywhere;line-height:1.55}
+html .status-notice.is-error{border-inline-start:4px solid #e3a851}
+
+#subtitleOverlay .subtitle-cue-stack{max-width:min(100%,var(--sub-width,100%));gap:var(--sub-gap,6px)}
+#subtitleOverlay .subtitle-cue-box{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere}
+#subtitleModal .sub-preview-stage{height:130px;justify-content:flex-start;padding:6px 12px;overflow:auto}
+#subtitleModal #subPreviewBox{font-size:var(--sub-size);font-family:var(--sub-font);font-weight:var(--sub-weight);
+ font-style:var(--sub-italic);background:var(--sub-bg);color:var(--sub-color);text-shadow:var(--sub-shadow);
+ border:var(--sub-border-w) solid var(--sub-border-color);border-radius:var(--sub-radius);
+ -webkit-text-stroke:var(--sub-outline-w) var(--sub-outline-color);flex:none;max-width:100%;box-sizing:border-box;
+ margin-block:auto 0;position:relative}
+#subFontSizeVal{white-space:nowrap;direction:ltr}
+
+/* Menu and reading panes follow the language. Physical controls keep a
+   single orientation, including gradients, keys and pointer coordinates. */
+html #appShell :is(.transport-dock,#videoToolbar,#fsBottomHud,#miniPlayerHud,.playerUIModes),
+html #subtitleModal,html input[type=range]{direction:ltr!important}
+html[lang=ar] #subtitleModal :is(.modal-title,.sub-section-title,.sub-field-head span:first-child,.sub-sync-hint,button,input[type=search],input[type=text],select,[data-i18n]),
+html[lang=ar] :is(.transport-dock,#miniPlayerHud,#fsBottomHud) [data-i18n]:not(#dockNowMeta,#dockNowTitle,#fsTitleLabel){direction:rtl;unicode-bidi:isolate}
+#subtitleModal #subPreviewBox,.dock-now-title,#fsTitleLabel{unicode-bidi:plaintext}
+#appShell .dock-now-text{direction:ltr;text-align:left}
+#appShell #dockNowMeta{direction:ltr;unicode-bidi:isolate}
+html[lang=ar] #subtitleModal :is(.sub-section-title,.sub-sync-hint){text-align:right}
+#miniPlayerHud .mini-hud-transport svg{transform:none}
+#appShell .dock-right #miniPlayerBtn{order:48;color:var(--text-primary)}
+#appShell .transport-dock #videoToolbar .video-tool-btn{color:var(--text-primary);background:transparent}
+#appShell .transport-dock #videoToolbar .video-tool-btn:hover{color:var(--accent);background:var(--accent-soft)}
+#appShell .transport-dock #videoToolbar .video-tool-btn.is-active{background:var(--accent);color:var(--accent-ink)}
+#appShell #videoToolbar .video-tool-btn:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+#appShell :is(#miniPlayerHud,#fsBottomHud) #videoToolbar .video-tool-btn{color:white}
+#appShell :is(#miniPlayerHud,#fsBottomHud) #videoToolbar .video-tool-btn.is-active{color:#07151f;background:var(--tone)}
+
+.playerUITicker[data-repeat]:hover{animation-play-state:paused}
+.lyrics-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;
+ color:var(--text-primary);background:var(--bg-surface-elevated);overflow-wrap:anywhere}
+@media(max-width:420px){
+ #playerUIDialog:has(.playerUIGrid){padding:10px;max-height:94vh}
+ #playerUIDialog:has(.playerUIGrid)>header{margin-bottom:4px}
+ html #playerUIDialog[open]:has(.playerUIGrid)>header strong{line-height:30px}
+ #playerUIDialog .playerUIGrid{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #playerUIDialog .playerUIGrid button{gap:4px;padding:8px 4px}
+ #playerUIDialog .playerUIGrid span{height:32px;width:32px}
+}
+@media(max-width:319px){
+ #appShell .topbar-right{display:none!important}
+ #appShell .topbar{padding-inline:8px}
+ #appShell .topbar-left{min-width:0;max-width:100%}
+ #appShell #menuOverflow{display:inline-flex;flex:none}
+}
+@media(max-width:260px){
+ #playerUIDialog .playerUIGrid{grid-template-columns:1fr}
+}
+
+/* Equal side tracks put play at the window midpoint even for asymmetric presets. */
+#appShell .dock-controls, #appShell #fsBottomHud .fs-hud-row,
+#appShell #miniPlayerHud .mini-hud-controls-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  direction:ltr;
+  width:100%;
+  gap:6px;
+}
+#appShell .dock-controls .dock-now, #appShell #fsBottomHud .fs-hud-left {
+  display:flex;
+  grid-area:1/1;
+  justify-content:flex-start;
+  min-width:0;
+  overflow:hidden;
+}
+#appShell #fsBottomHud .fs-hud-left {flex-direction:column;align-items:flex-start;gap:2px}
+#appShell #fsTitleLabel {order:-1!important;max-width:100%;text-align:left}
+#appShell .dock-controls .dock-center, #appShell .fs-transport,
+#appShell #miniPlayerHud .mini-hud-transport {
+  grid-area:1/2;
+  display:grid;
+  grid-template-columns:repeat(2,var(--key)) auto repeat(2,var(--key));
+  --key:max(42px,calc(var(--playerUI-size,18px) + 16px));
+  gap:min(1vw,var(--playerUI-gap,6px));
+  align-items:center;
+  justify-items:center;
+  direction:ltr;
+}
+#appShell :is(.dock-center,.mini-hud-transport)>button {grid-row:1}
+#appShell #prevBtn {grid-column:1}
+#appShell #skipBackBtn {grid-column:2}
+#appShell #playPauseBtn {grid-column:3}
+#appShell #skipForwardBtn {grid-column:4}
+#appShell #nextBtn {grid-column:5}
+#appShell .fs-transport button {width:40px;height:40px;padding:0}
+#appShell .transport-end, #appShell .dock-controls .dock-right,
+#appShell #fsBottomHud .fs-hud-right {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  flex-wrap:wrap;
+  min-width:0;
+  gap:min(8px,var(--playerUI-gap,6px));
+}
+#appShell .transport-end {grid-area:1/3}
+#appShell .transport-end :is(.volume-group,.fs-volume-video) {flex:none;display:flex!important}
+#appShell #volumeSlider {width:106px}
+#appShell #miniPlayerHud .mini-hud-transport {grid-template-columns:34px auto 34px;gap:4px}
+#appShell #miniPrevBtn {grid-column:1}
+#appShell #miniPlayBtn {grid-column:2}
+#appShell #miniNextBtn {grid-column:3}
+#appShell #miniPlayerHud .miniTools {grid-area:1/1;justify-self:start}
+#appShell #miniPlayerHud .mini-hud-vol-group {grid-area:1/3;justify-self:end}
+#appShell #mediaStage>.transport-dock {position:absolute;inset:auto 0 0}
+#appShell #mediaStage:has(>.transport-dock) #audioStage {bottom:var(--dock-clearance);height:auto}
+#appShell #mediaStage:has(>.transport-dock) .fs-volume-audio {display:none!important}
+
+@media(max-width:1210px) {
+  #appShell .transport-end {display:contents}
+  #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/3;justify-self:end}
+  #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:2/1/auto/-1}
+}
+@media(max-width:760px) {
+  #appShell #volumeSlider, #appShell .fs-vol-slider {width:76px}
+  #appShell .transport-end :is(.fs-vol-readout,.volume-readout) {display:none}
+}
+@media(max-width:590px) {
+  #appShell .dock-controls, #appShell #fsBottomHud .fs-hud-row {grid-template-columns:minmax(0,1fr) auto}
+  /* Fit all eleven standard-size Professional tools at the Windows minimum. */
+  #appShell .dock-controls .dock-right {column-gap:min(3px,var(--playerUI-gap,6px))}
+  #appShell .dock-controls .dock-right>button:not(#playPauseBtn),
+  #appShell .dock-right #audioOutputBtn {padding-inline:4px}
+  #appShell .transport-end :is(.volume-group,.fs-volume-video) {grid-area:1/2}
+  #appShell .dock-controls .dock-center, #appShell .fs-transport {grid-area:2/1/auto/-1;justify-content:center}
+  #appShell .transport-end :is(.dock-right,.fs-hud-right) {grid-area:3/1/auto/-1}
+}
+@media(max-width:300px) {
+  #appShell .dock-controls .dock-center, #appShell .fs-transport {--key:34px;gap:0}
+  #appShell .dock-controls .dock-center>button:not(#playPauseBtn), #appShell .fs-transport button {min-width:30px;width:32px;padding:0}
+  #appShell .dock-controls #playPauseBtn {margin:0;min-width:38px;width:38px}
+  #appShell .transport-end :is(#volumeSlider,.fs-vol-slider) {width:48px;min-width:40px}
+  #appShell .dock-now #starCurrentBtn {display:none}
+}
+
+/* Anchor the picker to the dock even when opened via More or in Arabic. */
+#appShell .transport-dock:not(#mediaStage>.transport-dock) {position:relative}
+#appShell .dock-controls .output-picker-wrap {position:static}
+#appShell #audioOutputPopover {
+  left:auto;right:8px;bottom:calc(100% + 4px);
+  width:min(348px,calc(100vw - 16px));
+  max-height:min(390px,calc(100vh - var(--dock-clearance) - 72px));
+}
+#appShell #audioOutputFooter {flex-direction:column}
+#appShell #audioOutputFooter button {width:100%;min-height:32px;white-space:normal}
+#appShell #audioOutputFooter[hidden], #appShell #audioOutputFooter button[hidden] {display:none}
+#appShell #audioOutputList button {flex-shrink:0}
+
+/* Channel shortcuts live above the existing frequency controls. */
+#appShell #eqDrawer {
+  max-height:min(360px,48vh);
+  overflow:auto;
+  margin:4px 10px 8px;
+  padding:10px 14px;
+  overscroll-behavior:contain;
+  container-type:inline-size;
+}
+#appShell .channelTools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding-block:8px;
+  border-block:1px solid var(--border-hairline);
+}
+#appShell .channelTools label {
+  display:flex;
+  gap:7px;
+  align-items:center;
+  cursor:pointer;
+  min-height:34px;
+  font-size:13px;
+  font-weight:600;
+  border:1px solid var(--border-hairline);
+  border-radius:var(--shape);
+  padding:3px 10px;
+  color:var(--text-primary);
+  background:var(--bg-inset);
+}
+#appShell .channelTools label:has(:checked) {border-color:var(--accent);background:var(--accent-soft)}
+#appShell .channelTools label:has(:disabled) {opacity:.55;cursor:default}
+#appShell .channelTools input {accent-color:var(--accent);margin:0;cursor:inherit}
+#appShell .channelTools input[type=checkbox] {appearance:auto;width:16px;height:16px}
+#appShell .channelTools label:has([type=range]) {flex:1 1 42%;min-width:min(235px,100%)}
+#appShell .channelTools input[type=range] {direction:ltr;min-width:30px;flex:1;width:0;appearance:auto}
+#appShell .channelTools output {min-width:70px;text-align:end;font-variant-numeric:tabular-nums}
+@container(max-width:435px) {
+  #appShell #eqDrawer .eq-bands-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #appShell .channelTools label {flex-grow:1}
+}

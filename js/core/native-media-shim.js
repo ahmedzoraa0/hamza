@@ -77,6 +77,7 @@ export function installNativeMediaShim(mediaEl, native, opts = {}) {
     } catch (err) {
       if (typeof opts.onListenerError === 'function') opts.onListenerError('release', err);
     }
+    opts.onRevert?.();
     assign();
   };
 

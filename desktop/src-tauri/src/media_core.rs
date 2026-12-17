@@ -1,6 +1,6 @@
 //! Platform-neutral HTTP Range parsing and canonical `MediaRef` abstractions (R7, R10).
 //!
-//! Shared across the desktop `aazmedia://` protocol handler, Android protocol registration,
+//! Shared across the desktop `hamzamedia://` protocol handler, Android protocol registration,
 //! and the token-authenticated LAN cast server. Uses only `std` + `serde`.
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +18,7 @@ pub enum HttpRangeError {
 
 /// Parses a single HTTP `Range: bytes=...` header value against `file_len` with an optional
 /// maximum chunk cap. Strictly rejects malformed syntax, inverted bounds, and out-of-range
-/// offsets so both `aazmedia://` and the LAN cast server enforce identical bounds.
+/// offsets so both `hamzamedia://` and the LAN cast server enforce identical bounds.
 pub fn parse_http_range(
     range_val: &str,
     file_len: u64,

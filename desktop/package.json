@@ -1,19 +1,25 @@
 {
-  "name": "aaz-player",
-  "productName": "همزة",
-  "version": "2.0.0",
-  "description": "Hamza (همزة) — Lightweight Native Rust & WebView2 Local Audio & Video Player for Windows",
-  "author": "AAZ",
+  "name": "hamza-player",
+  "productName": "همزة بلاير",
+  "version": "2.0.1",
+  "description": "Hamza Player for Windows",
+  "author": "Ahmed Zoraa",
   "license": "MIT",
   "scripts": {
     "tauri": "tauri",
     "prepare": "node scripts/prepare-ci.cjs",
-    "dev": "node studio/build.cjs dev",
-    "build": "node studio/build.cjs build",
     "icons": "tauri icon assets/icon.png -o src-tauri/icons",
-    "check:studio": "node studio/build.cjs check"
+    "dev": "node player/build.cjs dev",
+    "build": "node player/build.cjs build",
+    "check:player": "node player/build.cjs check"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.2.0"
+    "@fontsource/alexandria": "5.3.1",
+    "@fontsource/el-messiri": "5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@fontsource/noto-naskh-arabic": "5.3.1",
+    "@fontsource/readex-pro": "5.3.1",
+    "@tauri-apps/cli": "2.13.1",
+    "playwright-core": "1.51.1"
   }
 }
