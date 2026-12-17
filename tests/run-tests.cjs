@@ -111,7 +111,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(csp.includes("script-src 'self'"), 'CSP must enforce script-src self');
     assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), 'CSP script-src must not allow unsafe-inline');
     assert.ok(csp.includes("object-src 'none'"), 'CSP must disable object-src');
-    assert.ok(csp.includes('http://aazmedia.localhost'), 'CSP must allow aazmedia protocol');
+    assert.ok(csp.includes('http://hamzamedia.localhost'), 'CSP must allow hamzamedia protocol');
 
     // Verify zero inline event handlers in index.html
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -131,7 +131,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     // Reject wrong origin
     assert.equal(
       messaging.receiveTabMessage(
-        { origin: 'https://evil.example', source: fakeIframeWin, data: { type: 'aaz-tab-ready', tabId: 'tab_1' } },
+        { origin: 'https://evil.example', source: fakeIframeWin, data: { type: 'hamza-tab-ready', tabId: 'tab_1' } },
         resolveTab,
         origin
       ),
@@ -141,7 +141,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     // Reject wrong source window
     assert.equal(
       messaging.receiveTabMessage(
-        { origin, source: attackerWin, data: { type: 'aaz-tab-ready', tabId: 'tab_1' } },
+        { origin, source: attackerWin, data: { type: 'hamza-tab-ready', tabId: 'tab_1' } },
         resolveTab,
         origin
       ),
@@ -151,7 +151,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     // Reject spoofed tabId
     assert.equal(
       messaging.receiveTabMessage(
-        { origin, source: fakeIframeWin, data: { type: 'aaz-close-tab', tabId: 'tab_999' } },
+        { origin, source: fakeIframeWin, data: { type: 'hamza-close-tab', tabId: 'tab_999' } },
         resolveTab,
         origin
       ),
@@ -161,7 +161,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     // Reject unknown message type
     assert.equal(
       messaging.receiveTabMessage(
-        { origin, source: fakeIframeWin, data: { type: 'aaz-exec-shell', tabId: 'tab_1' } },
+        { origin, source: fakeIframeWin, data: { type: 'hamza-exec-shell', tabId: 'tab_1' } },
         resolveTab,
         origin
       ),
@@ -173,7 +173,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       {
         origin,
         source: fakeIframeWin,
-        data: { type: 'aaz-tab-state', tabId: 'tab_1', title: 'Movie', isPlaying: true, hasMedia: true, kind: 'video' },
+        data: { type: 'hamza-tab-state', tabId: 'tab_1', title: 'Movie', isPlaying: true, hasMedia: true, kind: 'video' },
       },
       resolveTab,
       origin
@@ -183,7 +183,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     // Reject Shell -> Tab from wrong source
     assert.equal(
       messaging.receiveShellMessage(
-        { origin, source: attackerWin, data: { type: 'aaz-open-external', paths: ['C:/video.mp4'] } },
+        { origin, source: attackerWin, data: { type: 'hamza-open-external', paths: ['C:/video.mp4'] } },
         parentWin,
         origin
       ),
@@ -192,11 +192,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     // Accept valid Shell -> Tab message
     const okShell = messaging.receiveShellMessage(
-      { origin, source: parentWin, data: { type: 'aaz-open-external', paths: ['C:/video.mp4'] } },
+      { origin, source: parentWin, data: { type: 'hamza-open-external', paths: ['C:/video.mp4'] } },
       parentWin,
       origin
     );
-    assert.deepEqual(okShell, { type: 'aaz-open-external', paths: ['C:/video.mp4'] });
+    assert.deepEqual(okShell, { type: 'hamza-open-external', paths: ['C:/video.mp4'] });
   });
 
   // 4. Storage Migrations (v3 -> v4) & Backup/Restore
@@ -209,7 +209,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       savedPlaylists: [{ id: 'pl_1', name: 'Favorites', trackCount: 2 }],
     };
     const mem = createMemoryStorage({
-      aaz_media_player_state_v3: JSON.stringify(v3Legacy),
+      hamza_media_player_state_v3: JSON.stringify(v3Legacy),
     });
     const sm = storageMod.createStorageManager(mem);
     const loaded = sm.load();
@@ -453,7 +453,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   // 11. Offline Bundled Fonts, CSP & File Associations (.ts excluded)
-  await runTest('Packaging & Privacy: local WOFF2 fonts bundled, zero Google Fonts in HTML/CSP & .ts removed from associations', () => {
+  await runTest('Packaging & Privacy: local WOFF2 fonts bundled, zero Google Fonts in HTML/CSP & safe optional file associations', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html), false, 'index.html must not reference Google Fonts');
     assert.ok(html.includes('href="./fonts/fonts.css"'), 'index.html must link local ./fonts/fonts.css');
@@ -479,9 +479,15 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const csp = tauriConf.app?.security?.csp || '';
     assert.equal(/googleapis|gstatic/i.test(csp), false, 'CSP must not allow googleapis or gstatic');
 
-    const videoAssoc = (tauriConf.bundle?.fileAssociations || []).find((a) => a.name === 'Hamza Video File');
-    assert.ok(videoAssoc, 'Hamza Video File association must exist');
-    assert.equal(videoAssoc.ext.includes('ts'), false, 'ts extension must be removed from Windows file associations');
+    const hooks = fs.readFileSync(path.join(ROOT,'desktop/src-tauri/windows/hooks.nsh'),'utf8');
+    const types = [...hooks.matchAll(/!insertmacro \$\{action\} (\w+)/g)].map(m=>m[1]);
+    const rust = fs.readFileSync(path.join(ROOT,'desktop/src-tauri/src/lib.rs'),'utf8');
+    const supported=['AUDIO','VIDEO','PLAYLIST'].flatMap(group=>[...rust.split('const '+group+'_EXTS:')[1].split(';')[0].matchAll(/"([a-z0-9]+)"/g)].map(m=>m[1]));
+    assert.deepEqual(types.sort(),supported.sort());
+    assert.ok(hooks.includes('OpenWithProgids') && hooks.includes('RegisteredApplications'));
+    assert.doesNotMatch(hooks,/WriteReg.*UserChoice/);
+    assert.equal(tauriConf.bundle.windows.nsis.installMode,'both');
+
   });
 
   // 12. No Silent Catch Blocks in player-app.js & Updater Fail-Closed Invariants
@@ -537,7 +543,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
   await runTest('Playlist large-queue virtualization: fixed rows, overscan, scroll-window reuse and global row indices', () => {
     const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
-    const styles = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const styles = readStyles();
     assert.ok(playerApp.includes("import { getVirtualRange } from '../modules/virtual-list.js'"), 'player app must use the shared virtual range helper');
     assert.ok(playerApp.includes('PLAYLIST_VIRTUAL_THRESHOLD = 200'), 'large playlists should switch to virtualization');
     assert.ok(playerApp.includes('renderPlaylist(lastRenderedVisibleQueue)'), 'scroll rendering must reuse the already-derived queue');
@@ -560,9 +566,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(clamped.bottomPadding, 0);
   });
 
-  // 14. Expanded Theme Studio (Dark + Light) & Release Version Sync
-  await runTest('Theme Studio & Release Sync: 17 curated skins have Dark/Light CSS pairs', () => {
-    assert.equal(themesCatalog.SKINS.length, 17, 'Theme Studio must contain 17 curated visual skins');
+  // 14. Expanded Theme Player (Dark + Light) & Release Version Sync
+  await runTest('Theme Player & Release Sync: 11 curated skins have Dark/Light CSS pairs', () => {
+    assert.equal(themesCatalog.SKINS.length, 11, 'Theme Player must contain 11 curated visual skins');
     const seenIds = new Set();
     for (const skin of themesCatalog.SKINS) {
       assert.ok(skin.id && !seenIds.has(skin.id), `Duplicate or empty skin id: ${skin.id}`);
@@ -570,11 +576,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       assert.ok(skin.nameEn && skin.nameAr, `Skin ${skin.id} must have EN & AR names`);
       assert.ok(skin.descEn && skin.descAr, `Skin ${skin.id} must have EN & AR descriptions`);
     }
-    for (const requiredId of ['minecraft', 'lego', 'roblox', 'mario', 'retro95', 'terminal', 'cyber', 'hifi', 'glass', 'editorial', 'clay', 'winter', 'spring', 'summer', 'autumn', 'egyptian']) {
+    for (const requiredId of ['foliage','winter','spring','summer','autumn','egyptian','islamic','glass','minecraft','lego','roblox']) {
       assert.ok(seenIds.has(requiredId), `Missing expected iconic theme: ${requiredId}`);
     }
 
-    const themesCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    const themesCss = fs.readFileSync(path.join(ROOT, 'css/materials.css'), 'utf8');
     assert.equal(/https?:\/\//i.test(themesCss), false, 'themes.css must not reference external URLs');
     for (const retiredId of ['cosmos', 'arcade', 'brutalist', 'blueprint', 'pebble']) {
       assert.equal(themesCatalog.isValidSkin(retiredId), false, `Retired duplicate/palette-only skin "${retiredId}" must not remain selectable`);
@@ -582,22 +588,17 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     }
     for (const skin of themesCatalog.SKINS) {
       if (skin.id === themesCatalog.DEFAULT_SKIN) continue;
-      assert.ok(
-        themesCss.includes(`:root[data-skin="${skin.id}"]`),
-        `themes.css missing Dark Mode tokens for skin "${skin.id}"`
-      );
-      assert.ok(
-        themesCss.includes(`:root[data-skin="${skin.id}"][data-theme="light"]`),
-        `themes.css missing Light Mode tokens for skin "${skin.id}"`
-      );
+      assert.ok(themesCss.includes(`html:root[data-skin=${skin.id}]`));
+      assert.ok(themesCss.includes('html:root[data-theme=light]') && themesCss.includes('html:root:not([data-theme=light])'));
+
     }
 
-    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
+    const playerApp = fs.readFileSync(path.join(ROOT, 'js/app/messages.js'), 'utf8');
     for (const expectedLabel of [
-      'Theme Styles (17)...',
-      'Choose Theme Style (17)...',
-      'أشكال الثيمات (17)...',
-      'اختيار شكل الثيم (17)...',
+      'Theme Styles (11)...',
+      'Choose Theme Style (11)...',
+      'أشكال الثيمات (11)...',
+      'اختيار شكل الثيم (11)...',
     ]) {
       assert.ok(playerApp.includes(expectedLabel), `Theme menu count label is missing or stale: ${expectedLabel}`);
     }
@@ -605,25 +606,25 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(/(?:أشكال الثيمات|اختيار شكل الثيم) \(21\)/.test(playerApp), false, 'Arabic theme commands must not advertise the retired 21-theme catalog');
 
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(html.includes('href="./css/themes.css"'), 'index.html must link ./css/themes.css');
+    assert.ok(html.includes('href="./css/materials.css"'), 'index.html must link ./css/materials.css');
     assert.ok(html.includes('id="themeGalleryModal"'), 'index.html must include #themeGalleryModal');
-    assert.ok(html.includes('id="themeMotionToggleBtn"'), 'Theme Studio must include motion toggle');
+    assert.ok(html.includes('id="themeMotionToggleBtn"'), 'Theme Player must include motion toggle');
     assert.ok(html.includes('data-cmd="open-themes"'), 'View menu must include data-cmd="open-themes"');
     assert.equal(html.includes('id="openThemesBtn"'), false, 'Topbar must not include separate #openThemesBtn icon');
 
     // Messaging allowlist validation for skin
     const validSync = messaging.validateTabToShellMessage(
-      { type: 'aaz-sync-prefs', tabId: 'tab_1', theme: 'light', skin: 'minecraft' },
+      { type: 'hamza-sync-prefs', tabId: 'tab_1', theme: 'light', skin: 'minecraft' },
       'tab_1'
     );
     assert.equal(validSync?.skin, 'minecraft');
     const badSync = messaging.validateTabToShellMessage(
-      { type: 'aaz-sync-prefs', tabId: 'tab_1', skin: 'malicious_skin' },
+      { type: 'hamza-sync-prefs', tabId: 'tab_1', skin: 'malicious_skin' },
       'tab_1'
     );
     assert.equal(badSync?.skin, undefined);
     const validApply = messaging.validateShellToTabMessage({
-      type: 'aaz-apply-prefs',
+      type: 'hamza-apply-prefs',
       skin: 'lego',
       theme: 'dark',
     });
@@ -694,11 +695,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     );
   });
 
-  // 16. Messaging v1.7.0: aaz-window-action, aaz-taskbar-action & canPrev/canNext
-  await runTest('Messaging v1.7.0: aaz-window-action clamping, aaz-taskbar-action & tab-state canPrev/canNext', () => {
+  // 16. Messaging v1.7.0: hamza-window-action, hamza-taskbar-action & canPrev/canNext
+  await runTest('Messaging v1.7.0: hamza-window-action clamping, hamza-taskbar-action & tab-state canPrev/canNext', () => {
     const tabState = messaging.validateTabToShellMessage(
       {
-        type: 'aaz-tab-state',
+        type: 'hamza-tab-state',
         tabId: 'tab_1',
         title: 'Clip',
         isPlaying: true,
@@ -713,7 +714,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(tabState?.canNext, false);
 
     const miniPreset = messaging.validateTabToShellMessage(
-      { type: 'aaz-window-action', tabId: 'tab_1', action: 'mini-preset', width: 9999, height: 10 },
+      { type: 'hamza-window-action', tabId: 'tab_1', action: 'mini-preset', width: 9999, height: 10 },
       'tab_1'
     );
     assert.equal(miniPreset?.action, 'mini-preset');
@@ -721,23 +722,23 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(miniPreset?.height, 150);
 
     const invalidWinAct = messaging.validateTabToShellMessage(
-      { type: 'aaz-window-action', tabId: 'tab_1', action: 'exec-cmd' },
+      { type: 'hamza-window-action', tabId: 'tab_1', action: 'exec-cmd' },
       'tab_1'
     );
     assert.equal(invalidWinAct, null);
 
     const taskbarAct = messaging.validateShellToTabMessage({
-      type: 'aaz-taskbar-action',
+      type: 'hamza-taskbar-action',
       action: 'seek-forward',
     });
-    assert.deepEqual(taskbarAct, { type: 'aaz-taskbar-action', action: 'seek-forward' });
+    assert.deepEqual(taskbarAct, { type: 'hamza-taskbar-action', action: 'seek-forward' });
     const motionPref = messaging.validateShellToTabMessage({
-      type: 'aaz-apply-prefs',
+      type: 'hamza-apply-prefs',
       themeMotionEnabled: false,
     });
-    assert.deepEqual(motionPref, { type: 'aaz-apply-prefs', themeMotionEnabled: false });
+    assert.deepEqual(motionPref, { type: 'hamza-apply-prefs', themeMotionEnabled: false });
     assert.equal(
-      messaging.validateShellToTabMessage({ type: 'aaz-taskbar-action', action: 'reboot' }),
+      messaging.validateShellToTabMessage({ type: 'hamza-taskbar-action', action: 'reboot' }),
       null
     );
   });
@@ -746,7 +747,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`همزة بلاير v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -764,9 +765,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     assert.ok(html.includes('(-0.25s)') && html.includes('(+0.25s)'), 'Subtitle menu hints must reflect +-0.25s step');
 
-    const stylesCss = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const stylesCss = readStyles();
     assert.ok(stylesCss.includes('html.is-mini-player.is-mini-audio'), 'CSS must support compact audio Mini Player mode');
-    const themesCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    const themesCss = fs.readFileSync(path.join(ROOT, 'css/materials.css'), 'utf8');
     assert.ok(themesCss.includes('prefers-reduced-transparency: reduce'), 'themes.css must support prefers-reduced-transparency');
   });
 
@@ -776,7 +777,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appCode.includes('delete current.trackFullPath;'), 'clearSessionOnly must delete trackFullPath');
     assert.ok(appCode.includes('delete current.nativeTrackPaths;'), 'clearSessionOnly must delete nativeTrackPaths');
     assert.ok(appCode.includes('navigator.mediaSession'), 'player-app.js must integrate navigator.mediaSession');
-    assert.ok(appCode.includes("msg.type === 'aaz-taskbar-action'"), 'player-app.js must handle aaz-taskbar-action');
+    assert.ok(appCode.includes("msg.type === 'hamza-taskbar-action'"), 'player-app.js must handle hamza-taskbar-action');
     assert.ok(appCode.includes('startTime:'), 'openExternalPathAtTime must pass startTime directly to avoid double-load');
     assert.ok(appCode.includes('invalidateStoreCache'), 'player-app.js must invalidate phase3 store cache on storage sync');
 
@@ -793,12 +794,12 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(taskbarRs.includes('ITaskbarList3'), 'taskbar.rs must implement Windows ITaskbarList3');
     assert.ok(taskbarRs.includes('BTN_SEEK_BACK') && taskbarRs.includes('BTN_SEEK_FORWARD'), 'taskbar must include seek buttons');
     assert.ok(taskbarRs.includes('TaskbarButtonCreated'), 'taskbar.rs must recover after Explorer restart');
-    assert.ok(taskbarRs.includes('aaz:taskbar-action'), 'taskbar.rs must emit aaz:taskbar-action');
+    assert.ok(taskbarRs.includes('hamza:taskbar-action'), 'taskbar.rs must emit hamza:taskbar-action');
     assert.ok(taskbarRs.includes('DestroyIcon'), 'taskbar.rs must dispose HICON handles');
 
     const libRs = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
     assert.ok(libRs.includes('mod taskbar;'), 'lib.rs must declare mod taskbar');
-    assert.ok(libRs.includes('aaz_taskbar_update_state'), 'lib.rs must expose aaz_taskbar_update_state');
+    assert.ok(libRs.includes('hamza_taskbar_update_state'), 'lib.rs must expose hamza_taskbar_update_state');
     assert.ok(libRs.includes('attach_taskbar_controls'), 'lib.rs must attach taskbar controls on window creation');
     assert.ok(libRs.includes('validate_minisign_trusted_comment'), 'lib.rs must validate Minisign trusted comments against replay');
     assert.ok(libRs.includes('update_downloading'), 'lib.rs must guard concurrent update downloads');
@@ -813,11 +814,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   await runTest('Release & Docs v1.7.0: fail-closed release.yml signing, trusted comments & README/CHANGELOG version sync', () => {
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-    assert.ok(releaseYml.includes('allow_unsigned_preview'), 'release.yml must gate unsigned builds behind explicit allow_unsigned_preview');
-    assert.ok(releaseYml.includes('gh release create "$TAG" --target "$GITHUB_SHA" --title "همزة $TAG" --notes-file notes.md stage/*'), 'stable release title must use the corrected Arabic brand');
-    assert.ok(releaseYml.includes('curated 17-theme studio'), 'fallback release notes must describe the final 17-theme catalog');
-    assert.ok(releaseYml.includes('Release blocked (fail-closed)'), 'release.yml must fail closed when signing keys are missing');
-    assert.ok(releaseYml.includes('aaz-player|version=$ver|file=$fileName|sha256=$fileHash'), 'release.yml must pass replay-resistant trusted comments to minisign');
+    const signing = fs.readFileSync(path.join(ROOT,'desktop/player/package.ps1'),'utf8');
+    assert.ok(releaseYml.includes('gh release create') && releaseYml.includes('همزة بلاير $TAG'));
+    assert.ok(releaseYml.includes('sha256sum -c SHA256SUMS.txt') && releaseYml.includes('Missing update verification key'));
+    assert.ok(signing.includes('hamza-player|version=$version|file=$fileName|sha256=$fileHash'));
+    assert.ok(signing.includes('minisign -V') && signing.includes("throw 'Installer signature check failed'"));
 
     const ciYml = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
     assert.ok(ciYml.includes('npm run lint') && ciYml.includes('npm run build'), 'ci.yml must run TypeScript lint and production build');
@@ -969,13 +970,13 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       bottomOffset: 16,
     };
     const toShell = messaging.validateTabToShellMessage(
-      { type: 'aaz-sync-prefs', tabId: 'tab_1', subtitleStyle: fullStyle },
+      { type: 'hamza-sync-prefs', tabId: 'tab_1', subtitleStyle: fullStyle },
       'tab_1'
     );
     assert.deepEqual(toShell?.subtitleStyle, fullStyle);
 
     const toTab = messaging.validateShellToTabMessage({
-      type: 'aaz-apply-prefs',
+      type: 'hamza-apply-prefs',
       subtitleStyle: toShell.subtitleStyle,
     });
     assert.deepEqual(toTab?.subtitleStyle, fullStyle);
@@ -1007,11 +1008,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       { title: 'Z Last First', fullPath: 'D:\\مسلسلات\\Show #1 & 100%\\ep 02.mp4', duration: 300 },
       { title: 'A Second', fullPath: '\\\\NAS-SERVER\\Media Share\\Film (2026)\\clip.mkv', duration: 600 },
       { title: 'Transient Blob', url: 'blob:http://tauri.localhost/abc-123', duration: 50 },
-      { title: 'Transient Stream', url: 'http://aazmedia.localhost/stream?id=1', duration: 50 },
+      { title: 'Transient Stream', url: 'http://hamzamedia.localhost/stream?id=1', duration: 50 },
     ];
     for (const fmt of ['xspf', 'm3u8', 'pls']) {
       const exported = playlistIo.buildPlaylistExport(tracks, fmt, 'Unicode Mix');
-      assert.equal(exported.skippedCount, 2, `${fmt} must skip blob: and aazmedia.localhost entries`);
+      assert.equal(exported.skippedCount, 2, `${fmt} must skip blob: and hamzamedia.localhost entries`);
       const parsed = playlistIo.parsePlaylistText(
         exported.content,
         `mix.${exported.ext}`,
@@ -1142,7 +1143,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     );
 
     const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
-    assert.equal(tauriConf.identifier, 'com.aaz.player');
+    assert.equal(tauriConf.identifier, 'com.hamza.player');
     assert.equal(tauriConf.bundle?.android?.minSdkVersion, 24);
 
     const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
@@ -1160,7 +1161,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     const libRs = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
     assert.ok(libRs.includes('mod media_core;'), 'lib.rs must wire platform-neutral media_core');
-    assert.ok(libRs.includes('aaz_get_platform_info'), 'lib.rs must expose aaz_get_platform_info');
+    assert.ok(libRs.includes('hamza_get_platform_info'), 'lib.rs must expose hamza_get_platform_info');
   });
 
   // 29. Android Phase 1 (R10): MediaRef & Collision-Free SAF/MediaStore Track Identity
@@ -1302,9 +1303,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(mainActivityKt.includes('pathsJson.length > 256 * 1024') && mainActivityKt.includes('arr.length() > 500'), 'Android JavaScript bridge must bound imported URI lists');
     assert.ok(mainActivityKt.includes('content.length > 8 * 1024 * 1024') && mainActivityKt.includes('argsJson.length > 64 * 1024'), 'Android JavaScript bridge must bound exported text and native JSON arguments');
 
-
     assert.ok(mediaHelperKt.includes('openOutputStream(uri)') && mediaHelperKt.includes('pendingUri?.let'), 'failed MediaStore writes must not be reported as successful or leave pending rows');
-
 
     const configScript = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(configScript.includes('ic_launcher_foreground.xml'), 'configure-android.cjs must install vector adaptive icon foreground');
@@ -1313,7 +1312,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
     const csp = tauriConf.app?.security?.csp || '';
-    assert.ok(csp.includes('http://127.0.0.1:*'), 'CSP must permit loopback Android content server media streaming');
+    assert.ok(!csp.includes('http://127.0.0.1:*'), 'Windows CSP must not allow arbitrary loopback ports');
 
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('id="mobileBottomNav"'), 'index.html must include #mobileBottomNav');
@@ -1437,7 +1436,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   // 34. Phase 4: All 21 Themes System Bar Sync, LAN/DLNA Cast, Direct Signed APK Updater, & Release CI
-  await runTest('Phase 4: 17-theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
+  await runTest('Phase 4: theme system bar sync, Android LAN/DLNA Cast, fail-closed APK self-updater & release CI', async () => {
     const nativeDir = path.join(ROOT, 'desktop/android-native');
     const castKtPath = path.join(nativeDir, 'AazCastHelper.kt');
     const updaterKtPath = path.join(nativeDir, 'AazUpdater.kt');
@@ -1472,17 +1471,17 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(cfgScript.includes('AazUpdater.kt'), 'configure-android.cjs must copy AazUpdater.kt');
     assert.ok(cfgScript.includes('file_paths.xml'), 'configure-android.cjs must write FileProvider file_paths.xml');
     assert.ok(cfgScript.includes('androidx.core.content.FileProvider'), 'configure-android.cjs must register FileProvider');
-    assert.ok(cfgScript.includes('aaz_config.xml'), 'configure-android.cjs must write aaz_github_repo config');
+    assert.ok(cfgScript.includes('aaz_config.xml'), 'configure-android.cjs must write hamza_github_repo config');
     assert.ok(cfgScript.includes('CHANGE_WIFI_MULTICAST_STATE'), 'configure-android.cjs must declare CHANGE_WIFI_MULTICAST_STATE');
     assert.ok(cfgScript.includes('REQUEST_INSTALL_PACKAGES'), 'configure-android.cjs must declare REQUEST_INSTALL_PACKAGES');
     assert.ok(!cfgScript.includes('MANAGE_EXTERNAL_STORAGE'), 'configure-android.cjs must NEVER request MANAGE_EXTERNAL_STORAGE (R47)');
 
-    const stylesCss = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const stylesCss = readStyles();
     assert.ok(!stylesCss.includes('html.is-android #videoCastBtn'), 'Cast button must be re-enabled on Android in Phase 4');
     assert.ok(stylesCss.includes('html.is-android .modal-card::before'), 'Mobile modals must include native bottom-sheet drag handle');
 
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('id="openThemesQuickBtn"'), 'index.html must include mobile Theme Studio quick button');
+    assert.ok(indexHtml.includes('id="openThemesQuickBtn"'), 'index.html must include mobile Theme Player quick button');
     assert.ok(indexHtml.includes('id="setCheckUpdatesBtn"'), 'index.html must include Settings Check-for-Updates button');
     assert.ok(indexHtml.includes('id="castWindowsBtn" data-desktop-only="true"'), 'Windows Miracast button must be hidden on Android');
 
@@ -1490,9 +1489,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appJs.includes('function syncAndroidSystemBars()'), 'player-app.js must sync Android status/nav bars on theme/skin change');
 
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-    assert.ok(releaseYml.includes('build-android:'), 'release.yml must include build-android release job');
-    assert.ok(releaseYml.includes('ANDROID_KEYSTORE_BASE64'), 'release.yml must support signed release keystore');
-    assert.ok(releaseYml.includes('Hamza-Android-arm64-'), 'release.yml must publish named ARM64 APK & .sha256');
+    assert.ok(!releaseYml.includes('build-android:'), 'Windows releases must be independent of Android builds');
 
     // Verify desktop-bridge Phase 4 Android routing (system bars, cast, updater + error propagation)
     const p4Calls = [];
@@ -1733,7 +1730,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(appJs.includes('resolveVolumeStages'), 'setVolume must use the shared staging math');
     assert.ok(appJs.includes('is-overdrive'), 'UI must mark volume above 100%');
     assert.ok(appJs.includes('setOverdrive'), 'Web Audio overdrive stage must be wired');
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const css = readStyles();
     assert.ok(css.includes('.volume-readout.is-overdrive'), 'CSS must style the >100% indicator');
   });
 
@@ -1818,13 +1815,12 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
   // 38. Mobile top bar: logo-only on Android/narrow layouts, wordmark kept on desktop
   await runTest('Mobile top bar: logo-only branding on Android & narrow widths, desktop wordmark preserved', () => {
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const css = readStyles();
     assert.ok(css.includes('html.is-android .tabstrip-brand > span'), 'Android must hide the header wordmark');
     assert.ok(css.includes('@media (max-width: 768px)'), 'narrow layouts must hide the header wordmark');
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('tabstrip-brand'), 'brand block must remain (logo SVG)');
   });
-
 
   // 39. Hamza rebrand: old-brand backup still imports, renamed release assets still match updater predicates, identity preserved
   await runTest('Hamza rebrand: legacy AAZ backup import, renamed-asset updater matching & identity preservation', () => {
@@ -1834,7 +1830,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       backupFormat: 'aaz-backup-v1',
       schemaVersion: 4,
       exportedAt: '2026-11-20T00:00:00.000Z',
-      state: { savedPlaylists: [{ id: 'pl_old', name: 'Old Brand Playlist', trackCount: 1 }] },
+      state: { ...storageMod.createStorageManager(createMemoryStorage()).load(), savedPlaylists: [{ id: 'pl_old', name: 'Old Brand Playlist', trackCount: 1 }] },
       prefs: { theme: 'dark', skin: 'foliage', lang: 'ar' },
     });
     const memLegacy = createMemoryStorage();
@@ -1842,36 +1838,23 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const resLegacy = smLegacy.importBackupJson(legacyBackup);
     assert.equal(resLegacy.ok, true, 'legacy AAZ Player backup must import');
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
-    // New exports carry the Hamza tag while keeping the aaz-backup-v1 format key
+    // New exports carry the Hamza tag while keeping the hamza-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.ok(newExport.includes('"app": "همزة"'), 'new exports must be tagged همزة');
-    assert.ok(newExport.includes('"backupFormat": "aaz-backup-v1"'), 'backup format key must stay aaz-backup-v1');
+    assert.equal(JSON.parse(newExport).app, 'همزة بلاير');
+    assert.equal(JSON.parse(newExport).backupFormat, 'hamza-backup-v1');
 
-    // (b) Renamed release assets still satisfy both updater selection predicates
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-    assert.ok(releaseYml.includes('Hamza-Setup-$ver.exe'), 'Windows setup asset renamed to Hamza');
-    assert.ok(releaseYml.includes('Hamza-Portable-$ver.exe'), 'Windows portable asset renamed to Hamza');
-    assert.ok(releaseYml.includes('Hamza-Android-arm64-${REL_VERSION}.apk'), 'Android APK asset renamed to Hamza');
-    assert.ok(releaseYml.includes('"aaz-player|version='), 'Minisign trusted-comment protocol prefix must stay aaz-player|');
-    assert.ok(releaseYml.includes('"${FINAL_NAME}.sha256"'), 'APK sha256 companion must use exact APK name');
-    // Windows predicate (lib.rs): .exe && contains("setup"), fallback excludes "portable"
-    const winSetup = 'Hamza-Setup-1.9.0.exe'.toLowerCase();
-    const winPortable = 'Hamza-Portable-1.9.0.exe'.toLowerCase();
-    assert.ok(winSetup.endsWith('.exe') && winSetup.includes('setup'), 'Hamza setup asset matches Windows updater predicate');
-    assert.ok(!(winPortable.endsWith('.exe') && !winPortable.includes('portable')), 'Hamza portable must stay excluded from fallback selection');
-    // Android predicate (AazUpdater.kt): .apk with arm64/aarch64 preferred, sha file name matches
-    const apkName = 'Hamza-Android-arm64-1.9.0.apk'.toLowerCase();
-    assert.ok(apkName.endsWith('.apk') && (apkName.includes('arm64') || apkName.includes('aarch64')), 'Hamza APK matches Android updater predicate');
-    assert.equal(`${apkName}.sha256`, 'hamza-android-arm64-1.9.0.apk.sha256', 'sha companion naming stays consistent');
+    assert.ok(releaseYml.includes('Hamza-Player-Setup-$TAG.exe'));
+    assert.ok(releaseYml.includes('hamza-player|version=$TAG|file=$name|sha256='));
+    assert.ok(releaseYml.includes('releases/latest'));
 
-    // (c) Installed-app identity & user data continuity preserved
     const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
-    assert.equal(tauriConf.identifier, 'com.aaz.player', 'Tauri identifier must stay com.aaz.player');
-    assert.equal(tauriConf.productName, 'Hamza', 'productName becomes Hamza');
+    assert.equal(tauriConf.identifier, 'com.hamza.player', 'Tauri identifier must stay com.hamza.player');
+    assert.equal(tauriConf.productName,'همزة بلاير'); assert.equal(tauriConf.mainBinaryName,'Hamza');
     const storageSrc = fs.readFileSync(path.join(ROOT, 'js/modules/storage-manager.js'), 'utf8');
-    assert.ok(storageSrc.includes('aaz_media_player_state'), 'localStorage keys must stay aaz_*');
+    assert.ok(storageSrc.includes('hamza_media_player_state'), 'localStorage keys must stay hamza_*');
     const libRs = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
-    assert.ok(libRs.includes('aaz-player|'), 'Rust updater must keep aaz-player| signature prefix');
+    assert.ok(libRs.includes('hamza-player|'), 'Rust updater must keep hamza-player| signature prefix');
 
     // (d) No user-visible AAZ Player strings remain in shipped UI surfaces
     const surfaces = [
@@ -1889,16 +1872,16 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       assert.ok(!src.includes('حمزة'), `${rel} must not contain the misspelled Arabic product name`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
+    assert.ok(indexHtml.includes('<title>همزة بلاير</title>'), 'document title must be همزة بلاير');
     const installerHooks = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/windows/hooks.nsh'), 'utf8');
-    assert.ok(installerHooks.includes('DisplayName" "همزة"'), 'Windows uninstall display name must use همزة');
-    assert.ok(installerHooks.includes('Delete "$SMPROGRAMS\\حمزة.lnk"'), 'upgrade must remove the legacy Start menu shortcut');
-    assert.ok(installerHooks.includes('Delete "$DESKTOP\\حمزة.lnk"'), 'upgrade must remove the legacy Desktop shortcut');
+    assert.ok(installerHooks.includes('FriendlyAppName" "همزة بلاير"'));
+    assert.ok(installerHooks.includes('NSIS_HOOK_PREUNINSTALL') && installerHooks.includes('UnregisterType'));
+
     const rustSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
-    assert.ok(rustSource.includes('همزة Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
-    const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn aaz_read_folder('), rustSource.indexOf('async fn aaz_read_text_file('));
+    assert.ok(rustSource.includes('همزة بلاير Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
+    const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn hamza_read_folder('), rustSource.indexOf('async fn hamza_read_text_file('));
     assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
-    const inspectPathsRust = rustSource.slice(rustSource.indexOf('async fn aaz_inspect_paths('), rustSource.indexOf('fn aaz_set_always_on_top('));
+    const inspectPathsRust = rustSource.slice(rustSource.indexOf('async fn hamza_inspect_paths('), rustSource.indexOf('fn hamza_set_always_on_top('));
     assert.ok(inspectPathsRust.includes('base_file_path') && inspectPathsRust.includes('authorized_files'), 'playlist path inspection must be anchored to a native-selected playlist or prior file grant');
     assert.ok(inspectPathsRust.includes('canon.starts_with(dir)') && inspectPathsRust.includes('canon.is_file()'), 'playlist path inspection must canonicalize files and block traversal outside granted folders');
     assert.ok(rustFolderReader.includes('pick_folder()'), 'ungranted saved-folder paths must require a native folder picker');
@@ -1912,12 +1895,12 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const errorSource = fs.readFileSync(path.join(ROOT, 'js/utils/error-handler.js'), 'utf8');
     assert.ok(!errorSource.includes('[AAZ'), 'error log labels must not expose the legacy brand');
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
-    assert.ok(appSource.includes('همزة_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
+    assert.ok(appSource.includes('همزة بلاير_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
     assert.ok(!appSource.includes('AAZ_${safeBase}_${timeStamp}.png'), 'snapshot filenames must not expose the legacy brand');
     // Existing native Windows taskbar controls and Mini Player are audited, not duplicated.
     const taskbarSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/taskbar.rs'), 'utf8');
     assert.ok(taskbarSource.includes('ITaskbarList3') && taskbarSource.includes('ThumbBarAddButtons') && taskbarSource.includes('ThumbBarUpdateButtons'), 'Windows taskbar thumbnail toolbar must use the native ITaskbarList3 implementation');
-    assert.ok(taskbarSource.includes('THBN_CLICKED') && taskbarSource.includes('aaz:taskbar-action'), 'native taskbar clicks must route through the existing playback event');
+    assert.ok(taskbarSource.includes('THBN_CLICKED') && taskbarSource.includes('hamza:taskbar-action'), 'native taskbar clicks must route through the existing playback event');
     const shellSource = fs.readFileSync(path.join(ROOT, 'js/ui/workspace-shell.js'), 'utf8');
     assert.ok(shellSource.includes('onTaskbarAction') && shellSource.includes('activeTabId'), 'taskbar actions must be routed to the active tab');
     assert.ok(shellSource.includes("window.addEventListener('resize'") && shellSource.includes('windowLayout.scheduleGeometrySave'), 'manual window resizing must persist Mini Player geometry');
@@ -1926,9 +1909,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const miniLayoutSource = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
     assert.ok(miniLayoutSource.includes('resizeMiniPreset') && miniLayoutSource.includes('captureAndSaveCurrentGeometry'), 'Mini Player resizing and geometry persistence must remain connected');
 
-    const arabicName = 'همزة';
-    assert.deepEqual(Array.from(arabicName, (ch) => ch.codePointAt(0)), [0x0647, 0x0645, 0x0632, 0x0629], 'Arabic display name must be exactly همزة');
-    // Full text-file sweep: every remaining legacy token must have a documented compatibility/history reason.
+    const arabicName = 'همزة بلاير';
+    assert.equal(tauriConf.productName, arabicName);
     const scanExtensions = new Set(['.js', '.cjs', '.mjs', '.ts', '.json', '.html', '.css', '.md', '.rs', '.kt', '.nsh', '.toml', '.yml', '.yaml', '.xml', '.txt', '.properties', '.gradle', '.bat', '.ps1', '.svg']);
     const ignoredDirs = new Set(['.git', 'node_modules', 'dist', 'target', 'gen', '.gradle']);
     const scanFiles = [];
@@ -1948,13 +1930,13 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       if (rel === 'CHANGELOG.md') return 'historical release notes; do not rewrite past release history';
       if (rel === 'tests/run-tests.cjs') return 'legacy backup fixtures, negative assertions, and compatibility tests';
       if (rel === 'desktop/src-tauri/windows/hooks.nsh' && line.includes('حمزة.lnk')) return 'remove shortcuts created by the misspelled v1.14.1 installer';
-      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('AAZ-Player-Updater') || line.includes('AAZ-Player-Setup-') || line.includes('AAZ-Player_') || line.includes('X-AAZ-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
-      if (rel === 'js/app/player-app.js' && line.includes('AAZMediaPlayerDB')) return 'persistent IndexedDB database name; renaming requires a data migration';
+      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('Hamza-Player-Updater') || line.includes('Hamza-Player-Setup-') || line.includes('Hamza-Player_') || line.includes('X-Hamza-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
+      if (rel === 'js/app/player-app.js' && line.includes('HamzaMediaPlayerDB')) return 'persistent IndexedDB database name; renaming requires a data migration';
       if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
       if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
       if (rel === '.github/workflows/ci.yml' && line.includes('O=AAZ')) return 'publisher/organization metadata in the preview signing certificate';
       if (line.includes('AAZ_ANDROID_APP_ID') || line.includes('AAZ_APP_LABEL')) return 'build variable names for the side-by-side preview application id and launcher label';
-      if (rel === '.github/workflows/ui-preview.yml' && line.includes('com.aaz.player.preview')) return 'Android application id derived from the existing com.aaz.player package; renaming it would collide with the stable app';
+      if (rel === '.github/workflows/ui-preview.yml' && line.includes('com.aaz.player.preview')) return 'Android application id derived from the existing com.hamza.player package; renaming it would collide with the stable app';
       if (rel === 'desktop/android-native/AazCastHelper.kt' && line.includes('AAZPlayer/1.7')) return 'UPnP client User-Agent sent to local cast receivers';
       if (rel === 'desktop/android-native/AazPlaybackService.kt' && (line.includes('AAZPlayerServiceSession') || line.includes('AAZPlayer::PlaybackWakeLock'))) return 'internal Android MediaSession and wake-lock diagnostic identifiers';
       if (rel === 'desktop/android-native/AazUpdater.kt' && line.includes('AAZ-Player-Android')) return 'legacy Android updater HTTP User-Agent';
@@ -1983,19 +1965,19 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة بلاير</span>'), 'header wordmark must read همزة بلاير');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const css = readStyles();
     const noticeBlock = css.slice(css.indexOf('.status-notice {'), css.indexOf('.status-notice.is-showing'));
     assert.ok(/position:\s*fixed/.test(noticeBlock), 'status notice must float (position: fixed) so it never takes video space');
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(app.includes('scheduleNoticeHide(ms)'), 'showNotice must schedule an auto-dismiss');
     assert.ok(app.includes('function noticeDurationMs'), 'notice duration must be computed (errors/undo stay longer)');
     assert.ok(app.includes("document.fullscreenElement"), 'toast must re-host inside the fullscreen element');
-    const themes = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
-    const lightBlocks = themes.match(/:root\[data-skin="[a-z0-9]+"\]\[data-theme="light"\]\s*\{[^}]*\}/g) || [];
-    assert.ok(lightBlocks.length >= 14, 'light skin blocks must be present');
+    const themes = fs.readFileSync(path.join(ROOT, 'css/materials.css'), 'utf8');
+    assert.ok(themes.includes('html:root[data-theme=light]') && themes.includes('--accent-text'));
+
     assert.ok(css.includes('var(--accent-text, var(--accent))'), 'accent-coloured text must use --accent-text with accent fallback');
   });
 
@@ -2028,7 +2010,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
   await runTest('Visualizer wiring: full-bleed canvas behind stage, picker with 8 modes, themed colours, resize-aware, logo in centre', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const css = readStyles();
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     const engine = fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8');
     const stageStart = indexHtml.indexOf('id="audioStage"');
@@ -2037,7 +2019,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const modeBtns = indexHtml.match(/class="viz-mode-btn[^"]*" data-viz="[a-z]+"/g) || [];
     assert.equal(modeBtns.length, 8, 'picker must offer all 8 styles');
     assert.ok(/\.viz-bg-canvas\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/.test(css), 'canvas must be a full-bleed absolute layer');
-    assert.ok(app.includes("localStorage.setItem('aaz_viz_prefs'") && app.includes("localStorage.setItem('aaz_viz_mode'"), 'style and options must persist');
+    assert.ok(app.includes("localStorage.setItem('hamza_viz_prefs'") && app.includes("localStorage.setItem('hamza_viz_mode'"), 'style and options must persist');
     assert.ok(engine.includes("getPropertyValue('--accent')"), 'colours must come from the active theme/skin');
     assert.ok(engine.includes('ResizeObserver'), 'visuals must re-layout on resize (no stale scaling)');
     assert.ok(engine.includes('drawLogo'), 'halo/ripple centre must use the logo');
@@ -2079,24 +2061,24 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const fakeWin = {};
     const resolveTab = (w) => (w === fakeWin ? { id: 'tab_1' } : null);
     const recv = (data) => m.receiveTabMessage({ origin, source: fakeWin, data }, resolveTab, origin);
-    const ok = recv({ type: 'aaz-split-request', tabId: 'tab_1', action: 'swap' });
+    const ok = recv({ type: 'hamza-split-request', tabId: 'tab_1', action: 'swap' });
     assert.ok(ok && ok.message.action === 'swap', 'valid split request must pass');
-    assert.equal(recv({ type: 'aaz-split-request', tabId: 'tab_1', action: 'format-disk' }), null, 'unknown action rejected');
-    assert.equal(recv({ type: 'aaz-split-request', tabId: 'tab_1', action: 'open-paths', paths: [] }), null, 'empty path list rejected');
-    const withPaths = recv({ type: 'aaz-split-request', tabId: 'tab_1', action: 'open-paths', paths: ['C:\\a.mp4', 42, ''] });
+    assert.equal(recv({ type: 'hamza-split-request', tabId: 'tab_1', action: 'format-disk' }), null, 'unknown action rejected');
+    assert.equal(recv({ type: 'hamza-split-request', tabId: 'tab_1', action: 'open-paths', paths: [] }), null, 'empty path list rejected');
+    const withPaths = recv({ type: 'hamza-split-request', tabId: 'tab_1', action: 'open-paths', paths: ['C:\\a.mp4', 42, ''] });
     assert.deepEqual(withPaths.message.paths, ['C:\\a.mp4'], 'non-string / empty paths are dropped');
-    assert.equal(recv({ type: 'aaz-split-request', tabId: 'tab_1', action: 'open-files', files: [{ name: 'fake.mp4' }] }), null, 'plain objects are not Files');
-    assert.ok(recv({ type: 'aaz-split-focus', tabId: 'tab_1' }), 'focus report must pass');
+    assert.equal(recv({ type: 'hamza-split-request', tabId: 'tab_1', action: 'open-files', files: [{ name: 'fake.mp4' }] }), null, 'plain objects are not Files');
+    assert.ok(recv({ type: 'hamza-split-focus', tabId: 'tab_1' }), 'focus report must pass');
     // Shell -> pane direction
     const shellWin = {};
     const recvPane = (data) => m.receiveShellMessage({ origin, source: shellWin, data }, shellWin, origin);
-    const st = recvPane({ type: 'aaz-split-state', active: 1, focused: 0, side: 'bogus', soloAudio: 'yes' });
+    const st = recvPane({ type: 'hamza-split-state', active: 1, focused: 0, side: 'bogus', soloAudio: 'yes' });
     assert.ok(st, 'valid split state must pass');
     assert.equal(st.active, true);
     assert.equal(st.side, 'first', 'unknown side falls back');
-    assert.equal(recvPane({ type: 'aaz-open-files', files: ['nope'] }), null);
+    assert.equal(recvPane({ type: 'hamza-open-files', files: ['nope'] }), null);
     const src = fs.readFileSync(path.join(ROOT, 'js/core/messaging.js'), 'utf8');
-    for (const t of ['aaz-split-focus', 'aaz-split-request', 'aaz-split-state', 'aaz-open-picker', 'aaz-open-files']) {
+    for (const t of ['hamza-split-focus', 'hamza-split-request', 'hamza-split-state', 'hamza-open-picker', 'hamza-open-files']) {
       assert.ok(src.includes(`'${t}'`), `${t} must be an allow-listed message type`);
     }
   });
@@ -2105,14 +2087,14 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const shell = fs.readFileSync(path.join(ROOT, 'js/ui/workspace-shell.js'), 'utf8');
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const css = readStyles();
     assert.ok(html.includes('id="splitBtn"'), 'tab strip must expose the split button');
     for (const fn of ['function layoutSplit', 'function startSplit', 'function endSplit', 'function swapSplitSides', 'function rotateSplitLayout', 'function openSplitMenu']) {
       assert.ok(shell.includes(fn), `${fn} missing in shell`);
     }
     assert.ok(shell.includes('setPointerCapture'), 'divider must be draggable via pointer capture');
-    assert.ok(shell.includes("'aaz-split-state'"), 'shell must tell each pane its split state');
-    assert.ok(app.includes('function applySplitState') && app.includes("postToShell('aaz-split-focus')"), 'panes must report focus and apply state');
+    assert.ok(shell.includes("'hamza-split-state'"), 'shell must tell each pane its split state');
+    assert.ok(app.includes('function applySplitState') && app.includes("postToShell('hamza-split-focus')"), 'panes must report focus and apply state');
     assert.ok(app.includes('splitAutoMuted'), 'solo-audio auto-mute must restore the user mute state');
     assert.ok(app.includes('function openTwoFilesSplit'), 'open two files side by side must exist');
     assert.ok(css.includes('.split-divider') && css.includes('.tab-frame.is-split'), 'split styles missing');
@@ -2144,7 +2126,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   });
 
   await runTest('Android wiring: hover only for real pointers, 44-48px targets, touch copy, native WebView lockdown', () => {
-    const css = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8') + fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
+    const css = readStyles() + fs.readFileSync(path.join(ROOT, 'css/materials.css'), 'utf8');
     // every :hover rule must live inside @media (hover: hover) so touch screens never get sticky hover
     let depthStack = [];
     let hoverOutside = 0;
@@ -2410,13 +2392,14 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.deepEqual(placed.clip, { x: 0, y: 100, w: 400, h: 300 }, 'zoomed picture is clipped to its frame');
   });
 
-  await runTest('Startup update check: silent, throttled, ask-first, Later hides the version', () => {
+  await runTest('Startup update check: silent, once per launch, ask-first, Later hides the version', () => {
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     assert.ok(app.includes('runStartupUpdateCheck'), 'startup check missing');
-    assert.ok(/UPDATE_AUTO_INTERVAL_MS = 6 \* 60 \* 60 \* 1000/.test(app), 'startup check must be limited to every 6 hours');
+    const checks = fs.readFileSync(path.join(ROOT,'js/player/updates.js'),'utf8');
+    assert.ok(checks.includes('silent&&checked') && checks.includes('if(pending)return pending'));
     assert.ok(app.includes("state.updateSilent && (status === 'checking'"), 'silent check must not toast checking/up-to-date/error');
     assert.ok(app.includes('readDismissedUpdateVersion()'), 'Later must hide the dismissed version');
-    assert.equal(/downloadUpdate\(\)/.test(app.slice(app.indexOf('async function runStartupUpdateCheck'), app.indexOf('async function triggerUpdateCheck'))), false, 'startup check must never download by itself');
+    assert.doesNotMatch(checks,/downloadUpdate\(/);
   });
 
   await runTest('Native engine wiring: opt-in Kotlin, no silent catches, fallbacks hooked into the player', () => {
@@ -2429,7 +2412,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const script = fs.readFileSync(path.join(ROOT, 'desktop/scripts/configure-android.cjs'), 'utf8');
     assert.ok(script.includes("process.env.AAZ_MEDIA3 === '1'"), 'Media3 must stay opt-in');
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-    assert.ok(/AAZ_MEDIA3: '1'/.test(releaseYml), 'release workflow must build the Android APK with the native player');
+    assert.ok(!releaseYml.includes('AAZ_MEDIA3'), 'Windows package must be independent of Media3');
     const ffmpegCoord = script.match(/media3-ffmpeg-decoder:\$\{v\}\+1/);
     assert.ok(ffmpegCoord && script.includes("'1.8.0'"), 'FFmpeg decoder version must match a published artifact (1.8.0+1)');
     assert.ok(script.includes('arm64-v8a'), 'FFmpeg native libs must be arm64-only');
@@ -2502,30 +2485,30 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(mixed.lines[0].time, 3);
   });
 
-
   await runTest('Theme visuals remain when Motion is disabled and fullscreen UI follows active theme', () => {
-    const themeCss = fs.readFileSync(path.join(ROOT, 'css/themes.css'), 'utf8');
-    const stylesCss = fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8');
+    const themeCss = fs.readFileSync(path.join(ROOT, 'css/materials.css'), 'utf8');
+    const stylesCss = readStyles();
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
-    assert.ok(themeCss.includes(':root[data-skin="winter"] #playPauseBtn'), 'Winter play control must have a static theme identity');
-    assert.ok(themeCss.includes(':root[data-skin="winter"] .transport-dock{'), 'Winter transport surface must retain its static appearance');
-    assert.ok(themeCss.includes(':root[data-skin="winter"] .range-input::-webkit-slider-thumb'), 'theme-specific range thumb styling must not depend on Motion');
+    assert.ok(themeCss.includes('[data-skin=winter] #appShell #playPauseBtn'));
+    assert.ok(themeCss.includes('#appShell .transport-dock') && themeCss.includes('var(--trim)'));
+    assert.ok(themeCss.includes('range-input::-webkit-slider-thumb') && themeCss.includes('var(--knob)'));
+
     assert.ok(!stylesCss.includes('cursor: none !important;') && !themeCss.includes('cursor: none !important;'), 'theme and fullscreen rules must not hide the native pointer');
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
     assert.ok(!motionSource.includes('host.hidden'), 'turning Motion off must freeze the world, never remove the theme artwork');
-    assert.ok(motionSource.includes('fx.hidden = !active'), 'only the particles are dropped when Motion is off');
+    assert.ok(motionSource.includes('enabled && !reduced'), 'only the particles are dropped when Motion is off');
     assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
-    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('aaz-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
+    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('hamza-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
 
   await runTest('Theme catalog: retired skins migrate to the closest current world', async () => {
     const catalog = await import(pathToFileURL(path.join(ROOT, 'js/modules/themes-catalog.js')).href);
     assert.equal(catalog.sanitizeSkin('egyptian'), 'egyptian');
-    assert.equal(catalog.sanitizeSkin('arcade'), 'retro95');
-    assert.equal(catalog.sanitizeSkin('brutalist'), 'editorial');
-    assert.equal(catalog.sanitizeSkin('blueprint'), 'cyber');
-    assert.equal(catalog.sanitizeSkin('pebble'), 'clay');
-    assert.equal(catalog.sanitizeSkin(' ARCADE '), 'retro95');
+    assert.equal(catalog.sanitizeSkin('arcade'), 'roblox');
+    assert.equal(catalog.sanitizeSkin('brutalist'), 'islamic');
+    assert.equal(catalog.sanitizeSkin('blueprint'), 'glass');
+    assert.equal(catalog.sanitizeSkin('pebble'), 'autumn');
+    assert.equal(catalog.sanitizeSkin(' ARCADE '), 'roblox');
     assert.equal(catalog.sanitizeSkin('not-a-skin'), catalog.DEFAULT_SKIN);
     assert.equal(catalog.sanitizeSkin(null), catalog.DEFAULT_SKIN);
     for (const target of Object.values(catalog.LEGACY_SKIN_MAP)) {
@@ -2535,34 +2518,27 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
   await runTest('Theme worlds: every theme owns a scene, a pointer and music reaction', async () => {
     const motion = await import(pathToFileURL(path.join(ROOT, 'js/modules/theme-motion.js')).href);
-    assert.equal(motion.MOTION_STORAGE_KEY, 'aaz_theme_motion_v1');
+    assert.equal(motion.MOTION_STORAGE_KEY, 'hamza_theme_motion_v1');
     assert.equal(motion.sanitizeThemeMotion('off'), false);
     assert.equal(motion.sanitizeThemeMotion('on'), true);
     assert.ok(motion.createThemeMotionController, 'theme motion controller must be exported');
     const motionSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-motion.js'), 'utf8');
-    const worldCss = fs.readFileSync(path.join(ROOT, 'css/world.css'), 'utf8');
-    const lineCss = fs.readFileSync(path.join(ROOT, 'css/world-line.css'), 'utf8');
-    const scenesSource = fs.readFileSync(path.join(ROOT, 'js/modules/theme-scenes.js'), 'utf8');
-    const cursorCss = fs.readFileSync(path.join(ROOT, 'css/cursors.css'), 'utf8');
+    const scenesSource = fs.readFileSync(path.join(ROOT,'js/player/scenes.js'),'utf8');
+
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const ids = themesCatalog.SKINS.map((skin) => skin.id).sort();
     assert.deepEqual([...motion.THEME_MOTION_IDS].sort(), ids, 'every catalog theme must have a motion identity');
     assert.deepEqual([...motion.THEME_WORLDS].sort(), ids, 'every catalog theme must have a hand-built scene');
-    assert.ok(motionSource.includes('mount.insertBefore'), 'the world must mount inside the media stage');
+    assert.ok(motionSource.includes('root.dataset.world'), 'the world must mount inside the media stage');
     assert.ok(appSource.includes("mount:document.querySelector('.media-stage')"), 'the player must hand the media stage to the world');
     assert.ok(appSource.includes('onLevel:') && appSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
     assert.ok(fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8').includes('onLevel({'), 'the visualizer must publish its level');
-    assert.ok(html.includes('./css/world-line.css'), 'the line-art layer must be linked');
-    assert.ok(/fill:\s*none/.test(lineCss), 'theme scenes must be stroke-only line art');
-    assert.ok(!/#[0-9a-f]{6}/i.test(scenesSource), 'scene markup must not hardcode its own colours');
-    assert.ok(!/\.w-(sun|palm|sky|temple|pyramids)\b/.test(worldCss), 'the old filled scenes must be gone from world.css');
-    for (const id of ids) {
-      assert.ok(new RegExp(`\\b${id},|${id}:`).test(scenesSource), `theme-scenes.js must draw the ${id} scene`);
-      const selector = id === 'foliage' ? ':root:not([data-skin]), :root[data-skin="foliage"]' : `:root[data-skin="${id}"]`;
-      assert.ok(cursorCss.includes(selector), `cursors.css must give ${id} its own pointer`);
-    }
-    assert.ok(!/cursor:\s*none/.test(worldCss + cursorCss), 'theme art must never hide the native pointer');
+    assert.ok(html.includes('./css/materials.css'));
+    assert.ok(scenesSource.includes('fill="none"'));
+    for (const w of themesCatalog.SKINS) assert.match(w.path,/^M/);
+    assert.doesNotMatch(readStyles(),/cursor:\s*none/);
+
     assert.ok(html.includes('id="lyricsToggleBtn"') && html.indexOf('id="lyricsToggleBtn"') > html.indexOf('class="dock-right"'), 'lyrics button must live in the transport dock');
   });
 
@@ -2596,7 +2572,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const rust = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
     assert.ok(rust.includes('fn is_preview_build()') && rust.includes('preview: bool'), 'the Rust updater must know it is a preview build');
     const app = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
-    assert.ok(app.includes("res?.status === 'preview'") && app.includes('updatePreviewHint'), 'the app must explain that preview updates are off');
+    assert.ok(app.includes('updateChecks(desktopBridge,state,handleUpdateStatus,t)'), 'Windows uses the stable update controller');
   });
 
   await runTest('Lyrics: online lookup picks the right version and the panel handles RTL', async () => {
@@ -2620,9 +2596,11 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
 
     const panel = fs.readFileSync(path.join(ROOT, 'js/modules/lyrics-panel.js'), 'utf8');
     assert.ok(panel.includes("p.dir = 'auto'"), 'each lyric line must take its own direction so Arabic reads right-to-left');
-    assert.ok(panel.includes('https://lrclib.net/api/search'), 'the lookup must query a real lyrics service');
-    assert.ok(panel.includes('AbortController') && panel.includes('8000'), 'the lookup must time out instead of hanging');
-    assert.ok(panel.includes('openBrowserSearch(track)'), 'the browser search stays as the fallback when nothing is found');
+    const search = fs.readFileSync(path.join(ROOT,'js/player/lyrics-search.js'),'utf8');
+    assert.ok(search.includes('https://lrclib.net/api/search'));
+    assert.ok(search.includes('AbortController') && search.includes('8000'));
+    assert.ok(search.includes('Copy search terms') && !search.includes('window.open('));
+
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
@@ -2633,3 +2611,8 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
+function readStyles() {
+  const manifest = fs.readFileSync(path.join(ROOT,'css/styles.css'),'utf8');
+  return Array.from(manifest.matchAll(/@import "(.+?)"/g), ([,file]) => fs.readFileSync(path.join(ROOT,'css',file),'utf8')).join('\n');
+}

@@ -1,17 +1,17 @@
 <div align="center">
-  <img src="docs/showcase/hamza.webp" width="100%" alt="رسم توضيحي لهمزة يجمع شريط فيلم وموجات صوتية حول مشهد للنيل عند الغروب" />
-  <h1>همزة</h1>
+  <img src="docs/showcase/hamza.webp" width="100%" alt="رسم توضيحي لهمزة بلاير يجمع شريط فيلم وموجات صوتية حول مشهد للنيل عند الغروب" />
+  <h1>همزة بلاير</h1>
   <p dir="rtl"><strong>مشغّل صوت وفيديو لويندوز بواجهة عربية وإنجليزية</strong><br>افتح ملفاتك من جهازك، واضبط الصوت والترجمة لكل جلسة. يعمل التشغيل المحلي دون حساب أو اتصال بالإنترنت.</p>
   <p>Hamza · A local audio and video player for Windows</p>
-  <a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.0/Hamza-Studio-Setup-2.0.0.exe"><img alt="تحميل همزة لويندوز · Download for Windows x64 · v2.0.0" src="https://img.shields.io/badge/Download_for_Windows_x64-v2.0.0-46D8A2?style=for-the-badge&amp;labelColor=0B3932" /></a>
-  <p><a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.0/Hamza-Studio-Setup-2.0.0.exe"><strong>تحميل همزة لويندوز</strong></a>　·　<a href="https://github.com/ahmedzoraa0/hamza/releases/latest">أحدث إصدار</a>　·　<a href="#features">المميزات</a>　·　<a href="#keys">الاختصارات</a>　·　<a href="#english">English</a></p>
+  <a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.1/Hamza-Player-Setup-2.0.1.exe"><img alt="تحميل همزة بلاير لويندوز · Download for Windows x64 · v2.0.1" src="https://img.shields.io/badge/Download_for_Windows_x64-v2.0.1-46D8A2?style=for-the-badge&amp;labelColor=0B3932" /></a>
+  <p><a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.1/Hamza-Player-Setup-2.0.1.exe"><strong>تحميل همزة بلاير لويندوز</strong></a>　·　<a href="https://github.com/ahmedzoraa0/hamza/releases/latest">أحدث إصدار</a>　·　<a href="#features">المميزات</a>　·　<a href="#keys">الاختصارات</a>　·　<a href="#english">English</a></p>
 </div>
 
-<a href="docs/showcase/theme-egyptian.webp"><img src="docs/showcase/theme-egyptian.webp" width="100%" alt="واجهة همزة الحقيقية أثناء تشغيل ملف صوتي مع مؤثرات عالم مصر القديمة" /></a>
-<p align="center" dir="rtl"><sub>لقطة من همزة 2.0.0 في عالم مصر القديمة. تتغيّر ارتفاعات الأعمدة مع الصوت. اضغط على أي لقطة لعرضها بالحجم الكامل.</sub></p>
+<a href="docs/showcase/theme-egyptian.webp"><img src="docs/showcase/theme-egyptian.webp" width="100%" alt="واجهة همزة بلاير الحقيقية أثناء تشغيل ملف صوتي مع مؤثرات عالم مصر القديمة" /></a>
+<p align="center" dir="rtl"><sub>لقطة من الإصدار السابق 2.0.0 في عالم مصر القديمة. تتغيّر ارتفاعات الأعمدة مع الصوت. اضغط على أي لقطة لعرضها بالحجم الكامل.</sub></p>
 
 <a name="features"></a>
-<h2 dir="rtl">ماذا يمكنك أن تفعل بهمزة؟</h2>
+<h2 dir="rtl">ماذا يمكنك أن تفعل بهمزة بلاير؟</h2>
 
 <div dir="rtl">
 
@@ -28,13 +28,13 @@
 
 <h2 dir="rtl">هل تسمع التسجيل من سماعة واحدة؟</h2>
 
-<p dir="rtl">افتح <strong>معادل الصوت (EQ)</strong> وفعّل <strong>إصلاح الصوت من جهة واحدة</strong>. إذا استمر الصوت في قناة واحدة، يوزّعه همزة على السماعتين. وعندما تعود الإشارة إلى القناتين، يعود توزيع الاستيريو تلقائياً.</p>
+<p dir="rtl">افتح <strong>معادل الصوت (EQ)</strong> وفعّل <strong>إصلاح الصوت من جهة واحدة</strong>. إذا استمر الصوت في قناة واحدة، يوزّعه همزة بلاير على السماعتين. وعندما تعود الإشارة إلى القناتين، يعود توزيع الاستيريو تلقائياً.</p>
 
 <p align="center"><img src="docs/showcase/channel-repair.webp" width="84%" alt="رسم توضيحي يبيّن انتقال الصوت من سماعة واحدة إلى السماعتين عند تفعيل الإصلاح" /></p>
 
 <p dir="rtl">للتسجيلات التي يتفاوت فيها مستوى الصوت، جرّب <strong>التسوية التلقائية</strong> أو <strong>تقليل الفرق بين العالي والهادئ</strong>. ويمكنك ضبط خمسة نطاقات ترددية، وموازنة اليمين واليسار، وتبديل القناتين، ودمجهما في صوت أحادي، أو تأخير الصوت حتى ثانية ونصف.</p>
 
-<a href="docs/showcase/eq-shortcuts.webp"><img src="docs/showcase/eq-shortcuts.webp" width="100%" alt="لوحة معادل الصوت في همزة مع تفعيل إصلاح الصوت من جهة واحدة والتسوية التلقائية" /></a>
+<a href="docs/showcase/eq-shortcuts.webp"><img src="docs/showcase/eq-shortcuts.webp" width="100%" alt="لوحة معادل الصوت في همزة بلاير مع تفعيل إصلاح الصوت من جهة واحدة والتسوية التلقائية" /></a>
 
 <h2 dir="rtl">اضبط الترجمة وأنت تشاهد</h2>
 
@@ -54,8 +54,8 @@
 
 <details dir="rtl">
 <summary><strong>شاهد جميع العوالم في نافذة الاختيار</strong></summary>
-<p>همزة، الشتاء، الربيع، الصيف، الخريف، مصر القديمة، الزخرفة الإسلامية، زجاج، ماينكرافت، ليجو، روبلوكس.</p>
-<a href="docs/showcase/check-ar-1280-themes.webp"><img src="docs/showcase/check-ar-1280-themes.webp" width="100%" alt="نافذة عوالم همزة بالعربية وتضم السمات الإحدى عشرة" /></a>
+<p>همزة بلاير، الشتاء، الربيع، الصيف، الخريف، مصر القديمة، الزخرفة الإسلامية، زجاج، ماينكرافت، ليجو، روبلوكس.</p>
+<a href="docs/showcase/check-ar-1280-themes.webp"><img src="docs/showcase/check-ar-1280-themes.webp" width="100%" alt="نافذة عوالم همزة بلاير بالعربية وتضم السمات الإحدى عشرة" /></a>
 </details>
 
 <a name="keys"></a>
@@ -74,16 +74,17 @@
 <h2 dir="rtl">التثبيت والتحديثات</h2>
 
 <ol dir="rtl">
-  <li>افتح <a href="https://github.com/ahmedzoraa0/hamza/releases/latest">صفحة أحدث إصدار</a> على ويندوز 10 أو 11 بنظام 64 بت، ونزّل ملف <bdi>EXE</bdi> الذي يبدأ اسمه بـ <code>Hamza-Studio-Setup-</code>.</li>
-  <li>شغّل المثبّت، ثم ابحث عن <strong>همزة</strong> في قائمة ابدأ. بقيت كلمة <bdi>Studio</bdi> في اسم ملف التنزيل للتوافق مع التحديثات السابقة.</li>
-  <li>يفحص همزة التحديثات عند بدء التشغيل. يمكنك أيضاً اختيار <strong>البحث عن تحديثات</strong> من الإعدادات. يتحقق المشغّل من بصمة <bdi>SHA-256</bdi> وتوقيع <bdi>Minisign</bdi> قبل تثبيت التحديث.</li>
+  <li>افتح <a href="https://github.com/ahmedzoraa0/hamza/releases/latest">صفحة أحدث إصدار</a> على ويندوز 10 أو 11 بنظام 64 بت، ونزّل ملف <bdi>EXE</bdi> الذي يبدأ اسمه بـ <code>Hamza-Player-Setup-</code>.</li>
+  <li>هذا تثبيت جديد. إذا كنت تستخدم إصداراً سابقاً، صدّر نسخة احتياطية أولاً. لن تنتقل الإعدادات تلقائياً.</li>
+  <li>اختر التثبيت للجميع داخل Program Files أو لحسابك فقط داخل AppData، ثم ابحث عن <strong>همزة بلاير</strong> في قائمة ابدأ. اختر «فتح باستخدام» على ملف صوت أو فيديو لتحديد المشغل الافتراضي.</li>
+  <li>يفحص همزة بلاير التحديثات عند بدء التشغيل. يمكنك أيضاً اختيار <strong>البحث عن تحديثات</strong> من الإعدادات. يتحقق المشغّل من بصمة <bdi>SHA-256</bdi> وتوقيع <bdi>Minisign</bdi> قبل تثبيت التحديث.</li>
 </ol>
 
 <details dir="rtl">
 <summary><strong>الأذونات والاتصال بالإنترنت</strong></summary>
 <ul>
   <li>تشغيل ملفاتك المحلية لا يحتاج إلى الإنترنت. يتصل فحص التحديثات بموقع GitHub، ويستخدم البحث الاختياري عن الكلمات معلومات المقطع للبحث في LRCLIB.</li>
-  <li>إذا اختفت بعض السماعات، اختر «إظهار مخارج الصوت المخفية». قد يطلب همزة إذن الميكروفون مؤقتاً لقراءة أسماء الأجهزة، ثم يوقفه دون تسجيل الصوت أو إرساله.</li>
+  <li>إذا اختفت بعض السماعات، اختر «إظهار مخارج الصوت المخفية». قد يطلب همزة بلاير إذن الميكروفون مؤقتاً لقراءة أسماء الأجهزة، ثم يوقفه دون تسجيل الصوت أو إرساله.</li>
   <li>لاستعادة الوصول إلى ملفات قوائمك بعد إغلاق البرنامج، فعّل خيار «تذكّر ملفات القوائم المحفوظة بعد الإغلاق» في إعدادات الخصوصية. قد تحتوي النسخة الاحتياطية على مسارات ملفاتك، فاحتفظ بها في مكان خاص.</li>
 </ul>
 </details>
@@ -102,29 +103,28 @@
 - **Subtitles and lyrics.** Load SRT or VTT subtitles and double-click **CC** to adjust timing and style. Open synced LRC lyrics or plain text. Online lyrics search uses LRCLIB with your consent.
 - **Appearance.** Choose from 11 themes, each with a light and dark mode, customise the toolbar and switch between artwork, visualisers and ambient scenes.
 
-Run the `Hamza-Studio-Setup-` executable and look for **همزة** in Start. The player checks GitHub at launch and verifies updates with SHA-256 and Minisign. If Windows hides speakers, **Show hidden audio outputs** can briefly activate the microphone with your permission to list devices. No audio is recorded or sent.
+Export your backup before leaving 2.0.0. This release needs a fresh installation. Run the `Hamza-Player-Setup-` executable and look for **همزة بلاير** in Start. The player checks GitHub at launch and verifies updates with SHA-256 and Minisign. If Windows hides speakers, **Show hidden audio outputs** can briefly activate the microphone with your permission to list devices. No audio is recorded or sent.
 
 <details>
 <summary><strong>التطوير على ويندوز · Windows player development</strong></summary>
 
 <a name="windows-player-development"></a>
 
-Use Git, Node.js 22.12+ and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/). Extract the `Windows-shared-tools` artifact from the [Windows workflow](https://github.com/ahmedzoraa0/hamza/actions/workflows/windows-studio.yml) into `desktop/codecs` with the EXE and DLL files directly inside it.
+Use Git, Node.js 22.12+ and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/). Extract the `Windows-shared-tools` artifact from the [Windows workflow](https://github.com/ahmedzoraa0/hamza/actions/workflows/release.yml) into `desktop/codecs` with the EXE and DLL files directly inside it.
 
 ```sh
 node tests/run-tests.cjs
 cd desktop
-npm install
-npm install --no-save --ignore-scripts @fontsource/ibm-plex-sans-arabic @fontsource/el-messiri @fontsource/alexandria @fontsource/readex-pro @fontsource/noto-naskh-arabic
-npm run check:studio
+npm ci
+npm run check:player
 npm run dev
 npm run build
 ```
 
-See the [Windows packaging guide](desktop/studio/README.md) for the assembled sources, installer and signing process.
+See the [Windows packaging guide](desktop/README.md) for the assembled sources, installer and signing process.
 
 </details>
 
 ---
 
-<p align="center"><a href="https://github.com/ahmedzoraa0/hamza/releases/latest">تحميل همزة</a>　·　<a href="https://github.com/ahmedzoraa0/hamza/issues">الإبلاغ عن مشكلة</a>　·　<a href="CHANGELOG.md">سجل التغييرات</a>　·　<a href="LICENSE">MIT License</a></p>
+<p align="center"><a href="https://github.com/ahmedzoraa0/hamza/releases/latest">تحميل همزة بلاير</a>　·　<a href="https://github.com/ahmedzoraa0/hamza/issues">الإبلاغ عن مشكلة</a>　·　<a href="CHANGELOG.md">سجل التغييرات</a>　·　<a href="LICENSE">MIT License</a></p>

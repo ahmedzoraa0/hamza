@@ -25,6 +25,7 @@ permissions:
 jobs:
   frontend-tests:
     name: Frontend Syntax, Security & Module Tests
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -57,6 +58,7 @@ jobs:
 
   rust-checks:
     name: Rust Format, Clippy & Unit Tests
+    timeout-minutes: 35
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -87,15 +89,16 @@ jobs:
 
       - name: Run Clippy lints
         working-directory: desktop/src-tauri
-        run: cargo clippy --all-targets -- -W clippy::all -D clippy::correctness -D clippy::suspicious
+        run: cargo clippy --locked --all-targets -- -W clippy::all -D clippy::correctness -D clippy::suspicious
 
       - name: Run Rust unit & security tests
         working-directory: desktop/src-tauri
-        run: cargo test -- --nocapture
+        run: cargo test --locked -- --nocapture
 
   android-debug-build:
     if: github.event_name == 'workflow_dispatch'
     name: Android Debug APK Build (R4)
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -200,6 +203,7 @@ jobs:
   android-media3-build:
     name: Android Media3 build (manual, opt-in)
     if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     env:
       AAZ_MEDIA3: '1'

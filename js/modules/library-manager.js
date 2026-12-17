@@ -123,7 +123,7 @@ export function createLibraryManager({ getStore, persist }) {
     const lib = getLibrary();
     let changed = false;
     for (const folder of lib.folders) {
-      for (const item of folder.items) {
+      for (const item of Array.isArray(folder?.items) ? folder.items : []) {
         if (item.fullPath && normalizeFsPath(item.fullPath) === norm) {
           if (Math.abs((item.duration || 0) - durationSec) > 0.5) {
             item.duration = durationSec;
@@ -143,7 +143,7 @@ export function createLibraryManager({ getStore, persist }) {
     const numericFields = { year: [1000, 9999], trackNumber: [1, 999], bitrate: [1, 1000000], sampleRate: [1, 768000] };
     const lib = getLibrary();
     let changed = false;
-    for (const folder of lib.folders) for (const item of folder.items) {
+    for (const folder of lib.folders) for (const item of Array.isArray(folder?.items) ? folder.items : []) {
       if (!item.fullPath || normalizeFsPath(item.fullPath) !== norm) continue;
       for (const [key, max] of Object.entries(textFields)) {
         if (Object.prototype.hasOwnProperty.call(patch, key)) {
@@ -175,7 +175,7 @@ export function createLibraryManager({ getStore, persist }) {
     const results = [];
     for (const folder of lib.folders) {
       if (normFolder && normalizeFsPath(folder.path) !== normFolder) continue;
-      for (const item of folder.items) {
+      for (const item of Array.isArray(folder?.items) ? folder.items : []) {
         if (type === 'audio' && item.kind !== 'audio') continue;
         if (type === 'video' && item.kind !== 'video') continue;
         if (q) {

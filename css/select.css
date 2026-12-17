@@ -1,0 +1,611 @@
+/* =========================================================================
+   Hamza dropdown sheet (replaces the OS-native <select> popup)
+   ========================================================================= */
+.hamza-select-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-picker);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  animation: hamzaSelectFade 140ms ease-out;
+}
+.hamza-select-sheet {
+  width: min(100%, 460px);
+  max-height: min(72vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  animation: hamzaSelectRise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hamza-select-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  margin: 2px auto 8px;
+  flex: none;
+}
+.hamza-select-title {
+  flex: none;
+  padding: 2px 10px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary, var(--text-primary));
+}
+.hamza-select-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hamza-select-group {
+  padding: 8px 10px 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.hamza-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hamza-select-option:active {
+  background: var(--bg-surface-hover, rgba(255, 255, 255, 0.07));
+}
+.hamza-select-option:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.hamza-select-option.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 700;
+}
+.hamza-select-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+}
+.hamza-select-option.is-selected .hamza-select-mark {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%);
+}
+@media (hover: hover) {
+  .hamza-select-option:hover:not(:disabled) {
+    background: var(--bg-surface-hover, rgba(255, 255, 255, 0.07));
+  }
+}
+@media (min-width: 700px) {
+  .hamza-select-backdrop {
+    align-items: center;
+  }
+  .hamza-select-sheet {
+    border-radius: 18px;
+    border-bottom: 1px solid var(--border-strong);
+    padding-bottom: 12px;
+  }
+}
+@keyframes hamzaSelectFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes hamzaSelectRise {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* v1.13.1: fit the real Android screen. The native layer already pads the WebView by the
+   system bars/cutout, so size to the padded area instead of 100vw/100vh. */
+html.is-android,
+html.is-android body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+html.is-android .app-shell,
+html.is-android .workspace-shell {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Native (Media3) video is drawn by a surface BEHIND the WebView: keep the frame hole clean and hide the empty element */
+html.native-video-active #mediaEngine {
+  visibility: hidden;
+}
+
+html.native-video-active #videoFrame {
+  background: transparent !important;
+}
+
+/* v1.14.0: Visual Style menu labels wrap instead of spilling out of their boxes */
+.viz-mode-btn {
+  height: auto;
+  padding-block: 6px;
+  line-height: 1.25;
+}
+
+.viz-mode-btn > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.viz-palette-btn > span:not(.viz-swatch) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-picker-btn {
+  max-width: calc(100vw - 28px);
+}
+
+.viz-picker-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stage is shorter than the menu on phones and split panes: keep the menu inside it and let it scroll */
+.viz-popover {
+  max-height: min(70dvh, 460px, calc(100cqh - 64px));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* v1.14.0: Settings screen, grouped, centred and aligned */
+.settings-modal-card .modal-header {
+  justify-content: center;
+  position: relative;
+}
+
+.settings-modal-card .modal-title {
+  text-align: center;
+  flex: 1 1 auto;
+}
+
+.settings-modal-card .modal-header .btn-icon {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.settings-body {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.settings-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, var(--accent));
+  text-align: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.settings-group .settings-row + .settings-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline, var(--border-subtle));
+}
+
+.settings-label,
+.settings-sub {
+  overflow-wrap: anywhere;
+}
+
+.settings-modal-card .p3-select {
+  min-width: 120px;
+  max-width: 100%;
+  padding-inline: 12px 30px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  color-scheme: dark light;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+html[dir="rtl"] .settings-modal-card .p3-select {
+  padding-inline: 30px 12px;
+  background-position: left 10px center;
+}
+
+.settings-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.settings-row-stack .settings-label-col {
+  align-items: center;
+  text-align: center;
+}
+
+.settings-row-stack .settings-control {
+  width: 100%;
+  justify-content: center;
+}
+
+.settings-row-stack .settings-control .btn {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  height: auto !important;
+  min-height: 38px;
+  padding-block: 6px;
+  white-space: normal;
+}
+
+.settings-backup-actions {
+  justify-content: center;
+}
+
+.settings-backup-actions .btn {
+  flex: 1 1 140px;
+  height: auto !important;
+  min-height: 38px;
+  justify-content: center;
+  white-space: normal;
+}
+
+.settings-group > .settings-sub {
+  text-align: center;
+}
+
+/* Phone: keep label and control on one line where they fit (instead of everything hugging the left edge) */
+html.is-android .settings-modal-card .settings-row:not(.settings-row-stack) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+html.is-android .settings-modal-card .settings-row:not(.settings-row-stack) .settings-label-col {
+  flex: 1 1 0;
+}
+
+html.is-android .settings-modal-card .settings-control input[type="range"] {
+  width: 120px;
+}
+
+/* ===== v1.14.0 phone fullscreen: top tool bar and bottom HUD arranged to fit the screen ===== */
+@media (max-width: 700px) {
+  html .video-frame .video-toolbar {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    inset-inline-end: calc(8px + env(safe-area-inset-right, 0px));
+    inset-inline-start: calc(8px + env(safe-area-inset-left, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    max-width: none;
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 2px;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html .video-frame .video-toolbar::-webkit-scrollbar { display: none; }
+  html .video-frame .video-toolbar .video-tool-btn {
+    flex: 0 0 auto;
+    min-width: 40px;
+    height: 36px;
+    padding: 0 9px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .video-frame .fs-bottom-hud {
+    gap: 6px;
+    padding: 24px calc(12px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
+  }
+  .video-frame .fs-hud-row { gap: 8px; flex-wrap: nowrap; }
+  .video-frame .fs-hud-left { flex: 1 1 0; min-width: 0; gap: 8px; }
+  .video-frame .fs-hud-right { flex: 0 0 auto; gap: 4px; }
+  .video-frame .fs-hud-time { flex: 0 0 auto; white-space: nowrap; font-size: 11.5px; }
+  .video-frame .fs-hud-title { flex: 1 1 0; min-width: 0; max-width: none; font-size: 13px; }
+  .video-frame #fsPrevFrameBtn,
+  .video-frame #fsNextFrameBtn { display: none; }
+  .video-frame .fs-hud-right .video-tool-btn { min-width: 40px; height: 36px; padding: 0 9px; justify-content: center; white-space: nowrap; flex: 0 0 auto; }
+  .video-frame .fs-bottom-hud .btn-icon { flex: 0 0 auto; min-width: 40px; height: 40px; }
+}
+
+/* ===== v1.14.0 phone mini player: strip above the nav, and the small floating mini window ===== */
+html.is-android .mobile-mini-bar {
+  position: relative;
+  min-height: 56px;
+  padding: 6px 12px 6px 14px;
+  gap: 8px;
+}
+html.is-android .mobile-mini-bar::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(to right, var(--accent) 0, var(--accent) var(--mini-progress, 0%), transparent var(--mini-progress, 0%));
+}
+html.is-android .mobile-mini-actions { gap: 8px; }
+html.is-android .mobile-mini-actions .btn-icon {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; padding: 0;
+}
+html.is-android .mobile-mini-info { align-items: flex-start; justify-content: center; }
+html[dir="rtl"].is-android .mobile-mini-info { align-items: flex-end; }
+
+@media (max-width: 420px) {
+  .mini-hud-top { padding: 4px 6px; }
+  .mini-hud-top-actions { gap: 2px; flex-shrink: 0; }
+  .mini-hud-title { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-hud-controls-row { gap: 4px; flex-wrap: nowrap; justify-content: space-between; }
+  .mini-hud-transport, .mini-hud-vol-group { gap: 2px; flex-shrink: 0; }
+}
+@media (max-width: 340px) {
+  .mini-hud-vol { display: none; }
+}
+
+
+/* ===== v1.14.1 volume control inside fullscreen (Windows / tablets; phones use the hardware keys) ===== */
+.fs-volume-group { display: none; align-items: center; gap: 6px; direction: ltr; }
+.fs-vol-slider { width: 96px; }
+.fs-vol-readout { font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-secondary); min-width: 36px; text-align: right; }
+.fs-vol-readout.is-overdrive { color: var(--gold); font-weight: 700; }
+.media-stage:fullscreen .fs-volume-video, .media-stage:-webkit-full-screen .fs-volume-video, .media-stage.is-pseudo-fullscreen .fs-volume-video,
+.video-frame:fullscreen .fs-volume-video, .video-frame.is-pseudo-fullscreen .fs-volume-video { display: flex; }
+.fs-volume-audio {
+  position: absolute; right: 14px; bottom: 14px; z-index: 12;
+  padding: 4px 10px; border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated); border: 1px solid var(--border-strong); color: var(--text-primary);
+}
+.media-stage:fullscreen .fs-volume-audio, .media-stage:-webkit-full-screen .fs-volume-audio, .media-stage.is-pseudo-fullscreen .fs-volume-audio { display: flex; }
+.video-frame:not([hidden]) ~ .audio-stage .fs-volume-audio { display: none !important; }
+@media (max-width: 700px) {
+  .fs-volume-group { display: none !important; }
+}
+
+
+/* Lyrics panel */
+ .lyrics-floating-toggle{position:fixed;z-index:8;inset-inline-end:18px;bottom:18px;display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid var(--border-hairline);border-radius:999px;background:var(--bg-surface-elevated);color:var(--text-primary);box-shadow:0 8px 24px #0003;cursor:pointer;font:inherit}
+.lyrics-floating-toggle[hidden]{display:none}
+.lyrics-panel{position:fixed;z-index:var(--layer-overlay);inset-inline-end:18px;bottom:72px;width:min(420px,calc(100vw - 28px));max-height:min(72vh,620px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border-hairline);border-radius:16px;background:var(--bg-surface-elevated);color:var(--text-primary);box-shadow:0 18px 55px #0008}
+.lyrics-panel[hidden]{display:none}
+.lyrics-panel-head,.lyrics-actions,.lyrics-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px}
+.lyrics-track-label{font-size:11px;color:var(--text-muted,var(--text-secondary));margin-top:3px}
+.lyrics-close-btn{border:0;background:transparent;color:inherit;font-size:24px;cursor:pointer}
+.lyrics-tabs{display:flex;gap:6px;padding:0 14px 10px;border-bottom:1px solid var(--border-hairline)}
+.lyrics-tab,.lyrics-actions button,.lyrics-editor-actions button{border:1px solid var(--border-hairline);border-radius:8px;padding:7px 10px;background:var(--bg-surface);color:inherit;cursor:pointer;font:inherit;font-size:12px}
+.lyrics-tab.is-active{background:var(--accent);color:#fff;border-color:transparent}
+.lyrics-content{min-height:150px;max-height:36vh;overflow:auto;padding:18px 22px;text-align:center;overscroll-behavior:contain}
+.lyrics-empty{color:var(--text-secondary);font-size:13px}
+.lyrics-static{white-space:pre-wrap;line-height:1.9;margin:0;font-size:15px}
+.lyrics-line{margin:13px 0;color:var(--text-secondary);line-height:1.7;transition:color .15s,transform .15s}
+.lyrics-line.is-active{color:var(--text-primary);font-weight:700;transform:scale(1.025)}
+.lyrics-editor-wrap{padding:10px 14px;border-top:1px solid var(--border-hairline)}
+.lyrics-editor-wrap[hidden]{display:none}
+.lyrics-editor-wrap textarea{width:100%;resize:vertical;min-height:110px;border:1px solid var(--border-hairline);border-radius:9px;padding:10px;background:var(--bg-inset);color:inherit;font:inherit;line-height:1.6}
+.lyrics-editor-actions{padding:8px 0 0}
+.lyrics-actions{flex-wrap:wrap;border-top:1px solid var(--border-hairline)}
+@media(max-width:600px){.lyrics-panel{inset-inline:10px;bottom:76px;width:auto;max-height:68vh}.lyrics-floating-toggle{bottom:12px;inset-inline-end:12px}}
+
+/* Mini Player responsive polish across compact, standard and XL window sizes. */
+html.is-mini-player .mini-player-hud{inset:clamp(4px,1.1vw,9px);min-width:0;min-height:0}
+html.is-mini-player .mini-hud-top,html.is-mini-player .mini-hud-bottom{min-width:0;max-width:100%}
+html.is-mini-player .mini-hud-top{touch-action:pan-y;cursor:grab}
+html.is-mini-player .mini-hud-top:active{cursor:grabbing}
+html.is-mini-player .mini-hud-controls-row{min-width:0;flex-wrap:wrap}
+html.is-mini-player .mini-hud-transport,html.is-mini-player .mini-hud-vol-group{min-width:0}
+html.is-mini-player .mini-hud-btn{flex:0 0 auto;min-width:30px;min-height:30px}
+html.is-mini-player .mini-hud-seek{min-width:36px;height:4px;min-height:4px}
+@media(max-width:420px){html.is-mini-player .mini-hud-bottom{gap:4px;padding:5px}html.is-mini-player .mini-hud-controls-row{gap:4px}html.is-mini-player .mini-hud-btn{height:28px;min-width:28px;padding:0 5px}}
+
+
+/* Android fullscreen toolbar: one centered, safe-area-aware control rail. */
+html.is-android .video-frame.is-hud-visible .video-toolbar {
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  right: auto;
+  max-width: calc(100% - 20px);
+  flex-wrap: nowrap;
+  justify-content: center;
+  transform: translateX(-50%);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+html.is-android .video-frame.is-hud-visible .video-toolbar::-webkit-scrollbar {
+  display: none;
+}
+html.is-android.is-android-landscape .video-frame.is-hud-visible .video-toolbar {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  gap: 7px;
+  padding: 5px 8px;
+}
+
+/* Theme Player: readable names/descriptions and a real responsive card grid. */
+.theme-gallery-card {
+  width: min(920px, 96vw);
+  max-height: min(90dvh, 900px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.theme-gallery-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.theme-gallery-sub {
+  flex: 0 0 auto;
+  line-height: 1.55;
+  max-width: 76ch;
+}
+.theme-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 4px 12px;
+}
+.theme-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  text-align: start;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.theme-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 22px rgba(0,0,0,.12);
+}
+.theme-mini-preview {
+  height: 84px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+}
+.theme-card-info { display: grid; gap: 5px; min-width: 0; }
+.theme-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.theme-card-name {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.theme-card-tag {
+  flex: 0 0 auto;
+  max-width: 42%;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+.theme-card-desc {
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .theme-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    box-shadow: 0 8px 20px rgba(0,0,0,.14);
+  }
+}
+@media (max-width: 560px) {
+  .theme-gallery-card { max-height: 92dvh; padding: 14px; }
+  .theme-gallery-head-actions { justify-content: flex-start; }
+  .theme-gallery-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .theme-mini-preview { height: 72px; }
+  .theme-card { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  html.is-android .theme-gallery-grid { grid-template-columns: minmax(0, 1fr); }
+  html.is-android .theme-gallery-card { width: 100%; max-height: 92dvh; }
+}
+
+@media (max-width: 560px) {
+  html.is-android .theme-gallery-card .modal-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  html.is-android .theme-gallery-card .modal-title {
+    width: 100%;
+    line-height: 1.25;
+  }
+  html.is-android .theme-gallery-head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+
+/* Fullscreen lyrics are moved into the active top-layer element. */
+:is(.media-stage,.video-frame,.audio-stage) > .lyrics-floating-toggle{position:absolute;z-index:80;inset-inline-end:18px;bottom:18px}
+:is(.media-stage,.video-frame,.audio-stage) > .lyrics-panel{position:absolute;z-index:81;inset-inline-end:18px;bottom:72px;width:min(420px,calc(100% - 28px))}
+.lyrics-panel{border-color:var(--border-strong)}
+.lyrics-panel-head{background:var(--bg-surface);border-bottom:1px solid var(--border-hairline)}
+.lyrics-tab.is-active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-border)}
+.lyrics-actions button,.lyrics-editor-actions button,.lyrics-tab{background:var(--bg-surface);border-color:var(--border-strong);color:var(--text-primary)}
+.lyrics-actions button:hover,.lyrics-editor-actions button:hover,.lyrics-tab:hover{background:var(--bg-surface-hover)}
+
+/* Clearer settings hierarchy with the active theme's own design tokens. */
+.settings-modal-card{border:1px solid var(--border-strong);border-radius:16px;background:var(--bg-surface);box-shadow:0 24px 70px rgba(0,0,0,.42);overflow:hidden}
+.settings-modal-card .modal-header{padding:15px 18px;background:var(--bg-surface-elevated);border-bottom:1px solid var(--border-hairline)}
+.settings-modal-card .modal-title{color:var(--text-primary);font-size:15px;font-weight:750}
+.settings-modal-card .settings-body{padding:16px;gap:14px}
+.settings-modal-card .settings-group{padding:14px;gap:8px;border:1px solid var(--border-hairline);border-radius:12px;background:color-mix(in srgb,var(--bg-surface-elevated) 88%,var(--bg-surface))}
+.settings-modal-card .settings-group-title{display:flex;align-items:center;gap:8px;padding:0 2px 10px;margin-bottom:2px;border-bottom:1px solid var(--border-hairline);color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.045em}
+.settings-modal-card .settings-row{min-height:46px;padding:8px 7px;border-bottom:1px solid color-mix(in srgb,var(--border-hairline) 72%,transparent);border-radius:7px}
+.settings-modal-card .settings-row:last-child{border-bottom-color:transparent}
+.settings-modal-card .settings-row:hover{background:var(--bg-surface-hover)}
+.settings-modal-card .settings-label{color:var(--text-primary);font-weight:650}
+.settings-modal-card .settings-sub{color:var(--text-muted);line-height:1.55}
+.settings-modal-card .settings-control select,.settings-modal-card .settings-control .p3-select,.settings-modal-card .settings-control input:not([type="checkbox"]):not([type="range"]){min-height:34px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-inset);color:var(--text-primary)}
+.settings-modal-card input[type="checkbox"],.settings-modal-card input[type="range"]{accent-color:var(--accent)}
+@media(max-width:700px){.settings-modal-card .settings-body{padding:12px}.settings-modal-card .settings-group{padding:11px}.settings-modal-card .settings-row{align-items:flex-start;flex-wrap:wrap}.settings-modal-card .settings-control{max-width:100%}}

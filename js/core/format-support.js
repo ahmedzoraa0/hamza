@@ -77,7 +77,7 @@ export function isUnsupportedEverywhere(fileName) {
   return s.web === 'no' && s.media3 === 'no';
 }
 
-export const ENGINE_PREF_KEY = 'aaz_engine_pref';
+export const ENGINE_PREF_KEY = 'hamza_engine_pref';
 export const ENGINE_PREFS = Object.freeze(['auto', 'native', 'element']);
 
 export function sanitizeEnginePref(value) {

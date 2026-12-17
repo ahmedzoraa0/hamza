@@ -23,8 +23,8 @@ use tauri::{
 };
 
 mod media_core;
-mod taskbar;
 mod player;
+mod taskbar;
 
 use media_core::{
     parse_http_range, HttpRangeError, HTTP_HEADER_TIMEOUT_SECS, MAX_HTTP_HEADERS,
@@ -38,7 +38,7 @@ static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 const MAX_UPDATE_DOWNLOAD_BYTES: u64 = 150 * 1024 * 1024; // 150 MB hard cap
 const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 16 MB max subtitle/playlist text file
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 512 KiB of embedded artwork
 const MAX_DLNA_XML_BYTES: u64 = 256 * 1024; // 256 KB max UPnP XML description
 const MAX_CAST_CONCURRENT_CONNECTIONS: usize = 8;
 const MAX_SSDP_LOCATIONS: usize = 32;
@@ -427,7 +427,10 @@ fn build_http_response(
 ) -> Response<Vec<u8>> {
     let mut builder = Response::builder()
         .status(status)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+        .header(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            "http://tauri.localhost",
+        )
         .header("Cross-Origin-Resource-Policy", "cross-origin");
     if let Some(ct) = content_type {
         builder = builder.header(header::CONTENT_TYPE, ct);
@@ -638,20 +641,28 @@ fn validate_minisign_trusted_comment(
     expected_asset_name: &str,
     expected_sha256: &str,
 ) -> Result<(), String> {
-    let version = expected_version.trim_start_matches(['v','V']);
+    let version = expected_version.trim_start_matches(['v', 'V']);
     let digest = parse_sha256_hex(expected_sha256).ok_or("Invalid update digest")?;
-    let expected = format!("hamza-player|version={version}|file={expected_asset_name}|sha256={digest}");
+    let expected =
+        format!("hamza-player|version={version}|file={expected_asset_name}|sha256={digest}");
     if version.is_empty() || expected_asset_name.is_empty() || trusted_comment.trim() != expected {
-        return Err("Update refused: signed metadata does not match the version, file and digest.".into());
+        return Err(
+            "Update refused: signed metadata does not match the version, file and digest.".into(),
+        );
     }
     Ok(())
 }
 
 #[test]
 fn reject_incomplete_update_metadata() {
-    let digest="a".repeat(64);
-    for comment in ["", "timestamp:123 file:test.exe", "hamza-player|version=2.0.1", "unknown|version=2.0.1"] {
-        assert!(validate_minisign_trusted_comment(comment,"2.0.1","test.exe",&digest).is_err());
+    let digest = "a".repeat(64);
+    for comment in [
+        "",
+        "timestamp:123 file:test.exe",
+        "hamza-player|version=2.0.1",
+        "unknown|version=2.0.1",
+    ] {
+        assert!(validate_minisign_trusted_comment(comment, "2.0.1", "test.exe", &digest).is_err());
     }
 }
 
@@ -1545,7 +1556,10 @@ fn handle_hamzamedia_protocol(
     if req.method() == Method::OPTIONS {
         return Response::builder()
             .status(StatusCode::NO_CONTENT)
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+            .header(
+                header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                "http://tauri.localhost",
+            )
             .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
             .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range, Content-Type")
             .body(Vec::new())
@@ -1649,7 +1663,10 @@ fn handle_hamzamedia_protocol(
             .header(header::CONTENT_TYPE, mime)
             .header(header::CONTENT_LENGTH, "0")
             .header(header::ACCEPT_RANGES, "bytes")
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+            .header(
+                header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                "http://tauri.localhost",
+            )
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .body(Vec::new())
             .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1703,7 +1720,10 @@ fn handle_hamzamedia_protocol(
                         format!("bytes {start}-{actual_end}/{file_len}"),
                     )
                     .header(header::CONTENT_LENGTH, content_len.to_string())
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+                    .header(
+                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://tauri.localhost",
+                    )
                     .header("Cross-Origin-Resource-Policy", "cross-origin")
                     .body(body)
                     .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1719,7 +1739,10 @@ fn handle_hamzamedia_protocol(
                 return Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
                     .header(header::CONTENT_RANGE, format!("bytes */{file_len}"))
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+                    .header(
+                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://tauri.localhost",
+                    )
                     .body(Vec::new())
                     .unwrap_or_else(|_| Response::new(Vec::new()));
             }
@@ -1752,7 +1775,10 @@ fn handle_hamzamedia_protocol(
                 format!("bytes 0-{actual_end}/{file_len}"),
             )
             .header(header::CONTENT_LENGTH, body.len().to_string())
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+            .header(
+                header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                "http://tauri.localhost",
+            )
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .body(body)
             .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1775,7 +1801,10 @@ fn handle_hamzamedia_protocol(
             header::CONTENT_LENGTH,
             if is_head { file_len } else { body.len() as u64 }.to_string(),
         )
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
+        .header(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            "http://tauri.localhost",
+        )
         .header("Cross-Origin-Resource-Policy", "cross-origin")
         .body(body)
         .unwrap_or_else(|_| Response::new(Vec::new()))
@@ -1792,7 +1821,9 @@ fn hamza_get_app_version(app: AppHandle) -> String {
 
 #[tauri::command]
 fn hamza_get_launch_files(state: State<'_, AppState>) -> Vec<String> {
-    let mut guard = state.launch_files.lock().unwrap();
+    let Ok(mut guard) = state.launch_files.lock() else {
+        return Vec::new();
+    };
     std::mem::take(&mut *guard)
 }
 
@@ -1849,7 +1880,9 @@ fn hamza_new_window() -> Result<bool, String> {
 #[cfg(not(target_os = "android"))]
 async fn hamza_select_folder(state: State<'_, AppState>) -> Result<Option<FolderResult>, String> {
     let result = tauri::async_runtime::spawn_blocking(|| {
-        let folder = rfd::FileDialog::new().set_title("همزة بلاير").pick_folder()?;
+        let folder = rfd::FileDialog::new()
+            .set_title("همزة بلاير")
+            .pick_folder()?;
         let mut entries = Vec::new();
         scan_local_directory(&folder, "", &mut entries);
         let folder_path = folder.to_string_lossy().into_owned();
@@ -2280,7 +2313,9 @@ async fn hamza_find_nearby_subtitle(
 
         let (score, name, full_path) = best?;
         let full_path = fs::canonicalize(full_path).ok()?;
-        if !full_path.starts_with(&video_dir) || !is_ext_in(&path_ext_lower(&full_path), SUBTITLE_EXTS) {
+        if !full_path.starts_with(&video_dir)
+            || !is_ext_in(&path_ext_lower(&full_path), SUBTITLE_EXTS)
+        {
             return None;
         }
         let meta = fs::metadata(&full_path).ok()?;
@@ -2736,7 +2771,7 @@ async fn hamza_save_snapshot(_data_base64: String, _suggested_name: String) -> S
 
 #[tauri::command]
 async fn hamza_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    if let Some(cached) = state.cached_fonts.lock().unwrap().clone() {
+    if let Some(cached) = state.cached_fonts.lock().map_err(|e| e.to_string())?.clone() {
         return Ok(cached);
     }
 
@@ -2821,7 +2856,7 @@ async fn hamza_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<Strin
     .unwrap_or_default();
 
     if !fonts.is_empty() {
-        *state.cached_fonts.lock().unwrap() = Some(fonts.clone());
+        *state.cached_fonts.lock().map_err(|e| e.to_string())? = Some(fonts.clone());
     }
     Ok(fonts)
 }
@@ -2867,9 +2902,14 @@ fn player_update<'a>(
     current: &str,
 ) -> Result<Option<(String, &'a serde_json::Value)>, &'static str> {
     let tag = release["tag_name"].as_str().ok_or("missing tag")?;
-    let version = tag.strip_prefix('v').or_else(|| tag.strip_prefix('V')).unwrap_or(tag);
+    let version = tag
+        .strip_prefix('v')
+        .or_else(|| tag.strip_prefix('V'))
+        .unwrap_or(tag);
     if version.split('.').count() != 3
-        || !version.split('.').all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n))
+        || !version
+            .split('.')
+            .all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n))
     {
         return Err("invalid version");
     }
@@ -2877,8 +2917,11 @@ fn player_update<'a>(
         return Ok(None);
     }
     let name = format!("Hamza-Player-Setup-{version}.exe");
-    let asset = release["assets"].as_array().ok_or("missing assets")?
-        .iter().find(|a| a["name"].as_str() == Some(name.as_str()))
+    let asset = release["assets"]
+        .as_array()
+        .ok_or("missing assets")?
+        .iter()
+        .find(|a| a["name"].as_str() == Some(name.as_str()))
         .ok_or("missing Windows installer")?;
     Ok(Some((version.to_owned(), asset)))
 }
@@ -2946,7 +2989,6 @@ async fn hamza_check_updates(
     let release = match fetch_res {
         Ok(v) => v,
         Err(msg) => {
-
             return Ok(serde_json::json!({ "status": "error", "message": msg }));
         }
     };
@@ -2956,10 +2998,11 @@ async fn hamza_check_updates(
         Ok(None) => return Ok(serde_json::json!({"status":"not-available","version":current_ver})),
         Err(_) => return Ok(serde_json::json!({"status":"error"})),
     };
-    let assets = release["assets"].as_array().expect("validated release assets");
+    let assets = release["assets"]
+        .as_array()
+        .expect("validated release assets");
 
     if let Err(err_msg) = get_configured_updater_pubkey() {
-
         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
     }
 
@@ -2975,7 +3018,6 @@ async fn hamza_check_updates(
         .to_string();
 
     if let Err(err_msg) = validate_update_download_url(&dl_url, &repo) {
-
         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
     }
 
@@ -3071,7 +3113,6 @@ async fn hamza_check_updates(
     let verified_sig_text = match sig_fetch {
         Ok(s) => s,
         Err(err_msg) => {
-
             return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
         }
     };
@@ -3092,9 +3133,9 @@ async fn hamza_check_updates(
         *g = Some(verified_sig_text);
     }
 
-
-
-    Ok(serde_json::json!({ "status":"available","version":remote_ver,"currentVersion":current_ver }))
+    Ok(
+        serde_json::json!({ "status":"available","version":remote_ver,"currentVersion":current_ver }),
+    )
 }
 
 struct AtomicFlagGuard<'a>(&'a AtomicBool);
@@ -3220,7 +3261,7 @@ async fn hamza_download_update(app: AppHandle, state: State<'_, AppState>) -> Re
         .unwrap_or_else(|_| "tmp".to_string());
     let updates_dir = resolve_update_cache_dir(&app);
     if let Ok(active) = state.downloaded_installer.lock() {
-        sweep_old_update_installers(&updates_dir,active.as_deref());
+        sweep_old_update_installers(&updates_dir, active.as_deref());
     }
     let part_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.part"));
     let final_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.exe"));
@@ -3365,21 +3406,35 @@ async fn hamza_download_update(app: AppHandle, state: State<'_, AppState>) -> Re
 
 #[tauri::command]
 async fn hamza_install_update(app: AppHandle) -> bool {
-    tauri::async_runtime::spawn_blocking(move || install_verified_update(app)).await.unwrap_or(false)
+    tauri::async_runtime::spawn_blocking(move || install_verified_update(app))
+        .await
+        .unwrap_or(false)
 }
 
-#[cfg(target_os="windows")]
+#[cfg(target_os = "windows")]
 fn launch_installer(path: &Path) -> bool {
     use std::os::windows::ffi::OsStrExt;
-    use windows::{core::PCWSTR,Win32::UI::{Shell::ShellExecuteW,WindowsAndMessaging::SW_SHOWNORMAL}};
+    use windows::{
+        core::PCWSTR,
+        Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+    };
     let target: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     // Let Windows honor the signed-off installer's execution level and prompt for elevation.
-    let result = unsafe { ShellExecuteW(None, windows::core::w!("open"), PCWSTR(target.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            windows::core::w!("open"),
+            PCWSTR(target.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
     result.0 as isize > 32
 }
 
 fn install_verified_update(app: AppHandle) -> bool {
-    let state=app.state::<AppState>();
+    let state = app.state::<AppState>();
     if is_preview_build() {
         return false;
     }
@@ -4402,8 +4457,8 @@ fn stop_cast_server_inner(state: &AppState) -> bool {
         if let Some(srv) = guard.take() {
             srv.running.store(false, Ordering::SeqCst);
             // Wake the blocking accept on shutdown without polling on idle streams.
-            if let Ok(address)=format!("{}:{}",srv.lan_ip,srv.port).parse() {
-                let _=TcpStream::connect_timeout(&address,Duration::from_millis(250));
+            if let Ok(address) = format!("{}:{}", srv.lan_ip, srv.port).parse() {
+                let _ = TcpStream::connect_timeout(&address, Duration::from_millis(250));
             }
             if let Ok(mut p) = srv.media_path.lock() {
                 *p = None;
@@ -4478,7 +4533,6 @@ async fn hamza_cast_start_server(
         .map_err(|_| "Could not determine listener port.".to_string())?
         .port();
 
-
     let token = generate_session_token()?;
     let running = Arc::new(AtomicBool::new(true));
     let active_connections = Arc::new(AtomicUsize::new(0));
@@ -4500,7 +4554,9 @@ async fn hamza_cast_start_server(
         while r_flag.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _addr)) => {
-                    if !r_flag.load(Ordering::SeqCst) {break;}
+                    if !r_flag.load(Ordering::SeqCst) {
+                        break;
+                    }
                     let Some(conn_guard) =
                         try_acquire_cast_slot(&active_connections, MAX_CAST_CONCURRENT_CONNECTIONS)
                     else {
@@ -4554,7 +4610,9 @@ fn hamza_cast_stop_server(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
-async fn hamza_cast_discover_devices(state: State<'_, AppState>) -> Result<Vec<CastDevice>, String> {
+async fn hamza_cast_discover_devices(
+    state: State<'_, AppState>,
+) -> Result<Vec<CastDevice>, String> {
     let devices = tauri::async_runtime::spawn_blocking(|| {
         let mut locations = HashSet::new();
         if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
@@ -4823,7 +4881,10 @@ pub fn run() {
 
         if let Some(win) = target_win {
             let _ = win.unminimize();
-            if win.show().is_ok() { player::restored(app,win.label()); } let _ = win.set_focus();
+            if win.show().is_ok() {
+                player::restored(app, win.label());
+            }
+            let _ = win.set_focus();
             if !files.is_empty() {
                 let _ = app.emit_to(win.label(), "hamza:open-external", files);
             }
@@ -4840,44 +4901,7 @@ pub fn run() {
         .register_uri_scheme_protocol("hamzamedia", |ctx, req| {
             handle_hamzamedia_protocol(ctx.app_handle(), req)
         })
-        .invoke_handler(tauri::generate_handler![
-            player::player_chunk, player::player_retire, player::player_cancel, player::player_privacy, player::player_save_access, player::player_hide, player::player_media,
-            hamza_get_app_version,
-            hamza_get_platform_info,
-            hamza_get_launch_files,
-            hamza_new_window,
-            hamza_select_folder,
-            hamza_select_files,
-            hamza_read_folder,
-            hamza_read_text_file,
-            hamza_get_embedded_artwork,
-            hamza_get_embedded_lyrics,
-            hamza_find_nearby_subtitle,
-            hamza_inspect_paths,
-            hamza_set_always_on_top,
-            hamza_set_fullscreen,
-            hamza_is_fullscreen,
-            hamza_win_minimize,
-            hamza_win_toggle_maximize,
-            hamza_win_is_maximized,
-            hamza_win_close,
-            hamza_win_start_drag,
-            hamza_get_window_geometry,
-            hamza_apply_window_geometry,
-            hamza_set_mini_mode,
-            hamza_taskbar_update_state,
-            hamza_save_snapshot,
-            hamza_list_system_fonts,
-            hamza_check_updates,
-            hamza_download_update,
-            hamza_install_update,
-            hamza_cast_start_server,
-            hamza_cast_stop_server,
-            hamza_cast_discover_devices,
-            hamza_cast_to_dlna,
-            hamza_cast_dlna_control,
-            hamza_cast_open_windows_cast
-        ])
+        .invoke_handler(player_ipc)
         .build(tauri::generate_context!())
         .expect("error while building Hamza");
 
@@ -5315,8 +5339,9 @@ mod tests {
     #[test]
     fn minisign_trusted_comment_blocks_version_file_and_digest_replay() {
         let digest = "a".repeat(64);
-        let valid =
-            format!("hamza-player|version=1.7.0|file=Hamza-Player_1.7.0_x64-setup.exe|sha256={digest}");
+        let valid = format!(
+            "hamza-player|version=1.7.0|file=Hamza-Player_1.7.0_x64-setup.exe|sha256={digest}"
+        );
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.7.0",
@@ -5595,7 +5620,61 @@ mod tests {
     }
 }
 
+fn system_tool(name: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(name)
+}
 
-fn system_tool(name:&str)->PathBuf {
-    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(||r"C:\Windows".into())).join(name)
+
+fn player_ipc(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    let webview = invoke.message.webview();
+    let label = webview.label();
+    if label != "main" && !label.strip_prefix("win_").is_some_and(|id| id.parse::<u64>().is_ok()) {
+        invoke.resolver.reject("Unknown player window");
+        return true;
+    }
+    let dispatch = tauri::generate_handler![
+            player::player_chunk,
+            player::player_retire,
+            player::player_cancel,
+            player::player_privacy,
+            player::player_save_access,
+            player::player_hide,
+            player::player_media,
+            hamza_get_app_version,
+            hamza_get_platform_info,
+            hamza_get_launch_files,
+            hamza_new_window,
+            hamza_select_folder,
+            hamza_select_files,
+            hamza_read_folder,
+            hamza_read_text_file,
+            hamza_get_embedded_artwork,
+            hamza_get_embedded_lyrics,
+            hamza_find_nearby_subtitle,
+            hamza_inspect_paths,
+            hamza_set_always_on_top,
+            hamza_set_fullscreen,
+            hamza_is_fullscreen,
+            hamza_win_minimize,
+            hamza_win_toggle_maximize,
+            hamza_win_is_maximized,
+            hamza_win_close,
+            hamza_win_start_drag,
+            hamza_get_window_geometry,
+            hamza_apply_window_geometry,
+            hamza_set_mini_mode,
+            hamza_taskbar_update_state,
+            hamza_save_snapshot,
+            hamza_list_system_fonts,
+            hamza_check_updates,
+            hamza_download_update,
+            hamza_install_update,
+            hamza_cast_start_server,
+            hamza_cast_stop_server,
+            hamza_cast_discover_devices,
+            hamza_cast_to_dlna,
+            hamza_cast_dlna_control,
+            hamza_cast_open_windows_cast
+        ];
+    dispatch(invoke)
 }

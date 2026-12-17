@@ -4,7 +4,7 @@
  * Schema v4:
  * - Preserves 100% of v1, v2, and v3 user data (savedPlaylists, progressByKey,
  *   bookmarksByKey, starredKeys, watchedKeys, EQ, volume, session resume, etc.).
- * - Automatically writes a pre-migration backup (`aaz_media_player_backup_v3`)
+ * - Automatically writes a pre-migration backup (`hamza_media_player_backup_v3`)
  *   before upgrading from an older key so user playlists/progress are never lost.
  * - Validates & sanitizes every loaded structure.
  * - Supports full JSON Backup Export & validated Restore.
@@ -14,18 +14,19 @@ import { sanitizeSubtitleStyle } from './subtitle-style.js';
 import { sanitizeVizMode, sanitizeVizPrefs } from './visualizer.js';
 import { sanitizeSplitPrefs } from './split-view.js';
 
+import {readLyrics,validateBackup,replaceState,applyCheckpoint} from '../player/data.js';
 export const SCHEMA_VERSION = 4;
-export const STORAGE_KEY = 'aaz_media_player_state_v4';
-export const BACKUP_PRE_V4_KEY = 'aaz_media_player_backup_v3';
-export const BACKUP_PRE_RESTORE_KEY = 'aaz_media_player_pre_restore_backup';
+export const STORAGE_KEY = 'hamza_media_player_state_v4';
+export const BACKUP_PRE_V4_KEY = 'hamza_media_player_backup_v3';
+export const BACKUP_PRE_RESTORE_KEY = 'hamza_media_player_pre_restore_backup';
 export const LEGACY_KEYS = Object.freeze([
-  'aaz_media_player_state_v3',
-  'aaz_media_player_state_v2',
-  'aaz_media_player_state_v1',
+  'hamza_media_player_state_v3',
+  'hamza_media_player_state_v2',
+  'hamza_media_player_state_v1',
 ]);
 
 const MAX_BOOKMARK_SECONDS = 86400 * 14; // 14 days upper bound for finite timestamps
-const MAX_BACKUP_JSON_BYTES = 8 * 1024 * 1024; // 8 MB backup safety cap
+const MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024; // 32 MB backup safety cap
 
 export const DEFAULT_PLAYBACK_SETTINGS = Object.freeze({
   defaultPlaybackRate: 1,
@@ -272,7 +273,7 @@ export function sanitizeState(raw) {
     out.nativeTrackPaths = raw.nativeTrackPaths
       .filter((p) => typeof p === 'string' && p.trim())
       .map((p) => p.slice(0, 1024))
-      .slice(0, 500);
+      ;
   } else {
     out.nativeTrackPaths = [];
   }
@@ -291,9 +292,9 @@ export function sanitizeState(raw) {
   if (Array.isArray(raw.savedPlaylists)) {
     out.savedPlaylists = raw.savedPlaylists
       .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string')
-      .slice(0, 250)
+      
       .map((p) => ({
-        ...p,
+        ...pickPlaylistFields(p),
         id: p.id.slice(0, 128),
         name: p.name.slice(0, 200),
       }));
@@ -312,8 +313,8 @@ export function sanitizeState(raw) {
         fullPath: typeof h.fullPath === 'string' ? h.fullPath.slice(0, 1024) : null,
         relPath: typeof h.relPath === 'string' ? h.relPath.slice(0, 1024) : null,
         folderPath: typeof h.folderPath === 'string' ? h.folderPath.slice(0, 1024) : null,
-        lastTime: Math.max(0, Number(h.lastTime) || 0),
-        duration: Math.max(0, Number(h.duration) || 0),
+        lastTime: nonnegative(h.lastTime),
+        duration: nonnegative(h.duration),
         completed: Boolean(h.completed),
         lastPlayedAt: Number.isFinite(Number(h.lastPlayedAt)) ? Number(h.lastPlayedAt) : Date.now(),
       }));
@@ -324,7 +325,7 @@ export function sanitizeState(raw) {
     out.mediaLibrary = {
       folders: raw.mediaLibrary.folders
         .filter((f) => f && typeof f === 'object' && typeof f.path === 'string' && f.path.trim())
-        .slice(0, 60)
+        
         .map((f) => ({
           path: f.path.slice(0, 1024),
           name: typeof f.name === 'string' && f.name.trim() ? f.name.slice(0, 200) : f.path,
@@ -333,7 +334,7 @@ export function sanitizeState(raw) {
           items: Array.isArray(f.items)
             ? f.items
                 .filter((it) => it && typeof it === 'object' && typeof it.name === 'string')
-                .slice(0, 5000)
+                
                 .map((it) => ({
                   name: it.name.slice(0, 260),
                   title: typeof it.title === 'string' ? it.title.slice(0, 260) : it.name.slice(0, 260),
@@ -438,11 +439,27 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
     }
   }
 
+  // Guard every overwrite, including a direct save before load. If the backup
+  // cannot fit, fail the write and leave the only recoverable bytes untouched.
+  function preserveDamagedState() {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw == null) return;
+    try {
+      const value = JSON.parse(raw);
+      if (value && typeof value === 'object' && !Array.isArray(value)) return;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    const backup = STORAGE_KEY + '.corrupt-backup';
+    if (storage.getItem(backup) !== raw) storage.setItem(backup, raw);
+  }
+
   function safeSetItem(key, val) {
     if (!storage || typeof storage.setItem !== 'function') {
       return false;
     }
     try {
+      if (key === STORAGE_KEY) preserveDamagedState();
       storage.setItem(key, val);
       return true;
     } catch {
@@ -471,9 +488,9 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
     const v4Raw = safeGetItem(STORAGE_KEY);
     if (v4Raw) {
       try {
-        return sanitizeState(JSON.parse(v4Raw));
+        return applyCheckpoint(storage,sanitizeState(JSON.parse(v4Raw)));
       } catch {
-        // Fall through to legacy recovery if v4 was corrupted
+        try { preserveDamagedState(); } catch (error) { console.warn("Recovery copy unavailable", error); }
       }
     }
 
@@ -550,13 +567,13 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
 
   function readVizPrefs() {
     return {
-      mode: sanitizeVizMode(safeGetItem('aaz_viz_mode')),
-      prefs: sanitizeVizPrefs(readJsonPref('aaz_viz_prefs')),
+      mode: sanitizeVizMode(safeGetItem('hamza_viz_mode')),
+      prefs: sanitizeVizPrefs(readJsonPref('hamza_viz_prefs')),
     };
   }
 
   function readSplitPrefs() {
-    return sanitizeSplitPrefs(readJsonPref('aaz_split_prefs'));
+    return sanitizeSplitPrefs(readJsonPref('hamza_split_prefs'));
   }
 
   function exportBackupJson(extraPrefs = {}) {
@@ -565,27 +582,28 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
       ? sanitizeSubtitleStyle(extraPrefs.subtitleStyle)
       : null;
     const payload = {
-      app: 'همزة',
-      backupFormat: 'aaz-backup-v1',
+      lyrics:readLyrics(storage),
+      app: 'همزة بلاير',
+      backupFormat: 'hamza-backup-v1',
       schemaVersion: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       state,
       prefs: {
-        theme: extraPrefs.theme === 'light' ? 'light' : (safeGetItem('aaz_theme') || 'dark'),
-        skin: typeof extraPrefs.skin === 'string' ? extraPrefs.skin : (safeGetItem('aaz_skin') || 'foliage'),
-        lang: extraPrefs.lang === 'ar' ? 'ar' : (safeGetItem('aaz_lang') || 'en'),
+        theme: extraPrefs.theme === 'light' ? 'light' : (safeGetItem('hamza_theme') || 'dark'),
+        skin: typeof extraPrefs.skin === 'string' ? extraPrefs.skin : (safeGetItem('hamza_skin') || 'foliage'),
+        lang: extraPrefs.lang === 'ar' ? 'ar' : (safeGetItem('hamza_lang') || 'en'),
         subtitleStyle: cleanSubStyle,
         viz: readVizPrefs(),
         split: readSplitPrefs(),
       },
     };
-    return JSON.stringify(payload, null, 2);
+    return JSON.stringify(payload);
   }
 
   function importBackupJson(jsonText) {
     const rawText = String(jsonText || '');
-    if (rawText.length > MAX_BACKUP_JSON_BYTES) {
-      return { ok: false, error: 'Backup file exceeds maximum supported size (8 MB)' };
+    if (new TextEncoder().encode(rawText).length > MAX_BACKUP_JSON_BYTES) {
+      return { ok: false, error: 'Backup file exceeds maximum supported size (32 MB)' };
     }
     let parsed;
     try {
@@ -597,28 +615,11 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
       return { ok: false, error: 'Backup payload is not an object' };
     }
 
-    const rawState =
-      parsed.backupFormat === 'aaz-backup-v1' && parsed.state && typeof parsed.state === 'object'
-        ? parsed.state
-        : parsed.savedPlaylists || parsed.progressByKey || parsed.watchHistory || parsed.mediaLibrary
-          ? parsed
-          : null;
-
-    if (!rawState) {
-      return { ok: false, error: 'Unrecognized همزة backup structure' };
-    }
-
-    // Save a pre-restore rollback snapshot before replacing user state
-    const existingRaw = safeGetItem(STORAGE_KEY);
-    if (existingRaw) {
-      safeSetItem(BACKUP_PRE_RESTORE_KEY, existingRaw);
-    }
-
-    const sanitized = migrateStateObject(rawState);
-    const saved = save(sanitized);
-    if (!saved) {
-      return { ok: false, error: 'Storage quota exceeded or unavailable' };
-    }
+    if(!validateBackup(parsed))return {ok:false,error:'Invalid or incomplete backup'};
+    const sanitized=migrateStateObject(parsed.state);
+    if(!replaceState(storage,STORAGE_KEY,BACKUP_PRE_RESTORE_KEY,sanitized,parsed.lyrics,save))
+      return {ok:false,error:'storage'};
+    storage.removeItem('playerUI.resume');
 
     let cleanPrefs = null;
     if (parsed.prefs && typeof parsed.prefs === 'object' && !Array.isArray(parsed.prefs)) {
@@ -644,7 +645,7 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
       ok: true,
       state: sanitized,
       prefs: cleanPrefs,
-      rollbackKey: existingRaw ? BACKUP_PRE_RESTORE_KEY : null,
+      rollbackKey: BACKUP_PRE_RESTORE_KEY,
     };
   }
 
@@ -652,8 +653,10 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
     const prevRaw = safeGetItem(BACKUP_PRE_RESTORE_KEY);
     if (!prevRaw) return { ok: false, error: 'No pre-restore backup available' };
     try {
-      const prevState = sanitizeState(JSON.parse(prevRaw));
-      const ok = save(prevState);
+      const r=JSON.parse(prevRaw);
+      const prevState=sanitizeState(r.playerUISnapshot===1?JSON.parse(r.before||'{}'):r);
+      const ok=replaceState(storage,STORAGE_KEY,BACKUP_PRE_RESTORE_KEY,prevState,r.playerUISnapshot===1?JSON.parse(r.songs||'{}'):undefined,save);
+      if(ok)storage.removeItem('playerUI.resume');
       return ok
         ? { ok: true, state: prevState }
         : { ok: false, error: 'Storage quota exceeded or unavailable' };
@@ -671,4 +674,31 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
     importBackupJson,
     rollbackLastRestore,
   };
+}
+
+function nonnegative(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(n, 0) : 0;
+}
+
+function pickPlaylistFields(p) {
+  const result = {};
+  for (const key of ['folderName','nativeFolderPath','playlistMode','lastTrackKey','lastTrackName','sourceType']) {
+    if (typeof p[key] === 'string') result[key] = p[key].slice(0,32768);
+  }
+  for (const key of ['lastTime','updatedAt','createdAt','trackCount','audioCount','videoCount']) {
+    if (key in p) result[key] = nonnegative(p[key]);
+  }
+  if ('hasIdbHandle' in p) result.hasIdbHandle = Boolean(p.hasIdbHandle);
+  for (const key of ['nativeFilePaths','trackKeys']) {
+    if (Array.isArray(p[key])) result[key] = p[key].filter(x => typeof x === 'string' && x.length <= 32768);
+  }
+  if (Array.isArray(p.trackMeta)) result.trackMeta = p.trackMeta.filter(t => t && typeof t === 'object').map(t => {
+    const entry = { duration: nonnegative(t.duration), size: nonnegative(t.size) };
+    for (const key of ['key','name','displayName','folderPath','kind','ext','fullPath','fileUrl']) {
+      if (typeof t[key] === 'string') entry[key] = t[key].slice(0,65536);
+    }
+    return entry;
+  });
+  return result;
 }

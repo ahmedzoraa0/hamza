@@ -135,6 +135,20 @@ export function createShortcutsManager({ getStore, persist }) {
     return store.customShortcuts;
   }
 
+  function commitBindings(candidate) {
+    const store = getStore();
+    const previous = store.customShortcuts;
+    try {
+      if (persist(candidate) === false) return false;
+      store.customShortcuts = candidate;
+      return true;
+    } catch (error) {
+      store.customShortcuts = previous;
+      console.warn('Shortcut save failed', error);
+      return false;
+    }
+  }
+
   function getBinding(actionId) {
     const custom = getCustomMap();
     if (custom[actionId] === UNBOUND_SENTINEL) {
@@ -192,7 +206,7 @@ export function createShortcutsManager({ getStore, persist }) {
       return { ok: false, reason: 'conflict', conflict, key: norm };
     }
 
-    const custom = getCustomMap();
+    const custom = { ...getCustomMap() };
     if (conflict && allowOverride) {
       // Explicitly mark overridden binding as unbound so it never reverts to its default
       custom[conflict.id] = UNBOUND_SENTINEL;
@@ -203,7 +217,7 @@ export function createShortcutsManager({ getStore, persist }) {
     } else {
       custom[actionId] = norm;
     }
-    const saved = persist();
+    const saved = commitBindings(custom);
     if (saved === false) return { ok: false, reason: 'persist_failed' };
     return { ok: true, key: norm };
   }
@@ -218,12 +232,12 @@ export function createShortcutsManager({ getStore, persist }) {
       return { ok: false, reason: 'conflict', conflict, key: defaultCombo };
     }
 
-    const custom = getCustomMap();
+    const custom = { ...getCustomMap() };
     if (conflict && allowOverride) {
       custom[conflict.id] = UNBOUND_SENTINEL;
     }
     delete custom[actionId];
-    const saved = persist();
+    const saved = commitBindings(custom);
     if (saved === false) return { ok: false, reason: 'persist_failed' };
     return { ok: true, key: getBinding(actionId) };
   }
@@ -233,7 +247,7 @@ export function createShortcutsManager({ getStore, persist }) {
    * by giving explicit custom bindings priority and marking conflicting defaults unbound.
    */
   function normalizeStoredConflicts() {
-    const custom = getCustomMap();
+    const custom = { ...getCustomMap() };
     const claimed = new Map();
     let changed = false;
 
@@ -267,14 +281,11 @@ export function createShortcutsManager({ getStore, persist }) {
       }
     }
 
-    if (changed) persist();
-    return changed;
+    return changed && commitBindings(custom);
   }
 
   function resetAll() {
-    const store = getStore();
-    store.customShortcuts = {};
-    persist();
+    return commitBindings({});
   }
 
   function matchAction(keyboardEvent) {

@@ -1,3 +1,5 @@
+import { report } from '../player/diagnostics.js';
+import {ask} from '../player/overlays.js';
 /**
  * Phase 3 Product Evolution Controller for Hamza.
  *
@@ -8,7 +10,7 @@
  * 4. Mini Player Mode (compact floating HUD reusing the same playback engine)
  * 5. Window Layout Persistence (delegated to workspace-shell / window-layout)
  * 6. Media Library Sidebar Tab (user-selected folders, rescan, remove, search, filter, sort)
- * 7. Playback Settings Modal (speed, volume, resume, subtitle lang, aspect, audio output, GPU readout, JSON backup/restore)
+ * 7. Settings Modal (speed, volume, resume, subtitle lang, aspect, audio output, GPU readout, JSON backup/restore)
  * 8. UX Polish (buffering indicator, empty states, bilingual EN/AR sync)
  */
 
@@ -34,7 +36,7 @@ const P3_I18N = {
     tabLibrary: 'Library',
     menuOpenRecent: 'Open Recent / History',
     miniBtnTitle: 'Mini Player Mode (Ctrl+Shift+M)',
-    settingsBtnTitle: 'Playback Settings (Ctrl+,)',
+    settingsBtnTitle: 'Settings (Ctrl+,)',
     miniReturn: 'Full Player',
     miniPin: 'Always on Top',
     miniSizePreset: 'Cycle Mini Size (S / M / L)',
@@ -109,7 +111,7 @@ const P3_I18N = {
     scUpdated: 'Updated shortcut for "{action}" to {key}.',
     scResetOneDone: 'Restored default shortcut for "{action}" ({key}).',
     scResetDone: 'All keyboard shortcuts restored to defaults.',
-    settingsTitle: 'Playback Settings',
+    settingsTitle: 'Settings',
     setGrpPlayback: 'Playback',
     setGrpAppearance: 'Appearance & subtitles',
     setGrpAudioPrivacy: 'Sound & privacy',
@@ -146,7 +148,7 @@ const P3_I18N = {
     tabLibrary: 'المكتبة',
     menuOpenRecent: 'الملفات الأخيرة / السجل',
     miniBtnTitle: 'المشغل المصغر (Ctrl+Shift+M)',
-    settingsBtnTitle: 'إعدادات التشغيل (Ctrl+,)',
+    settingsBtnTitle: 'الإعدادات (Ctrl+,)',
     miniReturn: 'الوضع الكامل',
     miniPin: 'تثبيت في الأعلى',
     miniSizePreset: 'تغيير حجم المصغر (S / M / L)',
@@ -204,7 +206,7 @@ const P3_I18N = {
     libFolderRescanned: 'تم تحديث "{name}" ({count} ملف).',
     libFolderRemoved: 'تمت إزالة "{name}" من المكتبة.',
     libFolderMissing: 'تعذر العثور على المجلد على القرص: "{name}".',
-    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق همزة. استخدم فتح مجلد في المتصفح.',
+    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق همزة بلاير. استخدم فتح مجلد في المتصفح.',
     libBrowseUp: 'مستوى أعلى',
     libBrowseLoading: 'جارٍ فتح المجلد...',
     libBrowseEmpty: 'هذا المجلد فارغ',
@@ -221,7 +223,7 @@ const P3_I18N = {
     scUpdated: 'تم تحديث اختصار "{action}" إلى {key}.',
     scResetOneDone: 'تمت استعادة الاختصار الافتراضي لـ "{action}" ({key}).',
     scResetDone: 'تمت استعادة جميع الاختصارات الافتراضية.',
-    settingsTitle: 'إعدادات التشغيل',
+    settingsTitle: 'الإعدادات',
     setGrpPlayback: 'التشغيل',
     setGrpAppearance: 'المظهر والترجمة',
     setGrpAudioPrivacy: 'الصوت والخصوصية',
@@ -249,7 +251,7 @@ const P3_I18N = {
     setExportBackup: 'تصدير نسخة احتياطية (.json)',
     setImportBackup: 'استعادة نسخة...',
     setResetDefaults: 'استعادة الإعدادات',
-    setSavedNotice: 'تم حفظ إعدادات التشغيل.',
+    setSavedNotice: 'تم حفظ الإعدادات.',
     setSaveFailedNotice: 'تعذّر حفظ التغييرات — مساحة التخزين المحلية ممتلئة أو غير متاحة.',
     setBackupExported: 'تم تصدير النسخة الاحتياطية بنجاح.',
     setBackupRestored: 'تمت استعادة النسخة الاحتياطية بنجاح.',
@@ -441,7 +443,7 @@ export function createPhase3Controller(api) {
     // Long-press also offers add-to-queue (touch discoverability)
     let lpTimer = null;
     row.addEventListener('touchstart', () => {
-      lpTimer = setTimeout(enqueueItem, 550);
+      lpTimer = setTimeout(() => { if (row.isConnected) enqueueItem(); }, 550);
     }, { passive: true });
     row.addEventListener('touchend', () => clearTimeout(lpTimer));
     row.addEventListener('touchmove', () => clearTimeout(lpTimer));
@@ -631,7 +633,12 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
 
   const shortcutsManager = createShortcutsManager({
     getStore,
-    persist: () => persistDomain('customShortcuts'),
+    persist: candidate => {
+      const result = api.storageManager.update({ customShortcuts: candidate });
+      if (result.ok) storeCache = result.state;
+      else api.showNotice?.(p3t('setSaveFailedNotice'), true);
+      return result.ok;
+    },
   });
   shortcutsManager.normalizeStoredConflicts?.();
 
@@ -1111,12 +1118,12 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     const norm = api.normalizeFsPath || ((p) => String(p || '').toLowerCase());
     const activeNormPath = currentTrack?.fullPath ? norm(currentTrack.fullPath) : '';
 
-    const rowHeight = 60;
+    const grid = dom.libList.classList.contains("playerUIGridView"); const rowHeight = grid ? 88 : 60;
     const maxScrollTop = Math.max(0, items.length * rowHeight - dom.libList.clientHeight);
     const safeScrollTop = Math.min(previousScrollTop, maxScrollTop);
     if (safeScrollTop !== previousScrollTop) dom.libList.scrollTop = safeScrollTop;
     const virtualRange = items.length > 120
-      ? getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
+      ? grid ? gridRange(items.length,safeScrollTop,dom.libList.clientHeight) : getVirtualRange(items.length, safeScrollTop, dom.libList.clientHeight, rowHeight, 8)
       : { start: 0, end: items.length, topPadding: 0, bottomPadding: 0 };
     if (virtualRange.topPadding > 0) {
       const spacer = document.createElement('div');
@@ -1583,7 +1590,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     const savedMini = getStore().windowLayout?.mini;
     const pin = typeof savedMini?.alwaysOnTop === 'boolean' ? savedMini.alwaysOnTop : true;
     applyMiniPlayerVisuals(next, pin);
-    api.postToShell('aaz-tab-mini-mode', { enabled: next, alwaysOnTop: pin });
+    api.postToShell('hamza-tab-mini-mode', { enabled: next, alwaysOnTop: pin });
   }
 
   function toggleMiniAlwaysOnTop() {
@@ -1593,14 +1600,14 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       dom.miniPinBtn.classList.toggle('is-active', nextPin);
       dom.miniPinBtn.setAttribute('aria-pressed', String(nextPin));
     }
-    api.postToShell('aaz-tab-mini-mode', { enabled: uiState.miniActive, alwaysOnTop: nextPin });
+    api.postToShell('hamza-tab-mini-mode', { enabled: uiState.miniActive, alwaysOnTop: nextPin });
   }
 
   function cycleMiniSizePreset() {
     uiState.miniSizeIdx = (uiState.miniSizeIdx + 1) % MINI_SIZE_PRESETS.length;
     const preset = MINI_SIZE_PRESETS[uiState.miniSizeIdx];
     if (dom.miniSizeBtn) dom.miniSizeBtn.textContent = preset.label;
-    api.postToShell('aaz-window-action', {
+    api.postToShell('hamza-window-action', {
       action: 'mini-preset',
       width: preset.width,
       height: preset.height,
@@ -1624,7 +1631,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     if (!dom.miniPlayerHud) return;
     const track = api.getCurrentTrack();
     if (dom.miniTrackTitle) {
-      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'همزة';
+      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'همزة بلاير';
     }
     const isPaused = api.media.paused;
     const isAudioMode = !track || track.kind !== 'video';
@@ -1647,7 +1654,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
   }
 
   /* -------------------------------------------------------------------------
-     6. Playback Settings Modal + Backup/Restore + Hardware Accel Readout
+     6. Settings Modal + Backup/Restore + Hardware Accel Readout
      ------------------------------------------------------------------------- */
   function syncSettingsModalUI() {
     const cfg = settingsManager.get();
@@ -1753,7 +1760,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     api.media.addEventListener('timeupdate', () => {
       syncMiniPlayerTimeUI();
       const now = Date.now();
-      if (now - uiState.lastHistoryPersistAt < 4000) return;
+      if (now - uiState.lastHistoryPersistAt < 30000) return;
       const tr = api.getCurrentTrack();
       if (!tr || api.media.paused) return;
       uiState.lastHistoryPersistAt = now;
@@ -1780,10 +1787,16 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
       });
     }
     if (dom.historyClearMenuBtn) {
-      dom.historyClearMenuBtn.addEventListener('click', (e) => {
+      dom.historyClearMenuBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (historyManager.getEntries().length === 0) return;
-        historyManager.clearAll();
+        if(window.__TAURI__||window.parent.__TAURI__){
+          if(!await ask(api.getLang()==='ar'?'مسح السجل ونسيان أذونات الملفات للجلسة التالية؟':'Clear history and forget saved file access for next session?'))return;
+          try{await (window.__TAURI__||window.parent.__TAURI__).core.invoke('player_privacy',{action:'forget'})}
+          catch{api.showNotice(api.getLang()==='ar'?'تعذّر نسيان الأذونات. أعد المحاولة.':'Could not clear permissions. Retry.',true);return}
+        }
+        historyManager.clearAll();window.dispatchEvent(new Event('playerUI-history-reset'));
+        if(!lastPersistOk)return;
         renderHistory();
         if (api.closeAllMenus) api.closeAllMenus();
         api.showNotice(p3t('histCleared'));
@@ -1832,7 +1845,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         libraryScrollFrame = requestAnimationFrame(() => {
           libraryScrollFrame = 0;
           if (api.desktopBridge?.isAndroid || libraryVirtualItemCount <= 120) return;
-          const range = getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
+          const range = dom.libList.classList.contains("playerUIGridView") ? gridRange(libraryVirtualItemCount, dom.libList.scrollTop,dom.libList.clientHeight) : getVirtualRange(libraryVirtualItemCount, dom.libList.scrollTop, dom.libList.clientHeight, 60, 8);
           const key = `${range.start}:${range.end}`;
           if (key !== lastLibraryWindowKey) renderLibrary();
         });
@@ -1875,12 +1888,12 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     }
     if (dom.miniMinBtn) {
       dom.miniMinBtn.addEventListener('click', () => {
-        api.postToShell('aaz-window-action', { action: 'minimize' });
+        api.postToShell('hamza-window-action', { action: 'minimize' });
       });
     }
     if (dom.miniCloseBtn) {
       dom.miniCloseBtn.addEventListener('click', () => {
-        api.postToShell('aaz-window-action', { action: 'close' });
+        api.postToShell('hamza-window-action', { action: 'close' });
       });
     }
     if (dom.miniSeekSlider) {
@@ -1945,8 +1958,8 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
           if (api.desktopBridge && api.desktopBridge.startWindowDrag) {
             api.desktopBridge
               .startWindowDrag()
-              .then(() => api.postToShell('aaz-window-action', { action: 'mini-drag-end' }))
-              .catch(() => {});
+              .then(() => api.postToShell('hamza-window-action', { action: 'mini-drag-end' }))
+              .catch(error => report('window.settings', error));
           }
         }
       };
@@ -1973,7 +1986,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     // Shortcuts Modal controls
     if (dom.shortcutsResetAllBtn) {
       dom.shortcutsResetAllBtn.addEventListener('click', () => {
-        shortcutsManager.resetAll();
+        if (!shortcutsManager.resetAll()) return;
         uiState.capturingActionId = null;
         uiState.pendingConflict = null;
         hideConflictBar();
@@ -1986,9 +1999,9 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         if (!uiState.pendingConflict) return;
         const { mode, actionId, combo } = uiState.pendingConflict;
         if (mode === 'reset') {
-          shortcutsManager.resetBinding(actionId, { allowOverride: true });
+          if (!shortcutsManager.resetBinding(actionId, { allowOverride: true }).ok) return;
         } else {
-          shortcutsManager.setBinding(actionId, combo, { allowOverride: true });
+          if (!shortcutsManager.setBinding(actionId, combo, { allowOverride: true }).ok) return;
         }
         uiState.capturingActionId = null;
         uiState.pendingConflict = null;
@@ -2024,8 +2037,12 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         if (dom.setDefaultVolumeVal) {
           dom.setDefaultVolumeVal.textContent = `${Math.round(vol * 100)}%`;
         }
+        api.setVolume(vol, false);
+      });
+      dom.setDefaultVolume.addEventListener('change', (e) => {
+        const vol = Number(e.target.value);
         settingsManager.update({ defaultVolume: vol });
-        api.setVolume(vol);
+        api.setVolume(vol, true);
       });
     }
     if (dom.setResumeToggle) {
@@ -2089,13 +2106,14 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     // JSON Backup Export & Restore
     if (dom.setExportBackupBtn) {
       dom.setExportBackupBtn.addEventListener('click', async () => {
-        const json = api.storageManager.exportBackupJson({
+        let json;try{json = api.storageManager.exportBackupJson({
           theme: api.getTheme(),
           skin: api.getSkin ? api.getSkin() : 'foliage',
           lang: api.getLang(),
           subtitleStyle: api.getSubtitleStyle(),
         });
-        const fileName = `aaz-player-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        }catch{api.showNotice(api.getLang()==='ar'?'تعذّر تصدير جميع البيانات. تحقّق من التخزين.':'Cannot export all data. Check storage.',true);return}
+        const fileName = `همزة بلاير-backup-${new Date().toISOString().slice(0, 10)}.json`;
         if (api.desktopBridge?.isAndroid && typeof api.desktopBridge.saveTextFile === 'function') {
           try {
             const res = await api.desktopBridge.saveTextFile(fileName, json, 'application/json');
@@ -2126,10 +2144,12 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-          const text = await file.text();
-          const res = api.storageManager.importBackupJson(text);
+          if(file.size>32*1024*1024){api.errorHandler.notifyMessage('backupInvalid');return}
+          const text=await file.text();
+          if(!await ask(api.getLang()==='ar'?'استبدال المكتبة والقوائم والإعدادات ببيانات النسخة الاحتياطية؟':'Replace library, playlists and settings with the backup?'))return;
+          const res=api.storageManager.importBackupJson(text);
           if (!res.ok) {
-            api.errorHandler.notifyMessage('backupInvalid');
+            if(res.error==='storage')api.showNotice(api.getLang()==='ar'?'لا توجد مساحة كافية لحفظ نسخة الرجوع. حرّر مساحة.':'Not enough storage to restore safely. Free space and retry.',true);else api.errorHandler.notifyMessage('backupInvalid');
             return;
           }
           storeCache = res.state;
@@ -2188,3 +2208,5 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     },
   };
 }
+
+function gridRange(count,top,height){const r=getVirtualRange(Math.ceil(count/2),top,height,176,4);return {...r,start:r.start*2,end:Math.min(count,r.end*2)}}

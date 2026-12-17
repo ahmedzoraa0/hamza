@@ -11,6 +11,8 @@ import { initPlayerApp } from './app/player-app.js';
 import { applyAndroidRules } from './core/android-rules.js';
 import { initCustomSelect } from './ui/custom-select.js';
 
+import { watchFailures } from './player/diagnostics.js';
+watchFailures(window);
 const bridge = attachDesktopBridge(window);
 const isAndroidApp = Boolean(bridge && bridge.isAndroid);
 if (isAndroidApp) {
@@ -23,8 +25,8 @@ if (isAndroidApp) {
 initCustomSelect(document, window);
 
 const urlParams = new URLSearchParams(window.location.search);
-const currentTabId = urlParams.get('aaz_tab');
-const isInitialTab = urlParams.get('aaz_init') === '1';
+const currentTabId = urlParams.get('hamza_tab');
+const isInitialTab = urlParams.get('hamza_init') === '1';
 const isTabFrame = Boolean(currentTabId) && window.parent && window.parent !== window;
 
 if (!currentTabId && !isAndroidApp) {

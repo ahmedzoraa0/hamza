@@ -1,0 +1,291 @@
+    /* =========================================================================
+       Keyboard Shortcuts Modal
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 5, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+      padding: 20px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 12px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 16px;
+      font-size: 12.5px;
+    }
+
+    .shortcut-desc {
+      color: var(--text-secondary);
+    }
+
+    .shortcut-key {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent-text, var(--accent));
+      text-align: right;
+    }
+
+    /* =========================================================================
+       RTL (Arabic) Native Layout Flip & Light Mode Polish
+       ========================================================================= */
+    html[dir="rtl"] .brand-lockup {
+      padding-right: 0;
+      border-right: none;
+      padding-left: 10px;
+      border-left: 1px solid var(--border-hairline);
+    }
+
+    html[dir="rtl"] .menu-dropdown {
+      left: auto;
+      right: 0;
+    }
+
+    html[dir="rtl"] .menu-sub-panel {
+      left: auto;
+      right: calc(100% + 4px);
+    }
+
+    html[dir="rtl"] .menu-sub-panel::before {
+      left: auto;
+      right: -10px;
+    }
+
+    html[dir="rtl"] .menu-sub-arrow {
+      transform: scaleX(-1);
+    }
+
+    html[dir="rtl"] .menu-action {
+      text-align: right;
+    }
+
+    html[dir="rtl"] .menu-action.is-checked::after {
+      margin-inline-start: auto;
+    }
+
+    html[dir="rtl"] .sidebar-pane {
+      border-left: none;
+      border-right: 1px solid var(--border-hairline);
+    }
+
+    html[dir="rtl"] .search-icon {
+      left: auto;
+      right: 10px;
+    }
+
+    html[dir="rtl"] .search-input {
+      padding: 0 30px 0 10px;
+    }
+
+    html[dir="rtl"] .video-toolbar {
+      right: auto;
+      left: 14px;
+    }
+
+    html[dir="rtl"] .bookmarks-strip-label {
+      margin-right: 0;
+      margin-left: 4px;
+    }
+
+    html[dir="rtl"] .bookmark-del {
+      border-left: none;
+      border-right: 1px solid var(--gold-border);
+    }
+
+    html[dir="rtl"] .shortcut-key {
+      text-align: left;
+    }
+
+    /* Keep timeline, transport buttons, EQ sliders & volume slider intuitive in LTR even in Arabic RTL */
+    .scrubber-row,
+    .dock-center,
+    .volume-group,
+    .eq-bands-grid,
+    .fs-bottom-hud {
+      direction: ltr;
+    }
+
+    /* Keep video overlay controls legible on cinema black even in Light Mode */
+    :root[data-theme="light"] .video-tool-btn,
+    :root[data-theme="light"] .fs-hud-time,
+    :root[data-theme="light"] .fs-hud-title,
+    :root[data-theme="light"] #fsPlayBtn {
+      color: #edf5ef;
+    }
+
+    :root[data-theme="light"] .btn-primary {
+      color: #ffffff;
+    }
+
+    .lang-toggle-btn {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface-elevated);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    @media (hover: hover) {
+  .lang-toggle-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background-color: var(--bg-surface-hover);
+    }
+}
+
+    /* Per-Tab / Per-Window Audio Output Channel Picker Popover */
+    .output-picker-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .output-popover {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      right: 0;
+      width: 286px;
+      max-height: 310px;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-panel);
+      background-color: var(--dropdown-bg);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.34);
+      z-index: 80;
+      overflow: hidden;
+    }
+
+    :root:not([data-theme="light"]) .output-popover {
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+    }
+
+    html[dir="rtl"] .output-popover {
+      right: auto;
+      left: 0;
+    }
+
+    .output-popover[hidden] {
+      display: none;
+    }
+
+    .output-popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px 8px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .output-popover-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .output-popover-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .output-device-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px;
+      overflow-y: auto;
+      max-height: 200px;
+    }
+
+    .output-device-item {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: start;
+      white-space: normal;
+      line-height: 1.3;
+    }
+
+    @media (hover: hover) {
+  .output-device-item:hover {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+}
+
+    .output-device-item.is-active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text, var(--accent));
+      font-weight: 600;
+    }
+
+    .output-device-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .output-check {
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .output-popover-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 8px;
+      border-top: 1px solid var(--border-hairline);
+      background-color: var(--bg-inset);
+    }
+

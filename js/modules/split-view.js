@@ -3,7 +3,7 @@
  * The Workspace Shell applies the geometry to the two tab iframes and the divider.
  */
 
-export const SPLIT_PREFS_KEY = 'aaz_split_prefs';
+export const SPLIT_PREFS_KEY = 'hamza_split_prefs';
 export const SPLIT_DIVIDER_PX = 8;
 export const SPLIT_MIN_RATIO = 0.2;
 export const SPLIT_MAX_RATIO = 0.8;

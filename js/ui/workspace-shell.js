@@ -1,3 +1,4 @@
+import { report } from '../player/diagnostics.js';
 /**
  * Top-Level Multi-Tab Workspace Shell (Phase 1 Messaging Hardening + Phase 3 Window Layout & Mini Player).
  */
@@ -36,7 +37,7 @@ export function initWorkspaceShell() {
   const winCloseBtn = document.getElementById('winCloseBtn');
   const tabFramesHost = document.getElementById('tabFramesHost');
   const shellDesktop =
-    window.aazDesktop && window.aazDesktop.isElectron ? window.aazDesktop : null;
+    window.hamzaDesktop && window.hamzaDesktop.isElectron ? window.hamzaDesktop : null;
 
   const storageManager = createStorageManager();
   const windowLayout = createWindowLayoutManager({
@@ -59,11 +60,11 @@ export function initWorkspaceShell() {
   let shellThemeMotionEnabled = true;
   let shellIsMaximized = false;
   try {
-    shellTheme = localStorage.getItem('aaz_theme') || 'dark';
-    shellLang = localStorage.getItem('aaz_lang') || 'en';
+    shellTheme = localStorage.getItem('hamza_theme') || 'dark';
+    shellLang = localStorage.getItem('hamza_lang') || 'en';
     shellSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
-    shellThemeMotionEnabled = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
-  } catch {}
+    shellThemeMotionEnabled = localStorage.getItem('hamza_theme_motion_v1') !== 'off';
+  } catch (error) { report('preferences.read', error); }
 
   function syncWinMaxIcons(isMax) {
     shellIsMaximized = Boolean(isMax);
@@ -85,6 +86,7 @@ export function initWorkspaceShell() {
 
   const tabs = [];
   let activeTabId = null;
+  import('../player/player-ui.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));
   let tabSeq = 0;
 
   function getTabBaseUrl() {
@@ -105,12 +107,12 @@ export function initWorkspaceShell() {
     const sig = `${payload.hasMedia ? 1 : 0}|${payload.isPlaying ? 1 : 0}|${payload.canPrev ? 1 : 0}|${payload.canNext ? 1 : 0}|${payload.lang}`;
     if (sig === lastTaskbarSig) return;
     lastTaskbarSig = sig;
-    shellDesktop.updateTaskbarState(payload).catch(() => {});
+    shellDesktop.updateTaskbarState(payload).catch(error => report('taskbar.sync', error));
   }
 
   function updateWindowTitle() {
     const active = tabs.find((tb) => tb.id === activeTabId);
-    document.title = active && active.title ? `${active.title} — همزة` : 'همزة';
+    document.title = active && active.title ? `${active.title} — همزة بلاير` : 'همزة بلاير';
     syncTaskbarControls();
   }
 
@@ -223,7 +225,7 @@ export function initWorkspaceShell() {
   try {
     const rawSplit = localStorage.getItem(SPLIT_PREFS_KEY);
     if (rawSplit) splitPrefs = sanitizeSplitPrefs(JSON.parse(rawSplit));
-  } catch {}
+  } catch (error) { report('split.read', error); }
   let splitDivider = null;
   let splitMenu = null;
   let splitDragShield = null;
@@ -231,7 +233,7 @@ export function initWorkspaceShell() {
   function saveSplitPrefs() {
     try {
       localStorage.setItem(SPLIT_PREFS_KEY, JSON.stringify(splitPrefs));
-    } catch {}
+    } catch (error) { report('split.write', error); }
   }
 
   function splitTr(en, ar) {
@@ -308,7 +310,7 @@ export function initWorkspaceShell() {
       dragging = true;
       try {
         div.setPointerCapture(ev.pointerId);
-      } catch {}
+      } catch (error) { report('divider.capture', error); }
       splitDragShield.hidden = false;
       div.classList.add('is-dragging');
       ev.preventDefault();
@@ -323,7 +325,7 @@ export function initWorkspaceShell() {
       dragging = false;
       try {
         div.releasePointerCapture(ev.pointerId);
-      } catch {}
+      } catch (error) { report('divider.release', error); }
       splitDragShield.hidden = true;
       div.classList.remove('is-dragging');
       saveSplitPrefs();
@@ -371,7 +373,7 @@ export function initWorkspaceShell() {
     tabs.forEach((tb) => {
       const inPair = visible && isInSplit(tb.id);
       sendSafeMessage(tb.iframe.contentWindow, {
-        type: 'aaz-split-state',
+        type: 'hamza-split-state',
         active: inPair,
         focused: inPair && tb.id === activeTabId,
         side: tb.id === split.secondId ? 'second' : 'first',
@@ -476,7 +478,7 @@ export function initWorkspaceShell() {
     else {
       try {
         tabs.find((tb) => tb.id === tabId)?.iframe.contentWindow?.focus();
-      } catch {}
+      } catch (error) { report('split.focus', error); }
     }
   }
 
@@ -507,7 +509,7 @@ export function initWorkspaceShell() {
     const current = tabs.find((tb) => tb.id === activeTabId);
     if (!current) return null;
     const partner = createTab({ initial: false, activate: false, ...options });
-    startSplit(split.active && isInSplit(current.id) ? current.id : current.id, partner.id, partner.id);
+    startSplit(current.id, partner.id, partner.id);
     return partner;
   }
 
@@ -671,7 +673,7 @@ export function initWorkspaceShell() {
     updateWindowTitle();
     try {
       target.iframe.contentWindow?.focus();
-    } catch {}
+    } catch (error) { report('tab.focus', error); }
   }
 
   function createTab(options = {}) {
@@ -686,7 +688,7 @@ export function initWorkspaceShell() {
       'fullscreen *; autoplay *; speaker-selection *; picture-in-picture *; microphone *; local-fonts *'
     );
     iframe.setAttribute('allowfullscreen', 'true');
-    iframe.src = `${getTabBaseUrl()}?aaz_tab=${encodeURIComponent(id)}${initial ? '&aaz_init=1' : ''}`;
+    iframe.src = `${getTabBaseUrl()}?hamza_tab=${encodeURIComponent(id)}${initial ? '&hamza_init=1' : ''}`;
     tabFramesHost.appendChild(iframe);
 
     const tab = {
@@ -718,7 +720,7 @@ export function initWorkspaceShell() {
     const [removed] = tabs.splice(idx, 1);
     try {
       removed.iframe.src = 'about:blank';
-    } catch {}
+    } catch (error) { report('tab.detach', error); }
     removed.iframe.remove();
     if (wasInSplit) {
       // The surviving side becomes a normal full-size tab again.
@@ -764,7 +766,7 @@ export function initWorkspaceShell() {
     if (tabs.length === 1 && active && !active.hasMedia && !active.pendingExternalPaths) {
       if (active.ready) {
         sendSafeMessage(active.iframe.contentWindow, {
-          type: 'aaz-open-external',
+          type: 'hamza-open-external',
           paths,
         });
       } else {
@@ -781,7 +783,7 @@ export function initWorkspaceShell() {
     document.documentElement.classList.toggle('is-shell-mini', Boolean(result.enabled));
     tabs.forEach((tb) => {
       sendSafeMessage(tb.iframe.contentWindow, {
-        type: 'aaz-shell-mini-state',
+        type: 'hamza-shell-mini-state',
         enabled: Boolean(result.enabled),
         alwaysOnTop: Boolean(result.alwaysOnTop),
       });
@@ -811,20 +813,20 @@ export function initWorkspaceShell() {
 
     const { tab, message: msg } = received;
 
-    if (msg.type === 'aaz-tab-ready') {
+    if (msg.type === 'hamza-tab-ready') {
       tab.ready = true;
       if (tab.pendingExternalPaths && tab.pendingExternalPaths.length > 0) {
         const queued = tab.pendingExternalPaths;
         tab.pendingExternalPaths = null;
         sendSafeMessage(tab.iframe.contentWindow, {
-          type: 'aaz-open-external',
+          type: 'hamza-open-external',
           paths: queued,
         });
       }
       if (windowLayout.isMiniActive()) {
         const miniPrefs = windowLayout.loadLayout().mini;
         sendSafeMessage(tab.iframe.contentWindow, {
-          type: 'aaz-shell-mini-state',
+          type: 'hamza-shell-mini-state',
           enabled: true,
           alwaysOnTop: Boolean(miniPrefs?.alwaysOnTop),
         });
@@ -832,29 +834,29 @@ export function initWorkspaceShell() {
       if (tab.pendingFiles && tab.pendingFiles.length > 0) {
         const queuedFiles = tab.pendingFiles;
         tab.pendingFiles = null;
-        sendSafeMessage(tab.iframe.contentWindow, { type: 'aaz-open-files', files: queuedFiles });
+        sendSafeMessage(tab.iframe.contentWindow, { type: 'hamza-open-files', files: queuedFiles });
       } else if (tab.pendingOpenPicker) {
         tab.pendingOpenPicker = false;
         // Native file dialogs need no user gesture in the desktop app; browsers show the pane's own buttons instead.
-        if (shellDesktop) sendSafeMessage(tab.iframe.contentWindow, { type: 'aaz-open-picker' });
+        if (shellDesktop) sendSafeMessage(tab.iframe.contentWindow, { type: 'hamza-open-picker' });
       }
       broadcastSplitState();
       return;
     }
 
-    if (msg.type === 'aaz-split-focus') {
+    if (msg.type === 'hamza-split-focus') {
       if (isInSplit(tab.id) && tab.id !== activeTabId) activateTab(tab.id);
       return;
     }
 
-    if (msg.type === 'aaz-split-request') {
+    if (msg.type === 'hamza-split-request') {
       if (tab.id !== activeTabId && !isInSplit(tab.id)) activateTab(tab.id);
       else if (isInSplit(tab.id) && tab.id !== activeTabId) activateTab(tab.id);
       runSplitAction(msg.action, { paths: msg.paths, files: msg.files });
       return;
     }
 
-    if (msg.type === 'aaz-tab-state') {
+    if (msg.type === 'hamza-tab-state') {
       tab.title = msg.title || '';
       tab.isPlaying = Boolean(msg.isPlaying);
       tab.hasMedia = Boolean(msg.hasMedia);
@@ -867,62 +869,62 @@ export function initWorkspaceShell() {
       return;
     }
 
-    if (msg.type === 'aaz-new-tab') {
+    if (msg.type === 'hamza-new-tab') {
       createTab({ initial: false });
       return;
     }
 
-    if (msg.type === 'aaz-close-tab') {
+    if (msg.type === 'hamza-close-tab') {
       closeTab(tab.id);
       return;
     }
 
-    if (msg.type === 'aaz-cycle-tab') {
+    if (msg.type === 'hamza-cycle-tab') {
       cycleTab(msg.dir === -1 ? -1 : 1);
       return;
     }
 
-    if (msg.type === 'aaz-activate-index') {
+    if (msg.type === 'hamza-activate-index') {
       const target = tabs[msg.index];
       if (target) activateTab(target.id);
       return;
     }
 
-    if (msg.type === 'aaz-shell-fullscreen') {
+    if (msg.type === 'hamza-shell-fullscreen') {
       document.documentElement.classList.toggle('is-shell-fullscreen', Boolean(msg.active));
       split.fullscreenTabId = msg.active && isInSplit(tab.id) ? tab.id : null;
       layoutSplit();
       return;
     }
 
-    if (msg.type === 'aaz-tab-mini-mode') {
-      applyShellMiniMode(msg.enabled, msg.alwaysOnTop).catch(() => {});
+    if (msg.type === 'hamza-tab-mini-mode') {
+      applyShellMiniMode(msg.enabled, msg.alwaysOnTop).catch(error => report('mini.toggle', error));
       return;
     }
 
-    if (msg.type === 'aaz-window-action') {
+    if (msg.type === 'hamza-window-action') {
       if (msg.action === 'minimize') {
-        shellDesktop?.minimizeWindow?.().catch(() => {});
+        shellDesktop?.minimizeWindow?.().catch(error => report('window.minimize', error));
       } else if (msg.action === 'close') {
         windowLayout.captureAndSaveCurrentGeometry().finally(() => {
-          shellDesktop?.closeWindow?.().catch(() => {});
+          shellDesktop?.closeWindow?.().catch(error => report('window.close', error));
         });
       } else if (msg.action === 'mini-preset' && msg.width && msg.height) {
-        windowLayout.resizeMiniPreset(msg.width, msg.height).catch(() => {});
+        windowLayout.resizeMiniPreset(msg.width, msg.height).catch(error => report('mini.resize', error));
       } else if (msg.action === 'mini-drag-end') {
         windowLayout.scheduleGeometrySave(300);
       }
       return;
     }
 
-    if (msg.type === 'aaz-sync-prefs') {
+    if (msg.type === 'hamza-sync-prefs') {
       if (msg.theme || msg.lang || msg.skin || typeof msg.themeMotionEnabled === 'boolean') {
         applyShellPrefs(msg.theme || shellTheme, msg.lang || shellLang, msg.skin || shellSkin, typeof msg.themeMotionEnabled === 'boolean' ? msg.themeMotionEnabled : shellThemeMotionEnabled);
       }
       tabs.forEach((tb) => {
         if (tb.id !== tab.id && tb.iframe.contentWindow) {
           sendSafeMessage(tb.iframe.contentWindow, {
-            type: 'aaz-apply-prefs',
+            type: 'hamza-apply-prefs',
             theme: msg.theme,
             lang: msg.lang,
             skin: msg.skin,
@@ -936,22 +938,22 @@ export function initWorkspaceShell() {
 
   // Synchronize theme, visual skin, and language changes across separate windows
   window.addEventListener('storage', (e) => {
-    if (e.key === 'aaz_theme' || e.key === 'aaz_lang' || e.key === SKIN_STORAGE_KEY || e.key === 'aaz_theme_motion_v1') {
+    if (e.key === 'hamza_theme' || e.key === 'hamza_lang' || e.key === SKIN_STORAGE_KEY || e.key === 'hamza_theme_motion_v1') {
       let nextTheme = shellTheme;
       let nextLang = shellLang;
       let nextSkin = shellSkin;
       let nextMotion = shellThemeMotionEnabled;
       try {
-        nextTheme = localStorage.getItem('aaz_theme') || 'dark';
-        nextLang = localStorage.getItem('aaz_lang') || 'en';
+        nextTheme = localStorage.getItem('hamza_theme') || 'dark';
+        nextLang = localStorage.getItem('hamza_lang') || 'en';
         nextSkin = sanitizeSkin(localStorage.getItem(SKIN_STORAGE_KEY));
-        nextMotion = localStorage.getItem('aaz_theme_motion_v1') !== 'off';
-      } catch {}
+        nextMotion = localStorage.getItem('hamza_theme_motion_v1') !== 'off';
+      } catch (error) { report('preferences.sync', error); }
       applyShellPrefs(nextTheme, nextLang, nextSkin, nextMotion);
       tabs.forEach((tb) => {
         if (tb.iframe && tb.iframe.contentWindow) {
           sendSafeMessage(tb.iframe.contentWindow, {
-            type: 'aaz-apply-prefs',
+            type: 'hamza-apply-prefs',
             theme: nextTheme,
             lang: nextLang,
             skin: nextSkin,
@@ -994,11 +996,11 @@ export function initWorkspaceShell() {
     if (winControls) winControls.hidden = false;
 
     // Restore persisted window geometry safely across connected monitors
-    windowLayout.restoreMainWindowOnStartup().catch(() => {});
+    windowLayout.restoreMainWindowOnStartup().catch(error => report('window.restore', error));
 
     if (winMinBtn) {
       winMinBtn.addEventListener('click', () => {
-        shellDesktop.minimizeWindow?.().catch(() => {});
+        shellDesktop.minimizeWindow?.().catch(error => report('window.minimize', error));
       });
     }
     if (winMaxBtn) {
@@ -1006,13 +1008,13 @@ export function initWorkspaceShell() {
         shellDesktop.toggleMaximize?.().then((isMax) => {
           syncWinMaxIcons(isMax);
           windowLayout.scheduleGeometrySave(200);
-        }).catch(() => {});
+        }).catch(error => report('window.maximize', error));
       });
     }
     if (winCloseBtn) {
       winCloseBtn.addEventListener('click', async () => {
         await windowLayout.captureAndSaveCurrentGeometry();
-        shellDesktop.closeWindow?.().catch(() => {});
+        shellDesktop.closeWindow?.().catch(error => report('window.close', error));
       });
     }
 
@@ -1024,7 +1026,7 @@ export function initWorkspaceShell() {
       shellDesktop.toggleMaximize?.().then((isMax) => {
         syncWinMaxIcons(isMax);
         windowLayout.scheduleGeometrySave(200);
-      }).catch(() => {});
+      }).catch(error => report('window.maximize', error));
     };
 
     const bindWindowDrag = (elNode, onlySelf = false) => {
@@ -1050,7 +1052,7 @@ export function initWorkspaceShell() {
           cleanupDrag();
           shellDesktop.startWindowDrag?.().then(() => {
             windowLayout.scheduleGeometrySave(450);
-          }).catch(() => {});
+          }).catch(error => report('window.drag', error));
         }
       };
 
@@ -1082,7 +1084,7 @@ export function initWorkspaceShell() {
 
     let resizeSyncTimer = null;
     const refreshMaximizedState = () => {
-      shellDesktop.isMaximized?.().then(syncWinMaxIcons).catch(() => {});
+      shellDesktop.isMaximized?.().then(syncWinMaxIcons).catch(error => report('window.icons', error));
     };
     refreshMaximizedState();
     window.addEventListener('resize', () => {
@@ -1093,8 +1095,9 @@ export function initWorkspaceShell() {
       }, 80);
     });
 
-    window.addEventListener('beforeunload', () => {
-      windowLayout.captureAndSaveCurrentGeometry().catch(() => {});
+    // Capture while the bridge is still alive. Close commands also await a final save.
+    window.addEventListener('blur', () => {
+      windowLayout.captureAndSaveCurrentGeometry().catch(error => report('window.geometry', error));
     });
 
     if (shellDesktop.onOpenExternal) {
@@ -1111,7 +1114,7 @@ export function initWorkspaceShell() {
         const active = tabs.find((tb) => tb.id === activeTabId);
         if (active && active.ready && active.iframe.contentWindow) {
           sendSafeMessage(active.iframe.contentWindow, {
-            type: 'aaz-open-external',
+            type: 'hamza-open-external',
             paths,
           });
         } else {
@@ -1123,7 +1126,7 @@ export function initWorkspaceShell() {
       shellDesktop.onUpdateStatus((payload) => {
         tabs.forEach((tb) => {
           sendSafeMessage(tb.iframe.contentWindow, {
-            type: 'aaz-update-status',
+            type: 'hamza-update-status',
             payload,
           });
         });
@@ -1135,7 +1138,7 @@ export function initWorkspaceShell() {
         const active = tabs.find((tb) => tb.id === activeTabId);
         if (active && active.iframe && active.iframe.contentWindow) {
           sendSafeMessage(active.iframe.contentWindow, {
-            type: 'aaz-taskbar-action',
+            type: 'hamza-taskbar-action',
             action,
           });
         }
@@ -1147,7 +1150,7 @@ export function initWorkspaceShell() {
         .then((paths) => {
           if (Array.isArray(paths) && paths.length > 0) routeExternalFilesToTab(paths);
         })
-        .catch(() => {});
+        .catch(error => report('window.events', error));
     }
   }
 

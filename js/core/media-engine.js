@@ -94,6 +94,7 @@ export function createMediaEngine(deps) {
         log('engine.quietElement', err);
       }
       shim = installNativeMediaShim(mediaEl, nativeBridge, {
+        onRevert: () => { shim = null; currentKey = ''; setEngine('element'); },
         onNativeError: (detail) => handleNativeError(detail, track),
         onTracks: deps.onTracks,
         onCue: deps.onCue,
