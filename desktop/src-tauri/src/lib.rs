@@ -24,6 +24,7 @@ use tauri::{
 
 mod media_core;
 mod taskbar;
+mod player;
 
 use media_core::{
     parse_http_range, HttpRangeError, HTTP_HEADER_TIMEOUT_SECS, MAX_HTTP_HEADERS,
@@ -325,7 +326,7 @@ fn file_mtime_ms(path: &Path) -> u64 {
 fn build_media_url(full_path: &Path) -> String {
     let raw = full_path.to_string_lossy();
     let encoded = utf8_percent_encode(raw.as_ref(), NON_ALPHANUMERIC).to_string();
-    format!("http://aazmedia.localhost/file?path={encoded}")
+    format!("http://hamzamedia.localhost/file?path={encoded}")
 }
 
 fn authorize_file_path(state: &AppState, path: &Path) {
@@ -426,7 +427,7 @@ fn build_http_response(
 ) -> Response<Vec<u8>> {
     let mut builder = Response::builder()
         .status(status)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
         .header("Cross-Origin-Resource-Policy", "cross-origin");
     if let Some(ct) = content_type {
         builder = builder.header(header::CONTENT_TYPE, ct);
@@ -637,57 +638,21 @@ fn validate_minisign_trusted_comment(
     expected_asset_name: &str,
     expected_sha256: &str,
 ) -> Result<(), String> {
-    let trimmed = trusted_comment.trim();
-    if let Some(rest) = trimmed.strip_prefix("aaz-player|") {
-        let mut seen_version: Option<&str> = None;
-        let mut seen_file: Option<&str> = None;
-        let mut seen_sha256: Option<&str> = None;
-        for part in rest.split('|') {
-            if let Some((k, v)) = part.split_once('=') {
-                match k.trim() {
-                    "version" => seen_version = Some(v.trim()),
-                    "file" => seen_file = Some(v.trim()),
-                    "sha256" => seen_sha256 = Some(v.trim()),
-                    _ => {}
-                }
-            }
-        }
-        let exp_ver = expected_version.trim().trim_start_matches(['v', 'V']);
-        let exp_sha = expected_sha256.trim().to_ascii_lowercase();
-        let ver_ok = seen_version
-            .map(|v| {
-                v.trim_start_matches(['v', 'V'])
-                    .eq_ignore_ascii_case(exp_ver)
-            })
-            .unwrap_or(false);
-        let file_ok = seen_file
-            .map(|f| f.eq_ignore_ascii_case(expected_asset_name.trim()))
-            .unwrap_or(false);
-        let sha_ok = seen_sha256
-            .and_then(parse_sha256_hex)
-            .map(|h| constant_time_eq(&h, &exp_sha))
-            .unwrap_or(false);
-        if !ver_ok || !file_ok || !sha_ok {
-            return Err(
-                "Update refused: signed metadata does not match release version, file, or digest."
-                    .to_string(),
-            );
-        }
-        return Ok(());
-    }
-
-    // Standard minisign trusted comments (e.g. "timestamp:...\tfile:NAME") are checked if file: is present
-    for token in trimmed.split(['\t', ' ']) {
-        if let Some(signed_file) = token.strip_prefix("file:") {
-            if !signed_file.eq_ignore_ascii_case(expected_asset_name.trim()) {
-                return Err(
-                    "Update refused: signed filename does not match the release installer."
-                        .to_string(),
-                );
-            }
-        }
+    let version = expected_version.trim_start_matches(['v','V']);
+    let digest = parse_sha256_hex(expected_sha256).ok_or("Invalid update digest")?;
+    let expected = format!("hamza-player|version={version}|file={expected_asset_name}|sha256={digest}");
+    if version.is_empty() || expected_asset_name.is_empty() || trusted_comment.trim() != expected {
+        return Err("Update refused: signed metadata does not match the version, file and digest.".into());
     }
     Ok(())
+}
+
+#[test]
+fn reject_incomplete_update_metadata() {
+    let digest="a".repeat(64);
+    for comment in ["", "timestamp:123 file:test.exe", "hamza-player|version=2.0.1", "unknown|version=2.0.1"] {
+        assert!(validate_minisign_trusted_comment(comment,"2.0.1","test.exe",&digest).is_err());
+    }
 }
 
 fn verify_file_minisign(
@@ -864,6 +829,7 @@ fn mime_for_ext(ext: &str) -> &'static str {
         "avi" => "video/x-msvideo",
         "ogv" => "video/ogg",
         "3gp" => "video/3gpp",
+        "3g2" => "video/3gpp2",
         "ts" | "mts" | "m2ts" => "video/mp2t",
         "flv" => "video/x-flv",
         "wmv" => "video/x-ms-wmv",
@@ -1572,14 +1538,14 @@ fn get_configured_updater_pubkey() -> Result<PublicKey, String> {
     parse_minisign_public_key(&parsed.updater_public_key)
 }
 
-fn handle_aazmedia_protocol(
+fn handle_hamzamedia_protocol(
     app: &AppHandle,
     req: tauri::http::Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
     if req.method() == Method::OPTIONS {
         return Response::builder()
             .status(StatusCode::NO_CONTENT)
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
             .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
             .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range, Content-Type")
             .body(Vec::new())
@@ -1683,7 +1649,7 @@ fn handle_aazmedia_protocol(
             .header(header::CONTENT_TYPE, mime)
             .header(header::CONTENT_LENGTH, "0")
             .header(header::ACCEPT_RANGES, "bytes")
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .body(Vec::new())
             .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1737,7 +1703,7 @@ fn handle_aazmedia_protocol(
                         format!("bytes {start}-{actual_end}/{file_len}"),
                     )
                     .header(header::CONTENT_LENGTH, content_len.to_string())
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
                     .header("Cross-Origin-Resource-Policy", "cross-origin")
                     .body(body)
                     .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1753,7 +1719,7 @@ fn handle_aazmedia_protocol(
                 return Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
                     .header(header::CONTENT_RANGE, format!("bytes */{file_len}"))
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
                     .body(Vec::new())
                     .unwrap_or_else(|_| Response::new(Vec::new()));
             }
@@ -1786,7 +1752,7 @@ fn handle_aazmedia_protocol(
                 format!("bytes 0-{actual_end}/{file_len}"),
             )
             .header(header::CONTENT_LENGTH, body.len().to_string())
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .body(body)
             .unwrap_or_else(|_| Response::new(Vec::new()));
@@ -1809,7 +1775,7 @@ fn handle_aazmedia_protocol(
             header::CONTENT_LENGTH,
             if is_head { file_len } else { body.len() as u64 }.to_string(),
         )
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")
         .header("Cross-Origin-Resource-Policy", "cross-origin")
         .body(body)
         .unwrap_or_else(|_| Response::new(Vec::new()))
@@ -1820,18 +1786,18 @@ Tauri Commands (Native Rust Backend for Hamza)
 ============================================================================ */
 
 #[tauri::command]
-fn aaz_get_app_version(app: AppHandle) -> String {
+fn hamza_get_app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
 #[tauri::command]
-fn aaz_get_launch_files(state: State<'_, AppState>) -> Vec<String> {
+fn hamza_get_launch_files(state: State<'_, AppState>) -> Vec<String> {
     let mut guard = state.launch_files.lock().unwrap();
     std::mem::take(&mut *guard)
 }
 
 #[tauri::command]
-fn aaz_get_platform_info() -> serde_json::Value {
+fn hamza_get_platform_info() -> serde_json::Value {
     let is_android = cfg!(target_os = "android");
     let is_windows = cfg!(target_os = "windows");
     serde_json::json!({
@@ -1853,11 +1819,11 @@ fn aaz_get_platform_info() -> serde_json::Value {
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_new_window(app: AppHandle) -> Result<bool, String> {
+fn hamza_new_window(app: AppHandle) -> Result<bool, String> {
     let id = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
     let label = format!("win_{id}");
     let builder = WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html".into()))
-        .title("همزة")
+        .title("همزة بلاير")
         .inner_size(1200.0, 780.0)
         .min_inner_size(460.0, 540.0)
         .resizable(true)
@@ -1875,15 +1841,15 @@ fn aaz_new_window(app: AppHandle) -> Result<bool, String> {
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_new_window() -> Result<bool, String> {
+fn hamza_new_window() -> Result<bool, String> {
     Err("PLATFORM_UNSUPPORTED: Multiple windows are not supported on Android.".to_string())
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-async fn aaz_select_folder(state: State<'_, AppState>) -> Result<Option<FolderResult>, String> {
+async fn hamza_select_folder(state: State<'_, AppState>) -> Result<Option<FolderResult>, String> {
     let result = tauri::async_runtime::spawn_blocking(|| {
-        let folder = rfd::FileDialog::new().set_title("همزة").pick_folder()?;
+        let folder = rfd::FileDialog::new().set_title("همزة بلاير").pick_folder()?;
         let mut entries = Vec::new();
         scan_local_directory(&folder, "", &mut entries);
         let folder_path = folder.to_string_lossy().into_owned();
@@ -1902,6 +1868,7 @@ async fn aaz_select_folder(state: State<'_, AppState>) -> Result<Option<FolderRe
     .flatten();
 
     if let Some(ref res) = result {
+        player::remember(vec![res.folder_path.as_str()]);
         authorize_dir_path(&state, Path::new(&res.folder_path));
         for entry in &res.entries {
             authorize_file_path(&state, Path::new(&entry.full_path));
@@ -1912,13 +1879,13 @@ async fn aaz_select_folder(state: State<'_, AppState>) -> Result<Option<FolderRe
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-async fn aaz_select_folder() -> Result<Option<FolderResult>, String> {
+async fn hamza_select_folder() -> Result<Option<FolderResult>, String> {
     Err("ANDROID_SAF_REQUIRED: Use the Android SAF folder picker.".to_string())
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-async fn aaz_select_files(state: State<'_, AppState>) -> Result<Option<InspectResult>, String> {
+async fn hamza_select_files(state: State<'_, AppState>) -> Result<Option<InspectResult>, String> {
     let result = tauri::async_runtime::spawn_blocking(|| {
         let mut all_exts: Vec<&str> = Vec::new();
         all_exts.extend_from_slice(AUDIO_EXTS);
@@ -1927,7 +1894,7 @@ async fn aaz_select_files(state: State<'_, AppState>) -> Result<Option<InspectRe
         all_exts.extend_from_slice(PLAYLIST_EXTS);
 
         let files = rfd::FileDialog::new()
-            .set_title("همزة")
+            .set_title("همزة بلاير")
             .add_filter("Media & Playlists", &all_exts)
             .pick_files()?;
 
@@ -1935,6 +1902,7 @@ async fn aaz_select_files(state: State<'_, AppState>) -> Result<Option<InspectRe
             .into_iter()
             .map(|p| p.to_string_lossy().into_owned())
             .collect();
+        player::remember(paths.iter().map(String::as_str).collect());
         Some(inspect_path_list(paths))
     })
     .await
@@ -1957,12 +1925,12 @@ async fn aaz_select_files(state: State<'_, AppState>) -> Result<Option<InspectRe
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-async fn aaz_select_files() -> Result<Option<InspectResult>, String> {
+async fn hamza_select_files() -> Result<Option<InspectResult>, String> {
     Err("ANDROID_SAF_REQUIRED: Use the Android SAF document picker.".to_string())
 }
 
 #[tauri::command]
-async fn aaz_read_folder(
+async fn hamza_read_folder(
     state: State<'_, AppState>,
     folder_path: String,
     lang: Option<String>,
@@ -2052,7 +2020,7 @@ async fn aaz_read_folder(
 }
 
 #[tauri::command]
-async fn aaz_read_text_file(
+async fn hamza_read_text_file(
     state: State<'_, AppState>,
     file_path: String,
 ) -> Result<Option<String>, String> {
@@ -2089,7 +2057,7 @@ async fn aaz_read_text_file(
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-async fn aaz_get_embedded_artwork(
+async fn hamza_get_embedded_artwork(
     state: State<'_, AppState>,
     file_path: String,
 ) -> Result<Option<String>, String> {
@@ -2132,7 +2100,7 @@ async fn aaz_get_embedded_artwork(
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-async fn aaz_get_embedded_artwork(
+async fn hamza_get_embedded_artwork(
     _state: State<'_, AppState>,
     _file_path: String,
 ) -> Result<Option<String>, String> {
@@ -2141,7 +2109,7 @@ async fn aaz_get_embedded_artwork(
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-async fn aaz_get_embedded_lyrics(
+async fn hamza_get_embedded_lyrics(
     state: State<'_, AppState>,
     file_path: String,
 ) -> Result<Option<String>, String> {
@@ -2178,7 +2146,7 @@ async fn aaz_get_embedded_lyrics(
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-async fn aaz_get_embedded_lyrics(
+async fn hamza_get_embedded_lyrics(
     _state: State<'_, AppState>,
     _file_path: String,
 ) -> Result<Option<String>, String> {
@@ -2186,7 +2154,7 @@ async fn aaz_get_embedded_lyrics(
 }
 
 #[tauri::command]
-async fn aaz_find_nearby_subtitle(
+async fn hamza_find_nearby_subtitle(
     state: State<'_, AppState>,
     video_full_path: String,
     preferred_lang: Option<String>,
@@ -2261,18 +2229,6 @@ async fn aaz_find_nearby_subtitle(
             }
         }
 
-        if let Some(parent_dir) = video_dir.parent() {
-            if parent_dir != video_dir {
-                search_dirs.push((parent_dir.to_path_buf(), 55));
-                for sub_name in ["Subs", "Subtitles", "Subtitle", "Arabic"] {
-                    let candidate = parent_dir.join(sub_name);
-                    if candidate.is_dir() {
-                        search_dirs.push((candidate, 65));
-                    }
-                }
-            }
-        }
-
         let mut best: Option<(i32, String, PathBuf)> = None;
         let mut seen = HashSet::new();
 
@@ -2323,6 +2279,10 @@ async fn aaz_find_nearby_subtitle(
         }
 
         let (score, name, full_path) = best?;
+        let full_path = fs::canonicalize(full_path).ok()?;
+        if !full_path.starts_with(&video_dir) || !is_ext_in(&path_ext_lower(&full_path), SUBTITLE_EXTS) {
+            return None;
+        }
         let meta = fs::metadata(&full_path).ok()?;
         if !meta.is_file() || meta.len() > MAX_TEXT_FILE_BYTES {
             return None;
@@ -2347,7 +2307,7 @@ async fn aaz_find_nearby_subtitle(
 }
 
 #[tauri::command]
-async fn aaz_inspect_paths(
+async fn hamza_inspect_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
     base_file_path: Option<String>,
@@ -2423,57 +2383,57 @@ async fn aaz_inspect_paths(
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_set_always_on_top(window: WebviewWindow, enabled: bool) -> bool {
+fn hamza_set_always_on_top(window: WebviewWindow, enabled: bool) -> bool {
     let _ = window.set_always_on_top(enabled);
     window.is_always_on_top().unwrap_or(enabled)
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_set_always_on_top(_enabled: bool) -> bool {
+fn hamza_set_always_on_top(_enabled: bool) -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_set_fullscreen(window: WebviewWindow, enabled: bool) -> bool {
+fn hamza_set_fullscreen(window: WebviewWindow, enabled: bool) -> bool {
     let _ = window.set_fullscreen(enabled);
     window.is_fullscreen().unwrap_or(enabled)
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_set_fullscreen(_enabled: bool) -> bool {
+fn hamza_set_fullscreen(_enabled: bool) -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_is_fullscreen(window: WebviewWindow) -> bool {
+fn hamza_is_fullscreen(window: WebviewWindow) -> bool {
     window.is_fullscreen().unwrap_or(false)
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_is_fullscreen() -> bool {
+fn hamza_is_fullscreen() -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_win_minimize(window: WebviewWindow) -> bool {
+fn hamza_win_minimize(window: WebviewWindow) -> bool {
     window.minimize().is_ok()
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_win_minimize() -> bool {
+fn hamza_win_minimize() -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_win_toggle_maximize(window: WebviewWindow) -> bool {
+fn hamza_win_toggle_maximize(window: WebviewWindow) -> bool {
     let currently_max = window.is_maximized().unwrap_or(false);
     if currently_max {
         let _ = window.unmaximize();
@@ -2485,43 +2445,43 @@ fn aaz_win_toggle_maximize(window: WebviewWindow) -> bool {
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_win_toggle_maximize() -> bool {
+fn hamza_win_toggle_maximize() -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_win_is_maximized(window: WebviewWindow) -> bool {
+fn hamza_win_is_maximized(window: WebviewWindow) -> bool {
     window.is_maximized().unwrap_or(false)
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_win_is_maximized() -> bool {
+fn hamza_win_is_maximized() -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_win_close(window: WebviewWindow) -> bool {
+fn hamza_win_close(window: WebviewWindow) -> bool {
     window.close().is_ok()
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_win_close() -> bool {
+fn hamza_win_close() -> bool {
     false
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_win_start_drag(window: WebviewWindow) -> bool {
+fn hamza_win_start_drag(window: WebviewWindow) -> bool {
     window.start_dragging().is_ok()
 }
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_win_start_drag() -> bool {
+fn hamza_win_start_drag() -> bool {
     false
 }
 
@@ -2545,7 +2505,7 @@ fn collect_monitor_work_areas(window: &WebviewWindow) -> Vec<MonitorRect> {
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_get_window_geometry(window: WebviewWindow) -> Option<WindowGeometry> {
+fn hamza_get_window_geometry(window: WebviewWindow) -> Option<WindowGeometry> {
     let pos = window.outer_position().ok()?;
     let size = window.inner_size().ok()?;
     let scale_factor = window.scale_factor().unwrap_or(1.0);
@@ -2565,13 +2525,13 @@ fn aaz_get_window_geometry(window: WebviewWindow) -> Option<WindowGeometry> {
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_get_window_geometry() -> Option<WindowGeometry> {
+fn hamza_get_window_geometry() -> Option<WindowGeometry> {
     None
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-fn aaz_apply_window_geometry(
+fn hamza_apply_window_geometry(
     window: WebviewWindow,
     x: i32,
     y: i32,
@@ -2598,7 +2558,7 @@ fn aaz_apply_window_geometry(
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-fn aaz_apply_window_geometry(
+fn hamza_apply_window_geometry(
     _x: i32,
     _y: i32,
     _width: u32,
@@ -2611,7 +2571,7 @@ fn aaz_apply_window_geometry(
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
 #[allow(clippy::too_many_arguments)]
-fn aaz_set_mini_mode(
+fn hamza_set_mini_mode(
     window: WebviewWindow,
     enabled: bool,
     x: Option<i32>,
@@ -2684,7 +2644,7 @@ fn aaz_set_mini_mode(
 #[tauri::command]
 #[cfg(target_os = "android")]
 #[allow(clippy::too_many_arguments)]
-fn aaz_set_mini_mode(
+fn hamza_set_mini_mode(
     _enabled: bool,
     _x: Option<i32>,
     _y: Option<i32>,
@@ -2697,7 +2657,7 @@ fn aaz_set_mini_mode(
 }
 
 #[tauri::command]
-fn aaz_taskbar_update_state(
+fn hamza_taskbar_update_state(
     window: WebviewWindow,
     has_media: bool,
     is_playing: bool,
@@ -2720,7 +2680,7 @@ fn aaz_taskbar_update_state(
 
 #[tauri::command]
 #[cfg(not(target_os = "android"))]
-async fn aaz_save_snapshot(data_base64: String, suggested_name: String) -> SaveSnapshotResult {
+async fn hamza_save_snapshot(data_base64: String, suggested_name: String) -> SaveSnapshotResult {
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = match base64::engine::general_purpose::STANDARD.decode(data_base64.trim()) {
             Ok(b) => b,
@@ -2767,7 +2727,7 @@ async fn aaz_save_snapshot(data_base64: String, suggested_name: String) -> SaveS
 
 #[tauri::command]
 #[cfg(target_os = "android")]
-async fn aaz_save_snapshot(_data_base64: String, _suggested_name: String) -> SaveSnapshotResult {
+async fn hamza_save_snapshot(_data_base64: String, _suggested_name: String) -> SaveSnapshotResult {
     SaveSnapshotResult {
         saved: false,
         path: None,
@@ -2775,7 +2735,7 @@ async fn aaz_save_snapshot(_data_base64: String, _suggested_name: String) -> Sav
 }
 
 #[tauri::command]
-async fn aaz_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+async fn hamza_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     if let Some(cached) = state.cached_fonts.lock().unwrap().clone() {
         return Ok(cached);
     }
@@ -2789,7 +2749,7 @@ async fn aaz_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>
             const CREATE_NO_WINDOW: u32 = 0x08000000;
 
             let ps_script = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }";
-            let mut cmd = Command::new("powershell.exe");
+            let mut cmd = Command::new(system_tool("System32/WindowsPowerShell/v1.0/powershell.exe"));
             cmd.args(["-NoProfile", "-NonInteractive", "-Command", ps_script])
                 .creation_flags(CREATE_NO_WINDOW);
             if let Ok(output) = cmd.output() {
@@ -2804,7 +2764,7 @@ async fn aaz_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>
             }
 
             if set.is_empty() {
-                let mut reg_cmd = Command::new("reg.exe");
+                let mut reg_cmd = Command::new(system_tool("System32/reg.exe"));
                 reg_cmd
                     .args([
                         "query",
@@ -2901,8 +2861,51 @@ fn clear_pending_update_state(state: &AppState) {
     }
 }
 
+// Only accept the installer for this exact release.
+fn player_update<'a>(
+    release: &'a serde_json::Value,
+    current: &str,
+) -> Result<Option<(String, &'a serde_json::Value)>, &'static str> {
+    let tag = release["tag_name"].as_str().ok_or("missing tag")?;
+    let version = tag.strip_prefix('v').or_else(|| tag.strip_prefix('V')).unwrap_or(tag);
+    if version.split('.').count() != 3
+        || !version.split('.').all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n))
+    {
+        return Err("invalid version");
+    }
+    if parse_semver(version) <= parse_semver(current) {
+        return Ok(None);
+    }
+    let name = format!("Hamza-Player-Setup-{version}.exe");
+    let asset = release["assets"].as_array().ok_or("missing assets")?
+        .iter().find(|a| a["name"].as_str() == Some(name.as_str()))
+        .ok_or("missing Windows installer")?;
+    Ok(Some((version.to_owned(), asset)))
+}
+
+#[test]
+fn player_update_qa() {
+    for tag in ["2.0.0", "v2.0.0"] {
+        let r = serde_json::json!({"tag_name":tag, "assets":[
+            {"name":"old-setup.exe"}, {"name":"Hamza-Player-Setup-2.0.0.exe"}
+        ]});
+        for prior in ["1.2.0", "1.16.0"] {
+            let (version, asset) = player_update(&r, prior).unwrap().unwrap();
+            assert_eq!(version, "2.0.0");
+            assert_eq!(asset["name"], "Hamza-Player-Setup-2.0.0.exe");
+        }
+        for current in ["2.0.0", "2.0.3"] {
+            assert!(player_update(&r, current).unwrap().is_none());
+        }
+    }
+    for tag in ["bad", "2.0.1"] {
+        let r = serde_json::json!({"tag_name":tag, "assets":[]});
+        assert!(player_update(&r, "2.0.0").is_err());
+    }
+}
+
 #[tauri::command]
-async fn aaz_check_updates(
+async fn hamza_check_updates(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<serde_json::Value, String> {
@@ -2924,20 +2927,12 @@ async fn aaz_check_updates(
         }
     };
 
-    if let Err(err_msg) = get_configured_updater_pubkey() {
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "error", "message": err_msg }),
-        );
-        return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
-    }
-
     let url = format!("https://api.github.com/repos/{repo}/releases/latest");
     let fetch_res = tauri::async_runtime::spawn_blocking(move || {
         let agent = build_secure_http_agent(10, 20);
         let resp = agent
             .get(&url)
-            .set("User-Agent", "AAZ-Player-Updater")
+            .set("User-Agent", "Hamza-Player-Updater")
             .set("Accept", "application/vnd.github+json")
             .call()
             .map_err(|_| "Could not contact GitHub Releases.".to_string())?;
@@ -2951,67 +2946,22 @@ async fn aaz_check_updates(
     let release = match fetch_res {
         Ok(v) => v,
         Err(msg) => {
-            let _ = app.emit(
-                "aaz:update-status",
-                serde_json::json!({ "status": "error", "message": msg }),
-            );
+
             return Ok(serde_json::json!({ "status": "error", "message": msg }));
         }
     };
 
-    let tag = release
-        .get("tag_name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
-    let remote_ver = tag
-        .trim_start_matches('v')
-        .trim_start_matches('V')
-        .to_string();
-
-    if parse_semver(&remote_ver) <= parse_semver(&current_ver) {
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "not-available", "version": current_ver }),
-        );
-        return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
-    }
-
-    let assets = release
-        .get("assets")
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-
-    let selected_asset = assets
-        .iter()
-        .find(|a| {
-            a.get("name")
-                .and_then(|v| v.as_str())
-                .map(|n| {
-                    let low = n.to_lowercase();
-                    low.ends_with(".exe") && low.contains("setup")
-                })
-                .unwrap_or(false)
-        })
-        .or_else(|| {
-            assets.iter().find(|a| {
-                a.get("name")
-                    .and_then(|v| v.as_str())
-                    .map(|n| {
-                        let low = n.to_lowercase();
-                        low.ends_with(".exe") && !low.contains("portable")
-                    })
-                    .unwrap_or(false)
-            })
-        });
-
-    let Some(asset) = selected_asset else {
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "not-available", "version": current_ver }),
-        );
-        return Ok(serde_json::json!({ "status": "not-available", "version": current_ver }));
+    let (remote_ver, asset) = match player_update(&release, &current_ver) {
+        Ok(Some(pair)) => pair,
+        Ok(None) => return Ok(serde_json::json!({"status":"not-available","version":current_ver})),
+        Err(_) => return Ok(serde_json::json!({"status":"error"})),
     };
+    let assets = release["assets"].as_array().expect("validated release assets");
+
+    if let Err(err_msg) = get_configured_updater_pubkey() {
+
+        return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
+    }
 
     let asset_name = asset
         .get("name")
@@ -3025,10 +2975,7 @@ async fn aaz_check_updates(
         .to_string();
 
     if let Err(err_msg) = validate_update_download_url(&dl_url, &repo) {
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "error", "message": err_msg }),
-        );
+
         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
     }
 
@@ -3061,7 +3008,7 @@ async fn aaz_check_updates(
                     let agent = build_secure_http_agent(10, 15);
                     let resp = agent
                         .get(&sum_url)
-                        .set("User-Agent", "AAZ-Player-Updater")
+                        .set("User-Agent", "Hamza-Player-Updater")
                         .call()
                         .map_err(|_| "Failed to fetch checksum manifest.".to_string())?;
                     validate_update_download_url(resp.get_url(), &repo_clone)?;
@@ -3079,10 +3026,7 @@ async fn aaz_check_updates(
     let Some(verified_expected_sha256) = expected_sha256 else {
         let err_msg =
             "Update refused: release does not include a valid SHA-256 checksum.".to_string();
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "error", "message": err_msg }),
-        );
+
         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
     };
 
@@ -3103,10 +3047,7 @@ async fn aaz_check_updates(
         let err_msg =
             "Update refused: release does not include a required cryptographic signature (.minisig)."
                 .to_string();
-        let _ = app.emit(
-            "aaz:update-status",
-            serde_json::json!({ "status": "error", "message": err_msg }),
-        );
+
         return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
     };
 
@@ -3115,7 +3056,7 @@ async fn aaz_check_updates(
         let agent = build_secure_http_agent(10, 15);
         let resp = agent
             .get(&sig_url)
-            .set("User-Agent", "AAZ-Player-Updater")
+            .set("User-Agent", "Hamza-Player-Updater")
             .call()
             .map_err(|_| "Failed to fetch update signature file.".to_string())?;
         validate_update_download_url(resp.get_url(), &repo_clone)?;
@@ -3130,10 +3071,7 @@ async fn aaz_check_updates(
     let verified_sig_text = match sig_fetch {
         Ok(s) => s,
         Err(err_msg) => {
-            let _ = app.emit(
-                "aaz:update-status",
-                serde_json::json!({ "status": "error", "message": err_msg }),
-            );
+
             return Ok(serde_json::json!({ "status": "error", "message": err_msg }));
         }
     };
@@ -3154,16 +3092,9 @@ async fn aaz_check_updates(
         *g = Some(verified_sig_text);
     }
 
-    let _ = app.emit(
-        "aaz:update-status",
-        serde_json::json!({
-            "status": "available",
-            "version": remote_ver,
-            "currentVersion": current_ver
-        }),
-    );
 
-    Ok(serde_json::json!({ "status": "started" }))
+
+    Ok(serde_json::json!({ "status":"available","version":remote_ver,"currentVersion":current_ver }))
 }
 
 struct AtomicFlagGuard<'a>(&'a AtomicBool);
@@ -3178,17 +3109,17 @@ fn resolve_update_cache_dir(app: &AppHandle) -> PathBuf {
     let base = app
         .path()
         .app_cache_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("aaz-player"));
+        .unwrap_or_else(|_| std::env::temp_dir().join("hamza-player"));
     let dir = base.join("updates");
     let _ = fs::create_dir_all(&dir);
     dir
 }
 
-fn sweep_old_update_installers(dir: &Path) {
+fn sweep_old_update_installers(dir: &Path, keep: Option<&Path>) {
     if let Ok(entries) = fs::read_dir(dir) {
         for ent in entries.flatten() {
             let name = ent.file_name().to_string_lossy().into_owned();
-            if name.starts_with("AAZ-Player-Setup-") {
+            if name.starts_with("Hamza-Player-Setup-") && Some(ent.path().as_path()) != keep {
                 let _ = fs::remove_file(ent.path());
             }
         }
@@ -3196,7 +3127,7 @@ fn sweep_old_update_installers(dir: &Path) {
 }
 
 #[tauri::command]
-async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+async fn hamza_download_update(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
     if is_preview_build() {
         return Ok(false);
     }
@@ -3217,7 +3148,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         Ok(k) => k,
         Err(err_msg) => {
             let _ = app.emit(
-                "aaz:update-status",
+                "hamza:update-status",
                 serde_json::json!({ "status": "error", "message": err_msg }),
             );
             return Ok(false);
@@ -3259,7 +3190,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         let err_msg =
             "Update refused: missing required SHA-256 checksum before download.".to_string();
         let _ = app.emit(
-            "aaz:update-status",
+            "hamza:update-status",
             serde_json::json!({ "status": "error", "message": err_msg }),
         );
         return Ok(false);
@@ -3269,7 +3200,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         let err_msg =
             "Update refused: missing required cryptographic signature before download.".to_string();
         let _ = app.emit(
-            "aaz:update-status",
+            "hamza:update-status",
             serde_json::json!({ "status": "error", "message": err_msg }),
         );
         return Ok(false);
@@ -3277,7 +3208,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
 
     if let Err(err_msg) = validate_update_download_url(&url, &repo) {
         let _ = app.emit(
-            "aaz:update-status",
+            "hamza:update-status",
             serde_json::json!({ "status": "error", "message": err_msg }),
         );
         return Ok(false);
@@ -3288,9 +3219,11 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         .map(|s| s[..12].to_string())
         .unwrap_or_else(|_| "tmp".to_string());
     let updates_dir = resolve_update_cache_dir(&app);
-    sweep_old_update_installers(&updates_dir);
-    let part_path = updates_dir.join(format!("AAZ-Player-Setup-{safe_ver}-{nonce}.part"));
-    let final_path = updates_dir.join(format!("AAZ-Player-Setup-{safe_ver}-{nonce}.exe"));
+    if let Ok(active) = state.downloaded_installer.lock() {
+        sweep_old_update_installers(&updates_dir,active.as_deref());
+    }
+    let part_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.part"));
+    let final_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.exe"));
     let part_clone = part_path.clone();
     let final_clone = final_path.clone();
     let sha_clone = sha256_str.clone();
@@ -3303,7 +3236,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         let agent = build_secure_http_agent(10, 60);
         let resp = agent
             .get(&url)
-            .set("User-Agent", "AAZ-Player-Updater")
+            .set("User-Agent", "Hamza-Player-Updater")
             .call()
             .map_err(|_| "Update download failed due to a network error.".to_string())?;
 
@@ -3350,7 +3283,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
                 if pct != last_pct {
                     last_pct = pct;
                     let _ = app_clone.emit(
-                        "aaz:update-status",
+                        "hamza:update-status",
                         serde_json::json!({ "status": "downloading", "percent": pct }),
                     );
                 }
@@ -3414,7 +3347,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
                 *g = Some(sig_text);
             }
             let _ = app.emit(
-                "aaz:update-status",
+                "hamza:update-status",
                 serde_json::json!({ "status": "downloaded", "version": raw_ver }),
             );
             Ok(true)
@@ -3422,7 +3355,7 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
         Err(msg) => {
             let _ = fs::remove_file(&part_path);
             let _ = app.emit(
-                "aaz:update-status",
+                "hamza:update-status",
                 serde_json::json!({ "status": "error", "message": msg }),
             );
             Ok(false)
@@ -3431,13 +3364,28 @@ async fn aaz_download_update(app: AppHandle, state: State<'_, AppState>) -> Resu
 }
 
 #[tauri::command]
-fn aaz_install_update(app: AppHandle, state: State<'_, AppState>) -> bool {
+async fn hamza_install_update(app: AppHandle) -> bool {
+    tauri::async_runtime::spawn_blocking(move || install_verified_update(app)).await.unwrap_or(false)
+}
+
+#[cfg(target_os="windows")]
+fn launch_installer(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{core::PCWSTR,Win32::UI::{Shell::ShellExecuteW,WindowsAndMessaging::SW_SHOWNORMAL}};
+    let target: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // Let Windows honor the signed-off installer's execution level and prompt for elevation.
+    let result = unsafe { ShellExecuteW(None, windows::core::w!("open"), PCWSTR(target.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    result.0 as isize > 32
+}
+
+fn install_verified_update(app: AppHandle) -> bool {
+    let state=app.state::<AppState>();
     if is_preview_build() {
         return false;
     }
     let emit_err = |msg: &str| {
         let _ = app.emit(
-            "aaz:update-status",
+            "hamza:update-status",
             serde_json::json!({ "status": "error", "message": msg }),
         );
     };
@@ -3510,7 +3458,7 @@ fn aaz_install_update(app: AppHandle, state: State<'_, AppState>) -> bool {
 
     #[cfg(not(target_os = "android"))]
     {
-        if Command::new(&path).spawn().is_ok() {
+        if launch_installer(&path) {
             stop_cast_server_for_app(&app);
             app.exit(0);
             true
@@ -3926,7 +3874,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{safe_title} — همزة Cast</title>
+<title>{safe_title} — همزة بلاير Cast</title>
 <style>
   *{{box-sizing:border-box;margin:0;padding:0}}
   html,body{{width:100%;height:100%;background:#040806;color:#edf5ef;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}}
@@ -3940,7 +3888,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 </head>
 <body>
   <div class="wrap">
-    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة Cast — {safe_title}</span></div></div>
+    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة بلاير Cast — {safe_title}</span></div></div>
     <video id="v" controls autoplay playsinline crossorigin="anonymous" src="/media?token={safe_token}">{track_tag}</video>
   </div>
   <script>
@@ -4250,7 +4198,7 @@ fn handle_cast_http_client(
             let key = k.trim();
             if key.eq_ignore_ascii_case("range") {
                 range_header = Some(v.trim().to_string());
-            } else if key.eq_ignore_ascii_case("x-aaz-token") {
+            } else if key.eq_ignore_ascii_case("x-hamza-token") {
                 header_token = Some(v.trim().to_string());
             } else if key.eq_ignore_ascii_case("origin") {
                 origin_header = Some(v.trim().to_string());
@@ -4270,7 +4218,7 @@ fn handle_cast_http_client(
             return;
         }
         let resp = format!(
-            "HTTP/1.1 204 No Content\r\n{cors_headers}Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: Range, Content-Type, X-AAZ-Token\r\nConnection: close\r\n\r\n"
+            "HTTP/1.1 204 No Content\r\n{cors_headers}Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: Range, Content-Type, X-Hamza-Token\r\nConnection: close\r\n\r\n"
         );
         let _ = stream.write_all(resp.as_bytes());
         return;
@@ -4453,6 +4401,10 @@ fn stop_cast_server_inner(state: &AppState) -> bool {
     if let Ok(mut guard) = state.cast_server.lock() {
         if let Some(srv) = guard.take() {
             srv.running.store(false, Ordering::SeqCst);
+            // Wake the blocking accept on shutdown without polling on idle streams.
+            if let Ok(address)=format!("{}:{}",srv.lan_ip,srv.port).parse() {
+                let _=TcpStream::connect_timeout(&address,Duration::from_millis(250));
+            }
             if let Ok(mut p) = srv.media_path.lock() {
                 *p = None;
             }
@@ -4475,7 +4427,7 @@ fn stop_cast_server_for_app(app: &AppHandle) {
 }
 
 #[tauri::command]
-fn aaz_cast_start_server(
+async fn hamza_cast_start_server(
     state: State<'_, AppState>,
     media_path: String,
     title: String,
@@ -4525,7 +4477,7 @@ fn aaz_cast_start_server(
         .local_addr()
         .map_err(|_| "Could not determine listener port.".to_string())?
         .port();
-    let _ = listener.set_nonblocking(true);
+
 
     let token = generate_session_token()?;
     let running = Arc::new(AtomicBool::new(true));
@@ -4548,7 +4500,7 @@ fn aaz_cast_start_server(
         while r_flag.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _addr)) => {
-                    let _ = stream.set_nonblocking(false);
+                    if !r_flag.load(Ordering::SeqCst) {break;}
                     let Some(conn_guard) =
                         try_acquire_cast_slot(&active_connections, MAX_CAST_CONCURRENT_CONNECTIONS)
                     else {
@@ -4569,9 +4521,7 @@ fn aaz_cast_start_server(
                         handle_cast_http_client(stream, ip, port, rf, st, tk, mp, mt, sv);
                     });
                 }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(35));
-                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             }
         }
@@ -4599,12 +4549,12 @@ fn aaz_cast_start_server(
 }
 
 #[tauri::command]
-fn aaz_cast_stop_server(state: State<'_, AppState>) -> bool {
+fn hamza_cast_stop_server(state: State<'_, AppState>) -> bool {
     stop_cast_server_inner(&state)
 }
 
 #[tauri::command]
-async fn aaz_cast_discover_devices(state: State<'_, AppState>) -> Result<Vec<CastDevice>, String> {
+async fn hamza_cast_discover_devices(state: State<'_, AppState>) -> Result<Vec<CastDevice>, String> {
     let devices = tauri::async_runtime::spawn_blocking(|| {
         let mut locations = HashSet::new();
         if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
@@ -4710,7 +4660,7 @@ fn send_avtransport_soap(control_url: &str, action: &str, inner_xml: &str) -> Re
 }
 
 #[tauri::command]
-async fn aaz_cast_to_dlna(
+async fn hamza_cast_to_dlna(
     state: State<'_, AppState>,
     control_url: String,
     media_url: String,
@@ -4757,7 +4707,7 @@ async fn aaz_cast_to_dlna(
 }
 
 #[tauri::command]
-async fn aaz_cast_dlna_control(
+async fn hamza_cast_dlna_control(
     state: State<'_, AppState>,
     control_url: String,
     action: String,
@@ -4804,10 +4754,10 @@ async fn aaz_cast_dlna_control(
 }
 
 #[tauri::command]
-fn aaz_cast_open_windows_cast() -> bool {
+fn hamza_cast_open_windows_cast() -> bool {
     #[cfg(target_os = "windows")]
     {
-        return Command::new("explorer.exe")
+        return Command::new(system_tool("explorer.exe"))
             .arg("ms-settings-connectabledevices:devicediscovery")
             .spawn()
             .is_ok();
@@ -4824,7 +4774,9 @@ pub fn run() {
     let initial_files = extract_supported_paths_from_argv(&initial_argv);
 
     let app_state = AppState::default();
+    player::restore(&app_state);
     if !initial_files.is_empty() {
+        player::remember(initial_files.iter().map(String::as_str).collect());
         for raw in &initial_files {
             let p = Path::new(raw);
             if p.is_dir() {
@@ -4839,6 +4791,7 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default().manage(app_state).setup(|app| {
+        player::setup(app)?;
         if let Some(win) = app.get_webview_window("main") {
             taskbar::attach_taskbar_controls(&win);
         }
@@ -4850,6 +4803,7 @@ pub fn run() {
         let files = extract_supported_paths_from_argv(&argv);
         if !files.is_empty() {
             let state = app.state::<AppState>();
+            player::remember(files.iter().map(String::as_str).collect());
             for raw in &files {
                 let p = Path::new(raw);
                 if p.is_dir() {
@@ -4869,9 +4823,9 @@ pub fn run() {
 
         if let Some(win) = target_win {
             let _ = win.unminimize();
-            let _ = win.set_focus();
+            if win.show().is_ok() { player::restored(app,win.label()); } let _ = win.set_focus();
             if !files.is_empty() {
-                let _ = app.emit_to(win.label(), "aaz:open-external", files);
+                let _ = app.emit_to(win.label(), "hamza:open-external", files);
             }
         } else if !files.is_empty() {
             let state = app.state::<AppState>();
@@ -4883,45 +4837,46 @@ pub fn run() {
     }));
 
     let app = builder
-        .register_uri_scheme_protocol("aazmedia", |ctx, req| {
-            handle_aazmedia_protocol(ctx.app_handle(), req)
+        .register_uri_scheme_protocol("hamzamedia", |ctx, req| {
+            handle_hamzamedia_protocol(ctx.app_handle(), req)
         })
         .invoke_handler(tauri::generate_handler![
-            aaz_get_app_version,
-            aaz_get_platform_info,
-            aaz_get_launch_files,
-            aaz_new_window,
-            aaz_select_folder,
-            aaz_select_files,
-            aaz_read_folder,
-            aaz_read_text_file,
-            aaz_get_embedded_artwork,
-            aaz_get_embedded_lyrics,
-            aaz_find_nearby_subtitle,
-            aaz_inspect_paths,
-            aaz_set_always_on_top,
-            aaz_set_fullscreen,
-            aaz_is_fullscreen,
-            aaz_win_minimize,
-            aaz_win_toggle_maximize,
-            aaz_win_is_maximized,
-            aaz_win_close,
-            aaz_win_start_drag,
-            aaz_get_window_geometry,
-            aaz_apply_window_geometry,
-            aaz_set_mini_mode,
-            aaz_taskbar_update_state,
-            aaz_save_snapshot,
-            aaz_list_system_fonts,
-            aaz_check_updates,
-            aaz_download_update,
-            aaz_install_update,
-            aaz_cast_start_server,
-            aaz_cast_stop_server,
-            aaz_cast_discover_devices,
-            aaz_cast_to_dlna,
-            aaz_cast_dlna_control,
-            aaz_cast_open_windows_cast
+            player::player_chunk, player::player_retire, player::player_cancel, player::player_privacy, player::player_save_access, player::player_hide, player::player_media,
+            hamza_get_app_version,
+            hamza_get_platform_info,
+            hamza_get_launch_files,
+            hamza_new_window,
+            hamza_select_folder,
+            hamza_select_files,
+            hamza_read_folder,
+            hamza_read_text_file,
+            hamza_get_embedded_artwork,
+            hamza_get_embedded_lyrics,
+            hamza_find_nearby_subtitle,
+            hamza_inspect_paths,
+            hamza_set_always_on_top,
+            hamza_set_fullscreen,
+            hamza_is_fullscreen,
+            hamza_win_minimize,
+            hamza_win_toggle_maximize,
+            hamza_win_is_maximized,
+            hamza_win_close,
+            hamza_win_start_drag,
+            hamza_get_window_geometry,
+            hamza_apply_window_geometry,
+            hamza_set_mini_mode,
+            hamza_taskbar_update_state,
+            hamza_save_snapshot,
+            hamza_list_system_fonts,
+            hamza_check_updates,
+            hamza_download_update,
+            hamza_install_update,
+            hamza_cast_start_server,
+            hamza_cast_stop_server,
+            hamza_cast_discover_devices,
+            hamza_cast_to_dlna,
+            hamza_cast_dlna_control,
+            hamza_cast_open_windows_cast
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hamza");
@@ -4988,7 +4943,7 @@ mod tests {
             .duration_since(TEST_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("aaz_test_{prefix}_{nanos}"));
+        let dir = std::env::temp_dir().join(format!("hamza_test_{prefix}_{nanos}"));
         fs::create_dir_all(&dir).expect("create temp test dir");
         dir
     }
@@ -5133,9 +5088,9 @@ mod tests {
 
     #[test]
     fn update_url_and_version_validation_blocks_untrusted_sources() {
-        let repo = "ahmedzoraa0/aaz-player";
+        let repo = "ahmedzoraa0/hamza";
         assert!(validate_update_download_url(
-            "https://github.com/ahmedzoraa0/aaz-player/releases/download/v1.5.0/AAZ-Player-Setup-1.5.0.exe",
+            "https://github.com/ahmedzoraa0/hamza/releases/download/v1.5.0/Hamza-Player-Setup-1.5.0.exe",
             repo
         )
         .is_ok());
@@ -5147,7 +5102,7 @@ mod tests {
 
         // Plain HTTP, wrong repo, arbitrary host, userinfo, and traversal must fail
         assert!(validate_update_download_url(
-            "http://github.com/ahmedzoraa0/aaz-player/releases/download/v1.5.0/setup.exe",
+            "http://github.com/ahmedzoraa0/hamza/releases/download/v1.5.0/setup.exe",
             repo
         )
         .is_err());
@@ -5158,7 +5113,7 @@ mod tests {
         .is_err());
         assert!(validate_update_download_url("https://evil.example.com/setup.exe", repo).is_err());
         assert!(validate_update_download_url(
-            "https://github.com@evil.com/ahmedzoraa0/aaz-player/releases/download/v1.5.0/s.exe",
+            "https://github.com@evil.com/ahmedzoraa0/hamza/releases/download/v1.5.0/s.exe",
             repo
         )
         .is_err());
@@ -5361,11 +5316,11 @@ mod tests {
     fn minisign_trusted_comment_blocks_version_file_and_digest_replay() {
         let digest = "a".repeat(64);
         let valid =
-            format!("aaz-player|version=1.7.0|file=AAZ-Player_1.7.0_x64-setup.exe|sha256={digest}");
+            format!("hamza-player|version=1.7.0|file=Hamza-Player_1.7.0_x64-setup.exe|sha256={digest}");
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.7.0",
-            "AAZ-Player_1.7.0_x64-setup.exe",
+            "Hamza-Player_1.7.0_x64-setup.exe",
             &digest
         )
         .is_ok());
@@ -5374,7 +5329,7 @@ mod tests {
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.8.0",
-            "AAZ-Player_1.7.0_x64-setup.exe",
+            "Hamza-Player_1.7.0_x64-setup.exe",
             &digest
         )
         .is_err());
@@ -5383,7 +5338,7 @@ mod tests {
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.7.0",
-            "AAZ-Player_1.7.0_x64-other.exe",
+            "Hamza-Player_1.7.0_x64-other.exe",
             &digest
         )
         .is_err());
@@ -5393,7 +5348,7 @@ mod tests {
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.7.0",
-            "AAZ-Player_1.7.0_x64-setup.exe",
+            "Hamza-Player_1.7.0_x64-setup.exe",
             &wrong_digest
         )
         .is_err());
@@ -5638,4 +5593,9 @@ mod tests {
         );
         assert_eq!(wrong_ep, 0);
     }
+}
+
+
+fn system_tool(name:&str)->PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(||r"C:\Windows".into())).join(name)
 }

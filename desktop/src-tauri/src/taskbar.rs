@@ -425,7 +425,7 @@ mod imp {
                     _ => None,
                 };
                 if let Some(act) = action {
-                    let _ = ctx.window.emit_to(&ctx.label, "aaz:taskbar-action", act);
+                    let _ = ctx.window.emit_to(&ctx.label, "hamza:taskbar-action", act);
                     return LRESULT(0);
                 }
             }

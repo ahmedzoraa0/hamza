@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hamza",
-  "version": "2.0.0",
-  "identifier": "com.aaz.player",
+  "productName": "همزة بلاير",
+  "version": "2.0.1",
+  "identifier": "com.hamza.player",
   "build": {
     "frontendDist": "../app"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "همزة",
+        "title": "همزة بلاير",
         "width": 1200,
         "height": 780,
         "minWidth": 460,
@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' http://tauri.localhost https://tauri.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; media-src 'self' http://aazmedia.localhost https://aazmedia.localhost aazmedia: http://127.0.0.1:* blob: data:; connect-src 'self' http://aazmedia.localhost https://aazmedia.localhost http://127.0.0.1:* http://ipc.localhost ipc:; frame-src 'self' http://tauri.localhost https://tauri.localhost; object-src 'none'; base-uri 'self'; form-action 'none'"
+      "csp": "default-src 'self' http://tauri.localhost https://tauri.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; media-src 'self' http://hamzamedia.localhost https://hamzamedia.localhost hamzamedia: blob: data:; connect-src https://lrclib.net 'self' http://hamzamedia.localhost https://hamzamedia.localhost http://ipc.localhost ipc:; frame-src 'self' http://tauri.localhost https://tauri.localhost; object-src 'none'; base-uri 'self'; form-action 'none'"
     }
   },
   "bundle": {
@@ -45,52 +45,17 @@
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "installerHooks": "windows/hooks.nsh",
-        "installMode": "currentUser",
+        "installMode": "both",
         "languages": [
           "English",
           "Arabic"
         ],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/hooks.nsh"
       }
     },
-    "fileAssociations": [
-      {
-        "ext": [
-          "mp3",
-          "flac",
-          "wav",
-          "m4a",
-          "ogg",
-          "opus",
-          "aac",
-          "wma"
-        ],
-        "name": "Hamza Audio File",
-        "description": "ملف صوت همزة"
-      },
-      {
-        "ext": [
-          "mp4",
-          "webm",
-          "mkv",
-          "mov",
-          "m4v",
-          "avi"
-        ],
-        "name": "Hamza Video File",
-        "description": "ملف فيديو همزة"
-      },
-      {
-        "ext": [
-          "xspf",
-          "m3u8",
-          "m3u",
-          "pls"
-        ],
-        "name": "Hamza Playlist",
-        "description": "قائمة تشغيل همزة"
-      }
-    ]
-  }
+    "resources": {},
+    "publisher": "Ahmed Zoraa"
+  },
+  "mainBinaryName": "Hamza"
 }
