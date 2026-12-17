@@ -1,0 +1,30 @@
+name: Resolve Windows Player dependencies
+on:
+  push:
+    branches: [build/player-locks]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Resolve manifests for the Windows package
+        working-directory: desktop
+        run: |
+          node scripts/prepare-ci.cjs
+          git apply --no-index --include=src-tauri/Cargo.toml studio/windows.patch
+          sed -i 's/aaz-player/hamza-player/g;s/aaz_player_lib/hamza_player_lib/g;s/^version = "2.0.0"/version = "2.0.1"/' src-tauri/Cargo.toml
+          grep tray-icon src-tauri/Cargo.toml
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          npm pkg set name=hamza-player version=2.0.1
+          npm install --save-dev --save-exact --ignore-scripts --package-lock-only --no-audit --no-fund @tauri-apps/cli@2 @fontsource/ibm-plex-sans-arabic @fontsource/el-messiri @fontsource/alexandria @fontsource/readex-pro @fontsource/noto-naskh-arabic playwright-core@1.51.1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: manifests
+          path: |
+            desktop/package*.json
+            desktop/src-tauri/Cargo.lock
