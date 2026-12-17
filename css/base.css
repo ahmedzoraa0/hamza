@@ -1,3 +1,8 @@
+:root {
+  --layer-overlay: 10020;
+  --layer-picker: 10100;
+  --layer-video-dialog: 10200;
+}
     /* =========================================================================
        Hamza Design Tokens — Foliage Green Dark & Light Themes
        ========================================================================= */
@@ -35,7 +40,7 @@
       --danger-text: #f4bebe;
 
       --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-      --font-ar: 'Cairo', 'Segoe UI', 'Tahoma', system-ui, sans-serif;
+      --font-ar: 'El Messiri', 'Cairo', 'Segoe UI', 'Tahoma', system-ui, sans-serif;
       --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
 
       --radius-panel: 10px;

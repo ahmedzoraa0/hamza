@@ -23,10 +23,10 @@ const server=require('node:http').createServer((req,res)=>{
         inspect:()=>({active:getCurrentTrack()?.name, tracks:state.allTracks.map(t=>t.name),saved:StateStore.loadSavedPlaylists().map(p=>p.nativeFilePaths)}),
         flush:()=>persistPlaybackState(),
         mini:active=>phase3.applyMiniPlayerVisuals(active,false),
-        full:active=>{state.electronFsFallback=active;el.mediaStage.classList.toggle('is-pseudo-fullscreen',active);onFullscreenChange()}
+        full:active=>{state.windowFullscreen=active;el.mediaStage.classList.toggle('is-pseudo-fullscreen',active);onFullscreenChange()}
       };
       window.playerUITestOpen=rows=>{
-        const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
+        const {tracks,subMap}=buildTracksFromDesktopEntries(rows,{preserveOrder:true});
         state.videoDisplayMode='audio';
         return applyLoadedTracks(tracks,subMap,'fixtures','input',{autoPlay:true,restoreSavedPosition:false})
       };

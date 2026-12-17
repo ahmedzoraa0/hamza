@@ -56,6 +56,8 @@ foreach ($mode in 'CurrentUser','AllUsers','CurrentUser') {
         if ($links.Count -ne 1) { throw "Missing or duplicate shortcut in $folder" }
         Test-Launch $links[0].FullName
     }
+    $mp3 = (Resolve-Path 'samples/Hamza audio check.mp3').Path
+    Test-Launch $target ('"'+$mp3+'"')
     if (Test-Path samples/sample.mp4) { Test-Launch $target ('"'+(Resolve-Path samples/sample.mp4).Path+'"') }
     Invoke-Setup $entry.UninstallString.Trim('"') "/S /$mode"
     if ((Test-Path $target) -or (Test-Path $key) -or (Test-Path $cap) -or (Test-Path "$hive\Software\Classes\HamzaPlayer.Media")) { throw "Uninstall left files or registrations for $mode" }

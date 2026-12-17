@@ -2498,7 +2498,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(!motionSource.includes('host.hidden'), 'turning Motion off must freeze the world, never remove the theme artwork');
     assert.ok(motionSource.includes('enabled && !reduced'), 'only the particles are dropped when Motion is off');
     assert.ok(stylesCss.includes('var(--bg-surface-elevated) 88%, transparent'), 'fullscreen toolbar must use active theme surface tokens');
-    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('hamza-fullscreen-state')") && appSource.includes('(state.electronFsFallback ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
+    assert.ok(appSource.includes('syncLyricsFullscreenPlacement') && appSource.includes("new Event('hamza-fullscreen-state')") && appSource.includes('(state.windowFullscreen ? el.mediaStage : null)'), 'lyrics controls must follow DOM and pseudo fullscreen changes');
   });
 
   await runTest('Theme catalog: retired skins migrate to the closest current world', async () => {
@@ -2532,7 +2532,8 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.deepEqual([...motion.THEME_WORLDS].sort(), ids, 'every catalog theme must have a hand-built scene');
     assert.ok(motionSource.includes('root.dataset.world'), 'the world must mount inside the media stage');
     assert.ok(appSource.includes("mount:document.querySelector('.media-stage')"), 'the player must hand the media stage to the world');
-    assert.ok(appSource.includes('onLevel:') && appSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
+    const mixerSource = fs.readFileSync(path.join(ROOT, 'js/app/mixer.js'), 'utf8');
+    assert.ok(mixerSource.includes('onLevel:') && mixerSource.includes("root.style.setProperty('--audio-bass'"), 'audio level must drive the world');
     assert.ok(fs.readFileSync(path.join(ROOT, 'js/modules/visualizer.js'), 'utf8').includes('onLevel({'), 'the visualizer must publish its level');
     assert.ok(html.includes('./css/materials.css'));
     assert.ok(scenesSource.includes('fill="none"'));

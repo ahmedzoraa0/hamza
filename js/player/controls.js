@@ -53,6 +53,12 @@ export function controls({api,button,tr}){
   const hud=$('fsBottomHud'),frame=$('videoFrame'),tools=$('videoToolbar');
   const mini=document.querySelector('.mini-hud-bottom');
   const video=$('mediaEngine');
+  if (!dock?.querySelector('.dock-right .volume-group') || !hud?.querySelector('.fs-hud-right .fs-volume-video') ||
+      !mini?.querySelector('.mini-hud-transport') || !mini.querySelector('.mini-hud-controls-row') ||
+      !frame || !tools || !video) {
+    console.error('Transport layout could not be initialized');
+    return;
+  }
   const lyrics=button(hud.querySelector('.fs-hud-right'),'♫',()=>$('lyricsToggleBtn').click(),'video-tool-btn playerUIHidden');
   lyrics.id='fsLyricsBtn';
   const expand=button(mini.querySelector('.mini-hud-transport'),'•••',()=>{
@@ -64,7 +70,7 @@ export function controls({api,button,tr}){
   const home = document.createComment('Player dock');
   dock.before(home);
   function move(){
-    const full=!!(document.fullscreenElement||document.webkitFullscreenElement||api.state.electronFsFallback);
+    const full=!!(document.fullscreenElement||document.webkitFullscreenElement||api.state.windowFullscreen);
     const small=root.classList.contains('is-mini-player');
     const audioFull = full && frame.hidden && !small;
     if (audioFull && dock.parentElement !== $('mediaStage')) $('mediaStage').append(dock);

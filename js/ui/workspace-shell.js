@@ -37,7 +37,7 @@ export function initWorkspaceShell() {
   const winCloseBtn = document.getElementById('winCloseBtn');
   const tabFramesHost = document.getElementById('tabFramesHost');
   const shellDesktop =
-    window.hamzaDesktop && window.hamzaDesktop.isElectron ? window.hamzaDesktop : null;
+    window.hamzaDesktop && window.hamzaDesktop.isTauri ? window.hamzaDesktop : null;
 
   const storageManager = createStorageManager();
   const windowLayout = createWindowLayoutManager({
@@ -1095,7 +1095,8 @@ export function initWorkspaceShell() {
       }, 80);
     });
 
-    window.addEventListener('beforeunload', () => {
+    // Capture while the bridge is still alive. Close commands also await a final save.
+    window.addEventListener('blur', () => {
       windowLayout.captureAndSaveCurrentGeometry().catch(error => report('window.geometry', error));
     });
 

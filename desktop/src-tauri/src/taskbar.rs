@@ -14,6 +14,8 @@ pub struct TaskbarMediaState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IconGlyph {
     Prev,
+    Back,
+    Forward,
     Play,
     Pause,
     Next,
@@ -103,6 +105,17 @@ pub fn render_glyph_bgra(glyph: IconGlyph) -> Vec<u8> {
                 }
             }
         }
+        IconGlyph::Back | IconGlyph::Forward => {
+            for y in 6..=17 {
+                let span = 5 - (y as isize - 11).abs().min((y as isize - 12).abs());
+                for edge in [4usize, 13] {
+                    for x in edge..=edge + span as usize * 6 / 5 {
+                        let x = if glyph == IconGlyph::Back { 23 - x } else { x };
+                        set_px(x, y, fg_b, fg_g, fg_r, fg_a);
+                    }
+                }
+            }
+        }
         IconGlyph::Prev => {
             // Left vertical bar (x: 5..=7) + left-pointing triangle (x: 9..=18)
             for y in 6..=17 {
@@ -180,6 +193,8 @@ mod imp {
     }
 
     struct IconSet {
+        back: OwnedIcon,
+        forward: OwnedIcon,
         prev: OwnedIcon,
         play: OwnedIcon,
         pause: OwnedIcon,
@@ -260,6 +275,8 @@ mod imp {
 
     fn build_icon_set() -> Option<IconSet> {
         Some(IconSet {
+            back: create_hicon(IconGlyph::Back)?,
+            forward: create_hicon(IconGlyph::Forward)?,
             prev: create_hicon(IconGlyph::Prev)?,
             play: create_hicon(IconGlyph::Play)?,
             pause: create_hicon(IconGlyph::Pause)?,
@@ -306,7 +323,7 @@ mod imp {
                 dwMask: mask,
                 iId: BTN_SEEK_BACK,
                 iBitmap: 0,
-                hIcon: ctx.icons.prev.0,
+                hIcon: ctx.icons.back.0,
                 szTip: encode_utf16_tooltip(back_tip),
                 dwFlags: if ctx.state.has_media {
                     THBF_ENABLED
@@ -326,7 +343,7 @@ mod imp {
                 dwMask: mask,
                 iId: BTN_SEEK_FORWARD,
                 iBitmap: 0,
-                hIcon: ctx.icons.next.0,
+                hIcon: ctx.icons.forward.0,
                 szTip: encode_utf16_tooltip(forward_tip),
                 dwFlags: if ctx.state.has_media {
                     THBF_ENABLED

@@ -14,4 +14,4 @@ Choose Current User for a personal installation or All Users for Program Files. 
 
 ## Updates
 
-The Windows workflow is the only stable publisher. Manual publication requires main, a matching numeric tag and changelog section, and both signing and publishing enabled. The signing key remains in GitHub Actions. Only the public verification key is embedded in the app. Local packages without that key cannot install updates. The update service verifies the digest, Minisign signature and signed version, installer name and SHA-256 before launch.
+The Windows workflow is the only stable publisher. Manual publication requires main, a matching numeric tag and changelog section, and both signing and publishing enabled. The signing key remains in GitHub Actions. Only the public verification key is embedded in the app. A deliberate main commit titled `Release Hamza Player X.Y.Z` also requests publication when the version matches. Local packages without that key cannot install updates. The update service verifies the digest, Minisign signature and signed version, installer name and SHA-256 before launch.

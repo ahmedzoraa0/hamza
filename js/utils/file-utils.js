@@ -50,7 +50,9 @@ export function classifyFile(file) {
 }
 
 export function normalizeFsPath(p) {
-  return String(p || '').replace(/\\/g, '/').toLowerCase();
+  const value = String(p || '');
+  if (/^(?:\/(?!\/)|content:\/\/)/i.test(value)) return value;
+  return value.replace(/\\/g, '/').toLowerCase();
 }
 
 export function escapeXml(str) {

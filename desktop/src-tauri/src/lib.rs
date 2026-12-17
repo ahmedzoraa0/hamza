@@ -38,7 +38,7 @@ static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 const MAX_UPDATE_DOWNLOAD_BYTES: u64 = 150 * 1024 * 1024; // 150 MB hard cap
 const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 16 MB max subtitle/playlist text file
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 512 * 1024; // 512 KiB of embedded artwork
 const MAX_DLNA_XML_BYTES: u64 = 256 * 1024; // 256 KB max UPnP XML description
 const MAX_CAST_CONCURRENT_CONNECTIONS: usize = 8;
 const MAX_SSDP_LOCATIONS: usize = 32;
@@ -1821,7 +1821,9 @@ fn hamza_get_app_version(app: AppHandle) -> String {
 
 #[tauri::command]
 fn hamza_get_launch_files(state: State<'_, AppState>) -> Vec<String> {
-    let mut guard = state.launch_files.lock().unwrap();
+    let Ok(mut guard) = state.launch_files.lock() else {
+        return Vec::new();
+    };
     std::mem::take(&mut *guard)
 }
 
@@ -2769,7 +2771,12 @@ async fn hamza_save_snapshot(_data_base64: String, _suggested_name: String) -> S
 
 #[tauri::command]
 async fn hamza_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    if let Some(cached) = state.cached_fonts.lock().unwrap().clone() {
+    if let Some(cached) = state
+        .cached_fonts
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+    {
         return Ok(cached);
     }
 
@@ -2854,7 +2861,7 @@ async fn hamza_list_system_fonts(state: State<'_, AppState>) -> Result<Vec<Strin
     .unwrap_or_default();
 
     if !fonts.is_empty() {
-        *state.cached_fonts.lock().unwrap() = Some(fonts.clone());
+        *state.cached_fonts.lock().map_err(|e| e.to_string())? = Some(fonts.clone());
     }
     Ok(fonts)
 }
@@ -4899,50 +4906,7 @@ pub fn run() {
         .register_uri_scheme_protocol("hamzamedia", |ctx, req| {
             handle_hamzamedia_protocol(ctx.app_handle(), req)
         })
-        .invoke_handler(tauri::generate_handler![
-            player::player_chunk,
-            player::player_retire,
-            player::player_cancel,
-            player::player_privacy,
-            player::player_save_access,
-            player::player_hide,
-            player::player_media,
-            hamza_get_app_version,
-            hamza_get_platform_info,
-            hamza_get_launch_files,
-            hamza_new_window,
-            hamza_select_folder,
-            hamza_select_files,
-            hamza_read_folder,
-            hamza_read_text_file,
-            hamza_get_embedded_artwork,
-            hamza_get_embedded_lyrics,
-            hamza_find_nearby_subtitle,
-            hamza_inspect_paths,
-            hamza_set_always_on_top,
-            hamza_set_fullscreen,
-            hamza_is_fullscreen,
-            hamza_win_minimize,
-            hamza_win_toggle_maximize,
-            hamza_win_is_maximized,
-            hamza_win_close,
-            hamza_win_start_drag,
-            hamza_get_window_geometry,
-            hamza_apply_window_geometry,
-            hamza_set_mini_mode,
-            hamza_taskbar_update_state,
-            hamza_save_snapshot,
-            hamza_list_system_fonts,
-            hamza_check_updates,
-            hamza_download_update,
-            hamza_install_update,
-            hamza_cast_start_server,
-            hamza_cast_stop_server,
-            hamza_cast_discover_devices,
-            hamza_cast_to_dlna,
-            hamza_cast_dlna_control,
-            hamza_cast_open_windows_cast
-        ])
+        .invoke_handler(player_ipc)
         .build(tauri::generate_context!())
         .expect("error while building Hamza");
 
@@ -5663,4 +5627,62 @@ mod tests {
 
 fn system_tool(name: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(name)
+}
+
+fn player_ipc(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    let webview = invoke.message.webview();
+    let label = webview.label();
+    if label != "main"
+        && !label
+            .strip_prefix("win_")
+            .is_some_and(|id| id.parse::<u64>().is_ok())
+    {
+        invoke.resolver.reject("Unknown player window");
+        return true;
+    }
+    let dispatch: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        player::player_chunk,
+        player::player_retire,
+        player::player_cancel,
+        player::player_privacy,
+        player::player_save_access,
+        player::player_hide,
+        player::player_media,
+        hamza_get_app_version,
+        hamza_get_platform_info,
+        hamza_get_launch_files,
+        hamza_new_window,
+        hamza_select_folder,
+        hamza_select_files,
+        hamza_read_folder,
+        hamza_read_text_file,
+        hamza_get_embedded_artwork,
+        hamza_get_embedded_lyrics,
+        hamza_find_nearby_subtitle,
+        hamza_inspect_paths,
+        hamza_set_always_on_top,
+        hamza_set_fullscreen,
+        hamza_is_fullscreen,
+        hamza_win_minimize,
+        hamza_win_toggle_maximize,
+        hamza_win_is_maximized,
+        hamza_win_close,
+        hamza_win_start_drag,
+        hamza_get_window_geometry,
+        hamza_apply_window_geometry,
+        hamza_set_mini_mode,
+        hamza_taskbar_update_state,
+        hamza_save_snapshot,
+        hamza_list_system_fonts,
+        hamza_check_updates,
+        hamza_download_update,
+        hamza_install_update,
+        hamza_cast_start_server,
+        hamza_cast_stop_server,
+        hamza_cast_discover_devices,
+        hamza_cast_to_dlna,
+        hamza_cast_dlna_control,
+        hamza_cast_open_windows_cast
+    ];
+    dispatch(invoke)
 }

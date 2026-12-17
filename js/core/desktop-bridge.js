@@ -274,7 +274,6 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
   };
 
   const bridge = {
-    isElectron: true, // Legacy compatibility flag used across existing modules
     isTauri: true,
     isAndroid,
     isDesktop: !isAndroid,
@@ -509,7 +508,7 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
     },
     onOpenExternal: (callback) => {
       if (isAndroid) {
-        listenAndroidEvent('open-external', callback);
+        return listenAndroidEvent('open-external', callback);
       }
       return listenWindow('hamza:open-external', callback);
     },

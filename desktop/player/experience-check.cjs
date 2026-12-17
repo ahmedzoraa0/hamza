@@ -28,7 +28,7 @@ exports.verifyMenus=async(page,ui,thumbnail)=>{
     const result=await settings.evaluate((modal,key)=>{
       const menu=document.querySelector('#menuBar [data-i18n="menu'+key+'"]').nextElementSibling;
       const expected=[...menu.querySelectorAll('.menu-action:not(.menu-sub-trigger)')].filter(e=>!e.hidden&&e.dataset.cmd!=='open-settings')
-        .map(e=>e.dataset.cmd||e.dataset.playerUI||e.id||Object.entries(e.dataset).map(([k,v])=>k+'='+v).join());
+        .map(e=>e.dataset.cmd||e.dataset.playerUi||e.id||Object.entries(e.dataset).map(([k,v])=>k+'='+v).join());
       const actual=[...modal.querySelectorAll('.prefsPanel:not([hidden]) [data-uses]')].map(e=>e.dataset.uses);
       return {count:expected.length,missing:expected.filter(k=>!actual.includes(k)),duplicate:actual.filter((k,i)=>actual.indexOf(k)!==i)};
     },key);
@@ -96,7 +96,7 @@ exports.edges=async(page,ui,thumbnail)=>{
   assert.equal(await ambient.isVisible(),false);
   assert.deepEqual((await measure()).w,top.w);
   await ui.locator('#menuBar [data-i18n=menuVideo]').click();
-  await ui.locator('#menuBar [data-playerUI="Ambient video edges"]').click();
+  await ui.locator('#menuBar [data-player-ui="Ambient video edges"]').click();
   await ambient.waitFor({state:'visible',timeout:2500});
   await page.setViewportSize({width:1340,height:610});
   await page.waitForTimeout(200);

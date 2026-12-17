@@ -20,7 +20,7 @@ export function menuCommands({api,node,button,tr,panel,key,extra,close}){
   const children=[];
   const direct=[];
   function item(source,list){
-    const cmd=source.dataset.cmd||source.dataset.playerUI||source.id;
+    const cmd=source.dataset.cmd||source.dataset.playerUi||source.id;
     if(source.hidden||cmd==='open-settings')return;
     const name=cmd||Object.entries(source.dataset).map(([k,v])=>k+'='+v).join();
     if(existing[cmd]){

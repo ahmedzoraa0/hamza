@@ -16,7 +16,8 @@ public class HamzaWindow {
 }
 '@
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
-$app = Start-Process -FilePath $binary.FullName -PassThru
+$song = (Resolve-Path 'samples/Hamza audio check.mp3').Path
+$app = Start-Process -FilePath $binary.FullName -ArgumentList ('"'+$song+'"') -PassThru
 try {
   $until = (Get-Date).AddSeconds(25)
   $control = $null
@@ -37,11 +38,19 @@ try {
   if (-not $control) {
     throw 'Minimize to Tray control missing'
   }
+  $until = (Get-Date).AddSeconds(18)
+  do {
+    Start-Sleep -Milliseconds 350
+    $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    $loaded = $items | Where-Object { $_.Current.Name -like '*Hamza audio check*' } | Select-Object -First 1
+  } until ($loaded -or (Get-Date) -gt $until)
+  if (!$loaded) { throw 'The MP3 launch argument did not reach the visible player' }
+  Write-Host 'Verified audio filename in the running WebView2 player'
   $click = $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
   $click.Invoke()
   Start-Sleep -Seconds 2
   if ($app.HasExited -or [HamzaWindow]::IsWindowVisible($window)) { throw 'Minimize to Tray failed to hide the live app' }
-  $second = Start-Process -FilePath $binary.FullName -PassThru
+  $second = Start-Process -FilePath $binary.FullName -ArgumentList ('"'+(Resolve-Path samples/sample.mp4).Path+'"') -PassThru
   $null = $second.WaitForExit(6000)
   Start-Sleep -Seconds 1
   if ($app.HasExited -or -not [HamzaWindow]::IsWindowVisible($window)) { throw 'Second launch did not restore the window' }

@@ -1,4 +1,7 @@
-import { escapeXml, formatTime, formatBytes } from '../utils/format.js';
+import { createMixer } from './mixer.js';
+import { createHandleStore } from './handles.js';
+import { playerElements } from './elements.js';
+import { formatTime, formatBytes } from '../utils/format.js';
 import { I18N } from './messages.js';
 /**
  * Hamza Core Tab Player Application Module.
@@ -29,7 +32,7 @@ import { selectBestSubtitleCandidate } from '../modules/subtitle-matcher.js';
 import {
   shiftWebVtt,
 } from '../utils/time-utils.js';
-import { appendQueryParam } from '../utils/file-utils.js';
+import { appendQueryParam, escapeXml, stripExtension } from '../utils/file-utils.js';
 import { createMediaEngine } from '../core/media-engine.js';
 import { computeSurfacePlacement } from '../core/native-video-rect.js';
 import { mediaRefFromTrack } from '../modules/media-ref.js';
@@ -41,7 +44,6 @@ import {
   videoZoomLabel,
 } from '../modules/video-zoom.js';
 import {
-  createVisualizer,
   sanitizeVizMode,
   sanitizeVizPrefs,
   VIZ_MODES,
@@ -72,7 +74,6 @@ import {
 } from '../modules/speed-boost.js';
 import {
   clampVolume,
-  makeOverdriveCurve,
   resolveVolumeStages,
   MAX_VOLUME,
 } from '../modules/volume-overdrive.js';
@@ -93,18 +94,15 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         document.documentElement.classList.add('in-tab-frame');
       }
       const SUBTITLE_STYLE_KEY = 'hamza_subtitle_style_v1';
-      const IDB_NAME = 'HamzaMediaPlayerDB';
-      const IDB_VERSION = 1;
-      const IDB_STORE = 'handles';
       const IDB_LAST_DIR_KEY = 'lastDirectoryHandle';
       const AUTOSAVE_INTERVAL_MS = 2000; let checkpointWarned=false;
       const SKIP_SECONDS = 5;
       const FULLSCREEN_IDLE_MS = 2000;
 
       const desktopBridge =
-        (window.hamzaDesktop && window.hamzaDesktop.isElectron)
+        (window.hamzaDesktop && window.hamzaDesktop.isTauri)
           ? window.hamzaDesktop
-          : (IS_TAB_FRAME && window.parent.hamzaDesktop && window.parent.hamzaDesktop.isElectron
+          : (IS_TAB_FRAME && window.parent.hamzaDesktop && window.parent.hamzaDesktop.isTauri
             ? window.parent.hamzaDesktop
             : null);
 
@@ -142,7 +140,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       const MAX_KEYBOARD_PLAYBACK_RATE = 100;
       const NATIVE_MAX_PLAYBACK_RATE = 16;
       const HOLD_BOOST_DELAY_MS = 260;
-      const EQ_FREQUENCIES = [60, 230, 910, 3600, 14000];
       const EQ_PRESETS = {
         flat:     [0, 0, 0, 0, 0],
         bass:     [6, 4, 0, -1, 1],
@@ -157,271 +154,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       /* =======================================================================
          2. DOM References
          ======================================================================= */
-      const el = {
-        shell: document.getElementById('appShell'),
-        workspace: document.querySelector('.workspace'),
-        sidebarResizer: document.getElementById('sidebarResizer'),
-        sidebarPane: document.getElementById('sidebarPane'),
-        media: document.getElementById('mediaEngine'),
-        mobileBottomNav: document.getElementById('mobileBottomNav'),
-        mobileNavBtns: document.querySelectorAll('[data-mobile-nav]'),
-        mobileMiniNowBar: document.getElementById('mobileMiniNowBar'),
-        mobileMiniOpenPlayerBtn: document.getElementById('mobileMiniOpenPlayerBtn'),
-        mobileMiniTitle: document.getElementById('mobileMiniTitle'),
-        mobileMiniSub: document.getElementById('mobileMiniSub'),
-        mobileMiniPlayBtn: document.getElementById('mobileMiniPlayBtn'),
-        mobileMiniPlayIcon: document.getElementById('mobileMiniPlayIcon'),
-        mobileMiniPauseIcon: document.getElementById('mobileMiniPauseIcon'),
-        mobileMiniNextBtn: document.getElementById('mobileMiniNextBtn'),
-
-        menuBar: document.getElementById('menuBar'),
-        menuOverflow: document.getElementById('menuOverflow'),
-        contextMenu: document.getElementById('hamzaContextMenu'),
-        menuPinItem: document.getElementById('menuPinItem'),
-        menuVersionLabel: document.getElementById('menuVersionLabel'),
-        langToggleBtn: document.getElementById('langToggleBtn'),
-        themeToggleBtn: document.getElementById('themeToggleBtn'),
-        themeSunIcon: document.getElementById('themeSunIcon'),
-        themeMoonIcon: document.getElementById('themeMoonIcon'),
-        themeGalleryModal: document.getElementById('themeGalleryModal'),
-        closeThemeGalleryBtn: document.getElementById('closeThemeGalleryBtn'),
-        themeGalleryDarkBtn: document.getElementById('themeGalleryDarkBtn'),
-        themeGalleryLightBtn: document.getElementById('themeGalleryLightBtn'),
-        themeGalleryGrid: document.getElementById('themeGalleryGrid'),
-        themeMotionToggleBtn: document.getElementById('themeMotionToggleBtn'),
-        setActiveSkinName: document.getElementById('setActiveSkinName'),
-        pinWindowBtn: document.getElementById('pinWindowBtn'),
-        openFolderBtn: document.getElementById('openFolderBtn'),
-        openFilesBtn: document.getElementById('openFilesBtn'),
-        toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
-
-        dirInput: document.getElementById('dirInput'),
-        filesInput: document.getElementById('filesInput'),
-        subtitleInput: document.getElementById('subtitleInput'),
-        playlistImportInput: document.getElementById('playlistImportInput'),
-
-        updateBanner: document.getElementById('updateBanner'),
-        updateBannerText: document.getElementById('updateBannerText'),
-        updateProgressTrack: document.getElementById('updateProgressTrack'),
-        updateProgressFill: document.getElementById('updateProgressFill'),
-        updateActionBtn: document.getElementById('updateActionBtn'),
-        dismissUpdateBtn: document.getElementById('dismissUpdateBtn'),
-
-        resumeBanner: document.getElementById('resumeBanner'),
-        resumeTrackLabel: document.getElementById('resumeTrackLabel'),
-        resumeDetailLabel: document.getElementById('resumeDetailLabel'),
-        resumeSessionBtn: document.getElementById('resumeSessionBtn'),
-        dismissResumeBtn: document.getElementById('dismissResumeBtn'),
-
-        statusNotice: document.getElementById('statusNotice'),
-        statusNoticeText: document.getElementById('statusNoticeText'),
-        noticeUndoBtn: document.getElementById('noticeUndoBtn'),
-        closeNoticeBtn: document.getElementById('closeNoticeBtn'),
-
-        mediaStage: document.getElementById('mediaStage'),
-        videoFrame: document.getElementById('videoFrame'),
-        videoViewportStage: document.getElementById('videoViewportStage'),
-        videoZoomChip: document.getElementById('videoZoomChip'),
-        videoSnapshotFlash: document.getElementById('videoSnapshotFlash'),
-        speedBoostBadge: document.getElementById('speedBoostBadge'),
-        speedBoostText: document.getElementById('speedBoostText'),
-        subtitleOverlay: document.getElementById('subtitleOverlay'),
-        subtitleCueStack: document.getElementById('subtitleCueStack'),
-        videoToolbar: document.getElementById('videoToolbar'),
-        prevFrameBtn: document.getElementById('prevFrameBtn'),
-        nextFrameBtn: document.getElementById('nextFrameBtn'),
-        snapshotBtn: document.getElementById('snapshotBtn'),
-        audioOnlyViewBtn: document.getElementById('audioOnlyViewBtn'),
-        subtitleBtn: document.getElementById('subtitleBtn'),
-        rotateVideoBtn: document.getElementById('rotateVideoBtn'),
-        orientLockBtn: document.getElementById('orientLockBtn'),
-        orientUnlockedIcon: document.getElementById('orientUnlockedIcon'),
-        orientLockedIcon: document.getElementById('orientLockedIcon'),
-        videoCastBtn: document.getElementById('videoCastBtn'),
-        pipBtn: document.getElementById('pipBtn'),
-
-        subtitleModal: document.getElementById('subtitleModal'),
-        closeSubtitleModalBtn: document.getElementById('closeSubtitleModalBtn'),
-        subPreviewBox: document.getElementById('subPreviewBox'),
-        subLoadSysFontsBtn: document.getElementById('subLoadSysFontsBtn'),
-        subFontSearchInput: document.getElementById('subFontSearchInput'),
-        subFontCountLabel: document.getElementById('subFontCountLabel'),
-        subFontList: document.getElementById('subFontList'),
-        subFontSizeRange: document.getElementById('subFontSizeRange'),
-        subFontSizeVal: document.getElementById('subFontSizeVal'),
-        subFontWeightSelect: document.getElementById('subFontWeightSelect'),
-        subItalicBtn: document.getElementById('subItalicBtn'),
-        subTextColorInput: document.getElementById('subTextColorInput'),
-        subTextColorVal: document.getElementById('subTextColorVal'),
-        subSwatches: Array.from(document.querySelectorAll('[data-sub-swatch]')),
-        subOutlineColorInput: document.getElementById('subOutlineColorInput'),
-        subOutlineWidthRange: document.getElementById('subOutlineWidthRange'),
-        subOutlineVal: document.getElementById('subOutlineVal'),
-        subBgColorInput: document.getElementById('subBgColorInput'),
-        subBgOpacityRange: document.getElementById('subBgOpacityRange'),
-        subBgOpacityVal: document.getElementById('subBgOpacityVal'),
-        subBorderColorInput: document.getElementById('subBorderColorInput'),
-        subBorderWidthRange: document.getElementById('subBorderWidthRange'),
-        subBorderVal: document.getElementById('subBorderVal'),
-        subRadiusRange: document.getElementById('subRadiusRange'),
-        subRadiusVal: document.getElementById('subRadiusVal'),
-        subShadowRange: document.getElementById('subShadowRange'),
-        subShadowVal: document.getElementById('subShadowVal'),
-        subPositionRange: document.getElementById('subPositionRange'),
-        subPositionVal: document.getElementById('subPositionVal'),
-        subOffsetBtns: Array.from(document.querySelectorAll('[data-sub-offset]')),
-        subOffsetReadout: document.getElementById('subOffsetReadout'),
-        subOffsetResetBtn: document.getElementById('subOffsetResetBtn'),
-        subResetBtn: document.getElementById('subResetBtn'),
-        subDoneBtn: document.getElementById('subDoneBtn'),
-
-        fsSeekBar: document.getElementById('fsSeekBar'),
-        fsPlayBtn: document.getElementById('fsPlayBtn'),
-        fsPlayIcon: document.getElementById('fsPlayIcon'),
-        fsPauseIcon: document.getElementById('fsPauseIcon'),
-        fsPrevFrameBtn: document.getElementById('fsPrevFrameBtn'),
-        fsNextFrameBtn: document.getElementById('fsNextFrameBtn'),
-        fsSnapshotBtn: document.getElementById('fsSnapshotBtn'),
-        fsOrientLockBtn: document.getElementById('fsOrientLockBtn'),
-        fsOrientUnlockedIcon: document.getElementById('fsOrientUnlockedIcon'),
-        fsOrientLockedIcon: document.getElementById('fsOrientLockedIcon'),
-        fsTimeLabel: document.getElementById('fsTimeLabel'),
-        fsTitleLabel: document.getElementById('fsTitleLabel'),
-        fsExitBtn: document.getElementById('fsExitBtn'),
-
-        audioStage: document.getElementById('audioStage'),
-        audioExitFsBtn: document.getElementById('audioExitFsBtn'),
-        nowPlayingKicker: document.getElementById('nowPlayingKicker'),
-        trackTitle: document.getElementById('trackTitle'),
-        trackSubpath: document.getElementById('trackSubpath'),
-        showVideoBtn: document.getElementById('showVideoBtn'),
-        mobileStageCta: document.getElementById('mobileStageCta'),
-        mobileStageOpenFilesBtn: document.getElementById('mobileStageOpenFilesBtn'),
-        mobileStageOpenLibBtn: document.getElementById('mobileStageOpenLibBtn'),
-        visualizerCanvas: document.getElementById('visualizerCanvas'),
-        vizModeBtns: Array.from(document.querySelectorAll('.viz-mode-btn')),
-        vizPickerBtn: document.getElementById('vizPickerBtn'),
-        vizPickerLabel: document.getElementById('vizPickerLabel'),
-        vizPopover: document.getElementById('vizPopover'),
-        vizPaletteBtns: Array.from(document.querySelectorAll('.viz-palette-btn')),
-        vizSensitivity: document.getElementById('vizSensitivity'),
-        vizLogoToggle: document.getElementById('vizLogoToggle'),
-
-        eqDrawer: document.getElementById('eqDrawer'),
-        eqToggleBtn: document.getElementById('eqToggleBtn'),
-        eqPresetBtns: Array.from(document.querySelectorAll('.eq-preset-btn')),
-        eqResetBtn: document.getElementById('eqResetBtn'),
-        eqBandSliders: Array.from(document.querySelectorAll('.eq-band-slider[data-band]')),
-        eqBandVals: Array.from(document.querySelectorAll('.eq-band-val[data-val-idx]')),
-        preampSlider: document.getElementById('preampSlider'),
-        preampVal: document.getElementById('preampVal'),
-
-        bookmarksStrip: document.getElementById('bookmarksStrip'),
-
-        // Sidebar tabs & panels
-        tabQueueBtn: document.getElementById('tabQueueBtn'),
-        tabSavedBtn: document.getElementById('tabSavedBtn'),
-        tabLibraryBtn: document.getElementById('tabLibraryBtn'),
-        panelLibrary: document.getElementById('panelLibrary'),
-        queueTabCount: document.getElementById('queueTabCount'),
-        savedTabCount: document.getElementById('savedTabCount'),
-        panelQueue: document.getElementById('panelQueue'),
-        panelSaved: document.getElementById('panelSaved'),
-
-        playlistTitle: document.getElementById('playlistTitle'),
-        playlistMeta: document.getElementById('playlistMeta'),
-        playlistToolsBtn: document.getElementById('playlistToolsBtn'),
-        playlistToolsMenu: document.getElementById('playlistToolsMenu'),
-        openSavePlBarBtn: document.getElementById('openSavePlBarBtn'),
-        clearQueueBtn: document.getElementById('clearQueueBtn'),
-        savePlBar: document.getElementById('savePlBar'),
-        savePlNameInput: document.getElementById('savePlNameInput'),
-        confirmSavePlBtn: document.getElementById('confirmSavePlBtn'),
-        cancelSavePlBtn: document.getElementById('cancelSavePlBtn'),
-        playlistContextMenu: document.getElementById('playlistContextMenu'),
-        savedPlContextMenu: document.getElementById('savedPlContextMenu'),
-        plCtxPlayNextLbl: document.getElementById('plCtxPlayNextLbl'),
-        plCtxStopAfterLbl: document.getElementById('plCtxStopAfterLbl'),
-        plCtxStarLbl: document.getElementById('plCtxStarLbl'),
-        plCtxWatchedLbl: document.getElementById('plCtxWatchedLbl'),
-
-        modeTabs: Array.from(document.querySelectorAll('.mode-tab')),
-        countAll: document.getElementById('countAll'),
-        countAudio: document.getElementById('countAudio'),
-        countVideo: document.getElementById('countVideo'),
-        countStarred: document.getElementById('countStarred'),
-        searchInput: document.getElementById('searchInput'),
-        sortBtn: document.getElementById('sortBtn'),
-        playlistList: document.getElementById('playlistList'),
-        emptyState: document.getElementById('emptyState'),
-        emptyOpenFolderBtn: document.getElementById('emptyOpenFolderBtn'),
-        emptyOpenFilesBtn: document.getElementById('emptyOpenFilesBtn'),
-
-        savedImportBtn: document.getElementById('savedImportBtn'),
-        savedPlaylistsContainer: document.getElementById('savedPlaylistsContainer'),
-
-        // Bottom Dock
-        seekBar: document.getElementById('seekBar'),
-        abLoopRegion: document.getElementById('abLoopRegion'),
-        bookmarkTicks: document.getElementById('bookmarkTicks'),
-        currentTimeLabel: document.getElementById('currentTimeLabel'),
-        durationLabel: document.getElementById('durationLabel'),
-
-        starCurrentBtn: document.getElementById('starCurrentBtn'),
-        dockNowTitle: document.getElementById('dockNowTitle'),
-        dockNowMeta: document.getElementById('dockNowMeta'),
-
-        shuffleBtn: document.getElementById('shuffleBtn'),
-        abLoopBtn: document.getElementById('abLoopBtn'),
-        prevBtn: document.getElementById('prevBtn'),
-        skipBackBtn: document.getElementById('skipBackBtn'),
-        playPauseBtn: document.getElementById('playPauseBtn'),
-        playIcon: document.getElementById('playIcon'),
-        pauseIcon: document.getElementById('pauseIcon'),
-        skipForwardBtn: document.getElementById('skipForwardBtn'),
-        nextBtn: document.getElementById('nextBtn'),
-        repeatBtn: document.getElementById('repeatBtn'),
-        repeatOneBadge: document.getElementById('repeatOneBadge'),
-
-        sleepBadge: document.getElementById('sleepBadge'),
-        speedCycleBtn: document.getElementById('speedCycleBtn'),
-        addBookmarkBtn: document.getElementById('addBookmarkBtn'),
-        audioOutputBtn: document.getElementById('audioOutputBtn'),
-        audioOutputPopover: document.getElementById('audioOutputPopover'),
-        audioOutputList: document.getElementById('audioOutputList'),
-        audioOutputFooter: document.getElementById('audioOutputFooter'),
-        refreshOutputsBtn: document.getElementById('refreshOutputsBtn'),
-        discoverOutputsBtn: document.getElementById('discoverOutputsBtn'),
-        chooseOutputNativeBtn: document.getElementById('chooseOutputNativeBtn'),
-        muteBtn: document.getElementById('muteBtn'),
-        volHighIcon: document.getElementById('volHighIcon'),
-        volMuteIcon: document.getElementById('volMuteIcon'),
-        volumeSlider: document.getElementById('volumeSlider'),
-        volumeReadout: document.getElementById('volumeReadout'),
-        dockFullscreenBtn: document.getElementById('dockFullscreenBtn'),
-        dockFsEnterIcon: document.getElementById('dockFsEnterIcon'),
-        dockFsExitIcon: document.getElementById('dockFsExitIcon'),
-
-        castModal: document.getElementById('castModal'),
-        closeCastModalBtn: document.getElementById('closeCastModalBtn'),
-        castRemoteBar: document.getElementById('castRemoteBar'),
-        castConnectedName: document.getElementById('castConnectedName'),
-        castConnectedTrack: document.getElementById('castConnectedTrack'),
-        castRemotePlayBtn: document.getElementById('castRemotePlayBtn'),
-        castRemotePauseBtn: document.getElementById('castRemotePauseBtn'),
-        castRemoteStopBtn: document.getElementById('castRemoteStopBtn'),
-        castScanBtn: document.getElementById('castScanBtn'),
-        castDeviceList: document.getElementById('castDeviceList'),
-        castLanToggleBtn: document.getElementById('castLanToggleBtn'),
-        castLanUrlBox: document.getElementById('castLanUrlBox'),
-        castLanUrlText: document.getElementById('castLanUrlText'),
-        castCopyUrlBtn: document.getElementById('castCopyUrlBtn'),
-        castWindowsBtn: document.getElementById('castWindowsBtn'),
-        castBrowserBtn: document.getElementById('castBrowserBtn'),
-
-        shortcutsModal: document.getElementById('shortcutsModal'),
-        closeShortcutsBtn: document.getElementById('closeShortcutsBtn')
-      };
+      const el = playerElements(document);
 
       /* =======================================================================
          3. Application State
@@ -499,7 +232,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         // Fullscreen 2-Second Auto-Hide Timer
         fsIdleTimer: null,
-        electronFsFallback: false,
+        windowFullscreen: false,
 
         // Subtitle Style Player & Timing Sync State
         subtitleStyle: { ...SUBTITLE_STYLE_DEFAULTS },
@@ -890,375 +623,16 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         updateEQUI();
       }, (name, err) => errorHandler.log(name, err));
 
-      const AudioMixer = {
-        ctx: null,
-        source: null,
-        filters: [],
-        preamp: null,
-        overdrive: null,
-        overdriveGainWanted: 1,
-        analyser: null,
-        freqData: null,
-        timeData: null,
-        rafId: null,
-        initialized: false,
-        failed: false,
-        analyserL: null,
-        analyserR: null,
-        freqDataL: null,
-        freqDataR: null,
-        viz: null,
-        connecting: false,
-        unlockListenerBound: false,
-
-        hasActiveDSP() {
-          if (channelsActive(channels.settings)) return true;
-          if (state.preampGain > 1.001) return true;
-          if (Number.isFinite(state.volume) && state.volume > 1) return true;
-          return Array.isArray(state.eqGains) && state.eqGains.some((g) => Math.abs(Number(g) || 0) > 0.05);
-        },
-
-        needsAudioGraph() {
-          if (mediaEngine.isNative()) return false; // the element is silent while native decodes
-          return this.hasActiveDSP() || Boolean(el.audioStage && !el.audioStage.hidden);
-        },
-
-        bindGestureUnlock() {
-          if (this.unlockListenerBound) return;
-          this.unlockListenerBound = true;
-          const unlock = () => {
-            this.unlockListenerBound = false;
-            document.removeEventListener('pointerdown', unlock, true);
-            document.removeEventListener('keydown', unlock, true);
-            if (!this.initialized && this.needsAudioGraph() && !el.media.paused) {
-              this.ensureInit(true);
-            } else if (this.ctx && this.ctx.state === 'suspended') {
-              this.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resumeGesture', err));
-            }
-          };
-          document.addEventListener('pointerdown', unlock, true);
-          document.addEventListener('keydown', unlock, true);
-        },
-
-        ensureInit(force = false) {
-          if (this.failed) return false;
-          if (this.initialized) {
-            if (this.ctx && this.ctx.state === 'suspended') {
-              this.ctx.resume().catch((err) => errorHandler.log('audio.ctx.resume', err));
-            }
-            return true;
-          }
-          // Keep native <video>/<audio> OS default playback untouched until EQ, Preamp, or Audio Visualizer is actually needed!
-          // This prevents WebView2's AudioContext from silencing newly launched files before a channel is manually chosen.
-          if (!force && !this.needsAudioGraph()) {
-            return false;
-          }
-          if (this.connecting) return false;
-
-          try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) {
-              this.failed = true;
-              return false;
-            }
-            const effectiveSink = resolveEffectiveSinkId(state.audioSinkId);
-            if (!this.ctx) {
-              if (effectiveSink) {
-                try {
-                  this.ctx = new AudioCtx({ sinkId: effectiveSink });
-                } catch (err) {
-                  this.ctx = new AudioCtx();
-                  handleAudioSinkFallback('audio.ctx.constructorSinkId', err);
-                }
-              } else {
-                this.ctx = new AudioCtx();
-              }
-            }
-
-            const finalizeGraph = () => {
-              if (this.initialized || this.failed || !this.ctx) return true;
-              try {
-                this.source = this.ctx.createMediaElementSource(el.media);
-
-                this.filters = EQ_FREQUENCIES.map((freq, idx) => {
-                  const filter = this.ctx.createBiquadFilter();
-                  filter.type = idx === 0 ? 'lowshelf' : idx === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking';
-                  filter.frequency.value = freq;
-                  filter.Q.value = 1.05;
-                  filter.gain.value = state.eqGains[idx] || 0;
-                  return filter;
-                });
-
-                this.preamp = this.ctx.createGain();
-                this.preamp.gain.value = state.preampGain || 1;
-
-                // Volume overdrive stage (100%..200%): soft-limited WaveShaper so
-                // amplified peaks can never hard-clip past the tested ceiling.
-                this.overdrive = this.ctx.createWaveShaper();
-                this.overdrive.oversample = '4x';
-                if (this.overdriveGainWanted > 1) {
-                  this.overdrive.curve = makeOverdriveCurve(this.overdriveGainWanted);
-                }
-
-                this.analyser = this.ctx.createAnalyser();
-                this.analyser.fftSize = 2048;
-                this.analyser.smoothingTimeConstant = 0.72;
-                this.analyser.minDecibels = -92;
-                this.analyser.maxDecibels = -22;
-                this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-                this.timeData = new Uint8Array(this.analyser.fftSize);
-
-                let node = this.source;
-                for (const f of this.filters) {
-                  node.connect(f);
-                  node = f;
-                }
-                node.connect(this.preamp);
-                try {
-                  this.routeChannels = channelGraph(this.ctx, this.preamp, this.overdrive, el.media, channels.settings);
-                } catch (err) {
-                  errorHandler.log('audio.channelGraph', err);
-                  this.preamp.disconnect();
-                  this.preamp.connect(this.overdrive);
-                }
-                this.overdrive.connect(this.analyser);
-                this.analyser.connect(this.ctx.destination);
-
-                // Per-channel analysers (dead-end taps) power the Stereo Bars visualizer.
-                try {
-                  const splitter = this.ctx.createChannelSplitter(2);
-                  this.analyserL = this.ctx.createAnalyser();
-                  this.analyserR = this.ctx.createAnalyser();
-                  for (const an of [this.analyserL, this.analyserR]) {
-                    an.fftSize = 1024;
-                    an.smoothingTimeConstant = 0.72;
-                    an.minDecibels = -92;
-                    an.maxDecibels = -22;
-                  }
-                  this.freqDataL = new Uint8Array(this.analyserL.frequencyBinCount);
-                  this.freqDataR = new Uint8Array(this.analyserR.frequencyBinCount);
-                  this.overdrive.connect(splitter);
-                  splitter.connect(this.analyserL, 0);
-                  splitter.connect(this.analyserR, 1);
-                } catch (err) {
-                  this.analyserL = null;
-                  this.analyserR = null;
-                  errorHandler.log('audio.stereoAnalysers', err);
-                }
-
-                this.initialized = true;
-                this.connecting = false;
-
-                // Bind concrete hardware audio sink if resolved (never call setSinkId('') redundantly on fresh AudioContext)
-                const targetSink = resolveEffectiveSinkId(state.audioSinkId);
-                if (targetSink && typeof this.ctx.setSinkId === 'function' && this.ctx.sinkId !== targetSink) {
-                  this.ctx.setSinkId(targetSink).catch((err) => {
-                    handleAudioSinkFallback('audio.ctx.setSinkId', err);
-                  });
-                }
-                return true;
-              } catch (err) {
-                errorHandler.log('audio.finalizeGraph', err);
-                this.connecting = false;
-                this.failed = true;
-                return false;
-              }
-            };
-
-            // Only attach MediaElementSource when AudioContext is confirmed running — never hijack <video> with a suspended context!
-            if (this.ctx.state === 'running') {
-              return finalizeGraph();
-            }
-
-            this.connecting = true;
-            this.ctx.resume()
-              .then(() => {
-                this.connecting = false;
-                if (this.ctx && this.ctx.state === 'running') {
-                  finalizeGraph();
-                } else {
-                  this.bindGestureUnlock();
-                }
-              })
-              .catch((err) => {
-                errorHandler.log('audio.ctx.resumeInit', err);
-                this.connecting = false;
-                this.bindGestureUnlock();
-              });
-            return false;
-          } catch (err) {
-            errorHandler.log('audio.ensureInit', err);
-            this.connecting = false;
-            this.failed = true;
-            return false;
-          }
-        },
-
-        /**
-         * Volume >100% gain stage. Returns false when the Web Audio path is
-         * unavailable so the caller can clamp honestly at 100% instead of
-         * claiming amplification the output never receives.
-         */
-        setOverdrive(gain) {
-          const g = Math.max(1, Number(gain) || 1);
-          this.overdriveGainWanted = g;
-          if (g <= 1) {
-            if (this.overdrive) this.overdrive.curve = null;
-            return true;
-          }
-          if (this.failed) return false;
-          if (!this.initialized) {
-            this.ensureInit(true); // async; curve applied in finalizeGraph
-            return !this.failed;
-          }
-          if (this.overdrive) this.overdrive.curve = makeOverdriveCurve(g);
-          return true;
-        },
-
-        applyEQ() {
-          if (!this.initialized) {
-            if (this.hasActiveDSP()) this.ensureInit(true);
-            return;
-          }
-          this.filters.forEach((filter, idx) => {
-            filter.gain.setTargetAtTime(state.eqGains[idx] || 0, this.ctx.currentTime, 0.02);
-          });
-          if (this.preamp) {
-            this.preamp.gain.setTargetAtTime(state.preampGain || 1, this.ctx.currentTime, 0.02);
-          }
-        },
-
-        /** Refreshes the analyser byte arrays and hands them to the visualizer engine. */
-        getVizSources() {
-          if (!this.initialized || !this.analyser) return null;
-          this.analyser.getByteFrequencyData(this.freqData);
-          let freqL = null;
-          let freqR = null;
-          if (this.analyserL && this.analyserR) {
-            this.analyserL.getByteFrequencyData(this.freqDataL);
-            this.analyserR.getByteFrequencyData(this.freqDataR);
-            freqL = this.freqDataL;
-            freqR = this.freqDataR;
-          }
-          return {
-            freq: this.freqData,
-            freqL,
-            freqR,
-            sampleRate: this.ctx ? this.ctx.sampleRate : 48000,
-          };
-        },
-
-        ensureViz() {
-          if (this.viz || !el.visualizerCanvas) return this.viz;
-          this.viz = createVisualizer({
-            canvas: el.visualizerCanvas,
-            hero: el.audioStage ? el.audioStage.querySelector('.audio-hero-inner') : null,
-            getSources: () => this.getVizSources(),
-            isPlaying: () => !el.media.paused && !el.media.ended,
-            isVisible: () => Boolean(el.audioStage) && !el.audioStage.hidden,
-            logoUrl: './brand/hamza-icon.svg',
-            onLevel: (level) => {
-              const root = document.documentElement;
-              const bass = Math.round(Math.max(0, Math.min(1, Number(level && level.bass) || 0)) * 100) / 100;
-              const pulse = Math.round(Math.max(0, Math.min(1, Number(level && level.pulse) || 0)) * 100) / 100;
-              if (root.style.getPropertyValue('--audio-bass') !== String(bass)) root.style.setProperty('--audio-bass', String(bass));
-              if (root.style.getPropertyValue('--audio-pulse') !== String(pulse)) root.style.setProperty('--audio-pulse', String(pulse));
-              const live = level && level.playing && level.hasData ? 'live' : 'idle';
-              if (root.dataset.audio !== live) root.dataset.audio = live;
-            },
-          });
-          this.viz.setPrefs(state.vizPrefs);
-          this.viz.setMode(state.vizMode);
-          return this.viz;
-        },
-
-        startVisualizer() {
-          const viz = this.ensureViz();
-          if (viz) viz.start();
-        },
-
-        stopVisualizer() {
-          const viz = this.ensureViz();
-          if (viz) viz.stop();
-        },
-
-        renderIdleFrame() {
-          const viz = this.ensureViz();
-          if (viz) viz.renderIdle();
-        }
-      };
+      const AudioMixer = createMixer({
+        el, state, channels, resolveEffectiveSinkId, handleAudioSinkFallback,
+        isNative: () => mediaEngine.isNative(),
+        log: (scope, error) => errorHandler.log(scope, error),
+      });
 
       /* =======================================================================
          5. IndexedDB (Stores Both Last Folder & Per-Playlist Folder Handles!)
          ======================================================================= */
-      const HandleStore = {
-        open() {
-          return new Promise((resolve, reject) => {
-            if (!('indexedDB' in window)) {
-              reject(new Error('IndexedDB unavailable'));
-              return;
-            }
-            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains(IDB_STORE)) {
-                db.createObjectStore(IDB_STORE);
-              }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error || new Error('IndexedDB error'));
-          });
-        },
-
-        async putHandle(key, handle) {
-          try {
-            const db = await this.open();
-            await new Promise((resolve, reject) => {
-              const tx = db.transaction(IDB_STORE, 'readwrite');
-              tx.objectStore(IDB_STORE).put(handle, key);
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => reject(tx.error);
-            });
-            db.close();
-            return true;
-          } catch (err) {
-            errorHandler.log('idb.putHandle', err);
-            return false;
-          }
-        },
-
-        async getHandle(key) {
-          try {
-            const db = await this.open();
-            const handle = await new Promise((resolve, reject) => {
-              const tx = db.transaction(IDB_STORE, 'readonly');
-              const req = tx.objectStore(IDB_STORE).get(key);
-              req.onsuccess = () => resolve(req.result || null);
-              req.onerror = () => reject(req.error);
-            });
-            db.close();
-            return handle;
-          } catch (err) {
-            errorHandler.log('idb.getHandle', err);
-            return null;
-          }
-        },
-
-        async deleteHandle(key) {
-          try {
-            const db = await this.open();
-            await new Promise((resolve, reject) => {
-              const tx = db.transaction(IDB_STORE, 'readwrite');
-              tx.objectStore(IDB_STORE).delete(key);
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => reject(tx.error);
-            });
-            db.close();
-          } catch (err) {
-            errorHandler.log('idb.deleteHandle', err);
-          }
-        }
-      };
+      const HandleStore = createHandleStore((scope, err) => errorHandler.log(scope, err));
 
       const StateStore = {
         load() {
@@ -1460,11 +834,6 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         return filename.slice(idx + 1).toLowerCase();
       }
 
-      function stripExtension(filename) {
-        const idx = filename.lastIndexOf('.');
-        return idx > 0 ? filename.slice(0, idx) : filename;
-      }
-
       function classifyFile(name, mimeType = '') {
         const ext = getExtension(name);
         if (VIDEO_EXTENSIONS.has(ext)) return { kind: 'video', ext: ext.toUpperCase() };
@@ -1631,7 +1000,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge) {
           const res = await desktopBridge.inspectPaths(locations, baseFilePath);
           if (res && res.entries && res.entries.length > 0) {
-            const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries, {
+            const { tracks: rawTracks, subMap } = buildTracksFromDesktopEntries(res.entries, {
               preserveOrder: true,
             });
             const byNormPath = new Map();
@@ -1656,7 +1025,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             if (orderedTracks.length > 0) {
               state.sortMode = 'custom';
               updateSortButtonUI();
-              await applyLoadedTracks(orderedTracks, subMap, stripExtension(filename), 'electron', {
+              await applyLoadedTracks(orderedTracks, subMap, stripExtension(filename), 'desktop', {
                 restoreSavedPosition: false,
                 autoPlay: true,
               });
@@ -1874,7 +1243,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?',state.lang==='ar'?'اختيار المجلد':'Locate folder'));
             if(seq!==savedPlaylistOpenSeq)return;
             if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
-            const {tracks,subMap}=buildTracksFromElectronEntries(rows,{preserveOrder:true});
+            const {tracks,subMap}=buildTracksFromDesktopEntries(rows,{preserveOrder:true});
             // Persist successfully relinked items even when other drives are offline.
             await keepPlaylistFiles(rows.map(row=>row.fullPath));
             if(seq!==savedPlaylistOpenSeq)return;
@@ -1910,7 +1279,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             state.sortMode='custom';updateSortButtonUI();
             state.incompleteList=missing?pl.id:null;
             state.activeSavedPlaylistId=pl.id;state.playlistMode='all';updateModeTabsUI();
-            await applyLoadedTracks(tracks,subMap,pl.name,'electron',{
+            await applyLoadedTracks(tracks,subMap,pl.name,'desktop',{
               restoreSavedPosition:false,autoPlay:true,keepActiveSavedPlaylist:true,
               preferredKey:match?.key,startTime:match?targetTime:0
             });
@@ -1929,7 +1298,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const res = await desktopBridge.readFolder(pl.nativeFolderPath);
           if (seq !== savedPlaylistOpenSeq) return;
           if (res && res.entries?.length) {
-            let { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+            let { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
             if (Array.isArray(pl.trackKeys) && pl.trackKeys.length > 0) {
               tracks = applySavedPlaylistOrder(tracks, pl.trackKeys, true);
               if (tracks.length === 0) {
@@ -1942,7 +1311,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             state.activeSavedPlaylistId = pl.id;
             state.playlistMode = pl.playlistMode || 'all';
             updateModeTabsUI();
-            await applyLoadedTracks(tracks, subMap, pl.name, 'electron', {
+            await applyLoadedTracks(tracks, subMap, pl.name, 'desktop', {
               restoreSavedPosition: false,
               autoPlay: true,
               keepActiveSavedPlaylist: true,
@@ -2534,7 +1903,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
          8. Fullscreen 2-Second Auto-Hide Engine (Hides Overlays + Cursor!)
          ======================================================================= */
       function isFullscreenActive() {
-        return Boolean(document.fullscreenElement || document.webkitFullscreenElement || state.electronFsFallback);
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement || state.windowFullscreen);
       }
 
       function clearFsIdleTimer() {
@@ -2661,7 +2030,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       let lyricsOverlayHost = null;
       function syncLyricsFullscreenPlacement() {
         const fullscreenHost = document.fullscreenElement || document.webkitFullscreenElement ||
-          (state.electronFsFallback ? el.mediaStage : null);
+          (state.windowFullscreen ? el.mediaStage : null);
         if (fullscreenHost) {
           if(!document.documentElement.classList.contains('allowFsLyrics')&&!lyricsDialog.hidden)document.getElementById('lyricsCloseBtn').click();
           if (lyricsOverlayHost && lyricsOverlayHost !== fullscreenHost) lyricsOverlayHost.classList.remove('has-lyrics-overlay');
@@ -2812,7 +2181,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       /* =======================================================================
-         10. Local Media & Folder Loading (Electron + FSA API + Fallback Input)
+         10. Local Media & Folder Loading (Tauri + FSA API + Fallback Input)
          ======================================================================= */
       async function scanDirectoryHandle(dirHandle, relativePrefix = '', subMap = new Map()) {
         const collected = [];
@@ -2885,7 +2254,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         return { tracks, subMap, folderName: inferredFolder || 'Selected Media' };
       }
 
-      function buildTracksFromElectronEntries(entries, { preserveOrder = false } = {}) {
+      function buildTracksFromDesktopEntries(entries, { preserveOrder = false } = {}) {
         const tracks = [];
         const subMap = new Map();
         const usedKeys = new Set();
@@ -2928,13 +2297,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           try {
             const res = await desktopBridge.selectFolder();
             if (!res) return;
-            const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+            const { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
             if (tracks.length === 0) {
               showNotice(`No supported audio or video files were found in "${res.folderName}".`, true);
               return;
             }
             state.currentDirHandle = null;
-            await applyLoadedTracks(tracks, subMap, res.folderName, 'electron', {
+            await applyLoadedTracks(tracks, subMap, res.folderName, 'desktop', {
               restoreSavedPosition: true,
               autoPlay: autoPlayOnLoad,
               nativeFolderPath: res.folderPath
@@ -3029,9 +2398,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             showNotice(t('splitOnlyTwoFiles'), true);
             return;
           }
-          const { tracks, subMap } = buildTracksFromElectronEntries([media[0]]);
+          const { tracks, subMap } = buildTracksFromDesktopEntries([media[0]]);
           if (tracks.length > 0) {
-            await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'electron', {
+            await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'desktop', {
               restoreSavedPosition: true, autoPlay: true, nativeFolderPath: ''
             });
           }
@@ -3059,9 +2428,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             return;
           }
           if (!res.entries?.length) return;
-          const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+          const { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
           if (tracks.length === 0) return;
-          await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'electron', {
+          await applyLoadedTracks(tracks, subMap, t('currentQueue'), 'desktop', {
             restoreSavedPosition: true, autoPlay: true, nativeFolderPath: ''
           });
           return;
@@ -3119,9 +2488,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           try {
             const res = await desktopBridge.readFolder(saved.nativeFolderPath);
             if (res && res.entries?.length) {
-              const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+              const { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
               if (tracks.length > 0) {
-                await applyLoadedTracks(tracks, subMap, res.folderName, 'electron', {
+                await applyLoadedTracks(tracks, subMap, res.folderName, 'desktop', {
                   restoreSavedPosition: true, autoPlay: true, nativeFolderPath: res.folderPath
                 });
                 el.resumeBanner.hidden = true;
@@ -3157,7 +2526,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             try {
               const res = await restoreChoices(desktopBridge,candidatePaths);
               if (res && res.entries?.length) {
-                const { tracks: rawTracks, subMap } = buildTracksFromElectronEntries(res.entries);
+                const { tracks: rawTracks, subMap } = buildTracksFromDesktopEntries(res.entries);
                 const byNorm = new Map();
                 for (const tr of rawTracks) {
                   if (tr.fullPath) byNorm.set(normalizeFsPath(tr.fullPath), tr);
@@ -3182,7 +2551,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                     orderedTracks,
                     subMap,
                     saved?.folderName || res.folderName || t('currentQueue'),
-                    'electron',
+                    'desktop',
                     { restoreSavedPosition: true, autoPlay: true, nativeFolderPath: '' }
                   );
                   el.resumeBanner.hidden = true;
@@ -4620,8 +3989,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             if (desktopBridge?.isAndroid && desktopBridge.setImmersiveFullscreen) {
               desktopBridge.setImmersiveFullscreen(false).catch((err) => errorHandler.log('android.immersiveExit', err));
             }
-            if (state.electronFsFallback) {
-              state.electronFsFallback = false;
+            if (state.windowFullscreen) {
+              state.windowFullscreen = false;
               el.mediaStage.classList.remove('is-pseudo-fullscreen');
               el.videoFrame.classList.remove('is-pseudo-fullscreen');
               postToShell('hamza-shell-fullscreen', { active: false });
@@ -4654,17 +4023,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             }
             // Fallback to Desktop native window fullscreen + full-bleed stage if DOM fullscreen was restricted
             if (forcePseudoFullscreen) {
-              state.electronFsFallback = true;
+              state.windowFullscreen = true;
               el.mediaStage.classList.add('is-pseudo-fullscreen');
               onFullscreenChange();
             } else if (!entered && desktopBridge && desktopBridge.setWindowFullscreen) {
               await desktopBridge.setWindowFullscreen(true);
-              state.electronFsFallback = true;
+              state.windowFullscreen = true;
               el.mediaStage.classList.add('is-pseudo-fullscreen');
               postToShell('hamza-shell-fullscreen', { active: true });
               onFullscreenChange();
             } else if (!entered && desktopBridge?.isAndroid) {
-              state.electronFsFallback = true;
+              state.windowFullscreen = true;
               el.mediaStage.classList.add('is-pseudo-fullscreen');
               onFullscreenChange();
             } else if (!entered && !el.videoFrame.hidden && el.media.requestFullscreen) {
@@ -5279,7 +4648,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge && desktopBridge.selectFiles) {
           const res = await desktopBridge.selectFiles();
           if (!res || !res.entries?.length) return;
-          const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+          const { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
           appendTracksToQueue(tracks, subMap);
           return;
         }
@@ -5293,7 +4662,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge && desktopBridge.selectFolder) {
           const res = await desktopBridge.selectFolder();
           if (!res || !res.entries?.length) return;
-          const { tracks, subMap } = buildTracksFromElectronEntries(res.entries);
+          const { tracks, subMap } = buildTracksFromDesktopEntries(res.entries);
           appendTracksToQueue(tracks, subMap);
           return;
         }
@@ -6411,7 +5780,10 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       async function sendDlnaControl(action) {
         if (!state.activeCastDevice || !desktopBridge || !desktopBridge.castDlnaControl) return;
         try {
-          await desktopBridge.castDlnaControl(state.activeCastDevice.controlUrl, action, null);
+          const time = Math.max(0, Math.floor(el.media.currentTime || 0));
+          const target = action === 'seek' ? [Math.floor(time / 3600), Math.floor(time / 60) % 60, time % 60]
+            .map(n => String(n).padStart(2, '0')).join(':') : null;
+          await desktopBridge.castDlnaControl(state.activeCastDevice.controlUrl, action, target);
           if (action === 'stop') {
             state.activeCastDevice = null;
             syncCastButtonState();
@@ -6465,7 +5837,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
 
       /* =======================================================================
-         14B. Built-In Auto-Updater UI Controller (GitHub Releases / Electron)
+         14B. Built-In Auto-Updater UI Controller (GitHub Releases / Tauri)
          ======================================================================= */
       function handleUpdateStatus(payload) {
         if (!payload || !payload.status) return;
@@ -7621,7 +6993,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       });
 
-      // Pin on Top (Electron .exe)
+      // Pin on Top (Tauri .exe)
       el.pinWindowBtn.addEventListener('click', async () => {
         if (!desktopBridge) return;
         const pinned = await desktopBridge.setAlwaysOnTop(!state.isPinnedOnTop);
@@ -7722,6 +7094,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       }
       if (el.castWindowsBtn) el.castWindowsBtn.addEventListener('click', triggerWindowsMiracast);
       if (el.castBrowserBtn) el.castBrowserBtn.addEventListener('click', triggerBrowserRemoteCast);
+      const syncPosition = document.getElementById('castRemoteSeekBtn');
+      if (syncPosition && desktopBridge?.isDesktop) {
+        syncPosition.hidden = false;
+        syncPosition.addEventListener('click', () => sendDlnaControl('seek'));
+      }
       if (el.castRemotePlayBtn) el.castRemotePlayBtn.addEventListener('click', () => sendDlnaControl('play'));
       if (el.castRemotePauseBtn) el.castRemotePauseBtn.addEventListener('click', () => sendDlnaControl('pause'));
       if (el.castRemoteStopBtn) el.castRemoteStopBtn.addEventListener('click', () => sendDlnaControl('stop'));
@@ -7925,7 +7302,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           return;
         }
         if (e.key === 'Escape') {
-          if (!modal && state.electronFsFallback) {
+          if (!modal && state.windowFullscreen) {
             toggleFullscreen();
             return;
           }
@@ -8183,9 +7560,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               return true;
             }
           }
-          const { tracks, subMap } = buildTracksFromElectronEntries(inspected.entries);
+          const { tracks, subMap } = buildTracksFromDesktopEntries(inspected.entries);
           if (tracks.length === 0) return false;
-          await applyLoadedTracks(tracks, subMap, inspected.folderName || t('currentQueue'), 'electron', {
+          await applyLoadedTracks(tracks, subMap, inspected.folderName || t('currentQueue'), 'desktop', {
             restoreSavedPosition: inspected.isDirectory && !(startTime > 0),
             autoPlay: true,
             startTime,
@@ -8784,7 +8161,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const inspected = await restoreChoices(desktopBridge,[fullPath]);
             const entries = inspected?.entries || [];
             if (!entries.length) return false;
-            const { tracks, subMap } = buildTracksFromElectronEntries(entries);
+            const { tracks, subMap } = buildTracksFromDesktopEntries(entries);
             appendTracksToQueue(tracks, subMap);
             return tracks.length > 0;
           },
@@ -8895,7 +8272,7 @@ import {beginPlayback,recoverPlayback,stopConversion} from '../player/playback.j
 
 import {pathKey,resolveSaved} from '../player/restore.js';
 
-import { mountChannels, channelGraph, enabled as channelsActive } from '../player/channel-tools.js';
+import { mountChannels, enabled as channelsActive } from '../player/channel-tools.js';
 import { discoverOutputs } from '../player/audio-outputs.js';
 import {ask,dualAction} from '../player/overlays.js';
 import {updateChecks} from '../player/updates.js';

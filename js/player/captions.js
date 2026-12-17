@@ -22,6 +22,7 @@ export function metrics(s,width,height){
 }
 export function styleCaptions(el,s,rgba){
   const v=el.media,frame=el.videoFrame,overlay=el.subtitleOverlay;
+  if (!frame || !v || !overlay) return;
   const w=frame.clientWidth,h=frame.clientHeight;
   const {width,height}=picture(v.clientWidth||w,v.clientHeight||h,v.videoWidth,v.videoHeight,
     getComputedStyle(v).objectFit,!!(parseFloat(v.style.rotate)%180));
@@ -37,10 +38,12 @@ export function styleCaptions(el,s,rgba){
   };
   const preview=el.subPreviewBox;
   for(const [target,sizes] of [[overlay,metrics(s,width,height)],[preview,metrics(s,1280,420)]]){
+    if (!target) continue;
     for(const [name,value] of Object.entries({...common,...sizes}))target.style.setProperty(name,value);
   }
   overlay.style.setProperty('--sub-bottom',bottom+'px');
   overlay.style.setProperty('--sub-width',Math.max(0,width*.94)+'px');
+  if (!preview?.parentElement) return;
   preview.classList.add('subtitle-cue-box');
   const stage=preview.parentElement;
   if(stage.clientHeight){

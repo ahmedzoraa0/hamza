@@ -15,6 +15,7 @@ export function normalizeWindowsPath(rawPath) {
   let s = String(rawPath || '').trim();
   if (!s) return '';
   if (isContentUriValue(s)) return s;
+  if (s.startsWith('/') && !s.startsWith('//')) return s.replace(/\/$/, '');
   // Strip Windows extended-length prefixes (\\?\C:\... or \\?\UNC\server\share\...)
   if (s.startsWith('\\\\?\\UNC\\') || s.startsWith('//?/UNC/')) {
     s = '\\\\' + s.slice(8);

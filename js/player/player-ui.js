@@ -91,6 +91,7 @@ export function playerUI(api){
   window.addEventListener('pagehide',stopConversion);
   const {state,getCurrentTrack:current,showInfo,applySkin}=api;
   const player=$('mediaEngine'),stage=$('audioStage'),hero=q('.audio-hero-inner');
+  if (!player || !stage || !hero) { console.error('Missing media stage'); return; }
   const art=node('div',stage);art.id='ornament';
   paint();
   const cover=node('img',null);cover.id='playerUICover';cover.alt='';
@@ -201,7 +202,8 @@ export function playerUI(api){
   }
   lyricsLabels();
   new MutationObserver(lyricsLabels).observe(root,{attributes:true,attributeFilter:['lang']});
-  function customize(){prefs.customize()}
+  let prefs;
+  function customize(){prefs?.customize()}
   async function details(){
     const t=current();if(!t)return;
     const box=open(t.displayName);
@@ -303,7 +305,7 @@ export function playerUI(api){
       }
       section(tr('المقاطع','Tracks'),matches);
       const seen=new Set(),items=[];
-      for(const b of all('#menuBar [data-cmd],#menuBar [data-playerUI]')){
+      for(const b of all('#menuBar [data-cmd],#menuBar [data-player-ui]')){
         const title=(b.querySelector('.menu-action-label')||b).textContent.trim();
         if(!title||seen.has(title)||b.disabled||b.hidden||!title.toLowerCase().includes(term))continue;
         seen.add(title);items.push([title,()=>b.click()]);
@@ -350,7 +352,7 @@ export function playerUI(api){
     ['فصل القائمة','Float queue',()=>detach('sidebarPane')],['فصل الكلمات','Float lyrics',()=>detach('lyricsPanel')]
   ];
   const extra=viewItems.map(([ar,en,fn])=>{
-    const b=button(null,tr(ar,en),()=>{api.closeAllMenus();fn()},'menu-action');b.dataset.playerUI=en;return b
+    const b=button(null,tr(ar,en),()=>{api.closeAllMenus();fn()},'menu-action');b.dataset.playerUi=en;return b
   });
   // Preserve the original command nodes and shortcuts. Only the core View actions
   // are shown in the dropdown. Settings and search reuse the others.
@@ -591,6 +593,6 @@ export function playerUI(api){
   waveform.hidden=true;
   controls({api,button,node,tr});
   videoEdges({api,button,node,tr,read,write});
-  const prefs=preferences({api,invoke,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
+  prefs=preferences({api,invoke,node,button,tr,groups,options,presets,preset,essential,refresh,open,read,write,themes});
   refresh();update();labels();
 }

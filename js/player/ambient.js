@@ -3,6 +3,7 @@ export function videoEdges({api,button,node,tr,read,write}){
   const frame=document.getElementById('videoFrame');
   const video=document.getElementById('mediaEngine');
   const stage=document.getElementById('videoViewportStage');
+  if (!frame || !video || !stage) return;
   const root=document.documentElement;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const background=node('canvas',null);
@@ -15,11 +16,12 @@ export function videoEdges({api,button,node,tr,read,write}){
   const sample=source.getContext('2d',{alpha:false});
   const ink=background.getContext('2d',{alpha:false});
   let enabled=read('videoEdges',true)!==false,timer=0,painted=false,blocked=false;
-  const menu=document.querySelector('#menuBar [data-i18n=menuVideo]').nextElementSibling;
+  const menu=document.querySelector('#menuBar [data-i18n=menuVideo]')?.nextElementSibling;
+  if (!sample || !ink || !menu?.querySelector('[data-cmd="toggle-fullscreen"]')) { background.remove(); return; }
   const entry=button(null,'',()=>{
     enabled=!enabled;write('videoEdges',enabled);api.closeAllMenus();sync();
   },'menu-action');
-  entry.dataset.playerUI='Ambient video edges';
+  entry.dataset.playerUi='Ambient video edges';
   entry.setAttribute('role','menuitemcheckbox');
   menu.querySelector('[data-cmd="toggle-fullscreen"]').after(entry);
   function stop(clear=false){

@@ -222,7 +222,7 @@ html.is-mini-player #appShell #miniPlayerHud .mini-hud-btn{min-width:30px}
 #appShell #videoEdges[hidden]{display:none!important}
 #appShell #videoViewportStage{position:relative;z-index:1;background:transparent}
 #appShell #mediaEngine{background:transparent}
-#menuBar .menu-action[data-playerUI]{text-align:start}
+#menuBar .menu-action[data-player-ui]{text-align:start}
 #settingsModal .settingsExtras .settingsAction[aria-checked=true]{color:var(--accent)}
 
 /* Settings hierarchy and keyboard focus */
@@ -251,7 +251,7 @@ html[lang=en] :is(#playerUIDialog>header strong,.modal-title,.settings-group-tit
 #appShell .playerUIModes{align-items:center;gap:2px;overflow:hidden;max-width:calc(100% - 14px);padding:4px;border-radius:999px}
 #appShell .playerUIModes .playerUIBtn{min-width:0;flex:0 1 auto;white-space:nowrap;line-height:1.5;border-radius:999px;margin:0;transform:none}
 #appShell .playerUIModes button:focus-visible{outline-offset:-3px}
-#mediaStage>.modal-backdrop{position:fixed;inset:0;z-index:2147483600;pointer-events:auto}
+#mediaStage>.modal-backdrop{position:fixed;inset:0;z-index:var(--layer-video-dialog);pointer-events:auto}
 html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice),
 html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice) *{cursor:auto!important}
 html #appShell #mediaStage:has(#videoFrame.is-fs-idle) :is(.modal-backdrop,dialog[open],.status-notice) button{cursor:pointer!important}
