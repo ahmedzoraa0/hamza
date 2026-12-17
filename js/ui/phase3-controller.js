@@ -94,7 +94,7 @@ const P3_I18N = {
     libFolderRescanned: 'Rescanned "{name}" ({count} items).',
     libFolderRemoved: 'Removed "{name}" from Media Library.',
     libFolderMissing: 'Folder not found on disk: "{name}".',
-    libWebUnsupported: 'Persistent folder scanning works in the Hamza desktop app. Use Open Folder in browser mode.',
+    libWebUnsupported: 'Persistent folder scanning works in the همزة desktop app. Use Open Folder in browser mode.',
     libBrowseUp: 'Up one level',
     libBrowseLoading: 'Loading folder...',
     libBrowseEmpty: 'This folder is empty',
@@ -206,7 +206,7 @@ const P3_I18N = {
     libFolderRescanned: 'تم تحديث "{name}" ({count} ملف).',
     libFolderRemoved: 'تمت إزالة "{name}" من المكتبة.',
     libFolderMissing: 'تعذر العثور على المجلد على القرص: "{name}".',
-    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق همزة بلاير. استخدم فتح مجلد في المتصفح.',
+    libWebUnsupported: 'فحص المجلدات الدائم يعمل في تطبيق همزة. استخدم فتح مجلد في المتصفح.',
     libBrowseUp: 'مستوى أعلى',
     libBrowseLoading: 'جارٍ فتح المجلد...',
     libBrowseEmpty: 'هذا المجلد فارغ',
@@ -1631,7 +1631,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
     if (!dom.miniPlayerHud) return;
     const track = api.getCurrentTrack();
     if (dom.miniTrackTitle) {
-      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'همزة بلاير';
+      dom.miniTrackTitle.textContent = track ? track.displayName || track.name : 'همزة';
     }
     const isPaused = api.media.paused;
     const isAudioMode = !track || track.kind !== 'video';
@@ -2113,7 +2113,7 @@ const LIB_FOLDER_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fil
           subtitleStyle: api.getSubtitleStyle(),
         });
         }catch{api.showNotice(api.getLang()==='ar'?'تعذّر تصدير جميع البيانات. تحقّق من التخزين.':'Cannot export all data. Check storage.',true);return}
-        const fileName = `همزة بلاير-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        const fileName = `همزة-backup-${new Date().toISOString().slice(0, 10)}.json`;
         if (api.desktopBridge?.isAndroid && typeof api.desktopBridge.saveTextFile === 'function') {
           try {
             const res = await api.desktopBridge.saveTextFile(fileName, json, 'application/json');

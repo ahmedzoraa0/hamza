@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "همزة بلاير",
+  "productName": "همزة",
   "version": "2.0.1",
   "identifier": "com.hamza.player",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "همزة بلاير",
+        "title": "همزة",
         "width": 1200,
         "height": 780,
         "minWidth": 460,

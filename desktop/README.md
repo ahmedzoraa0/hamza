@@ -1,4 +1,4 @@
-# همزة بلاير · Hamza Player for Windows
+# همزة
 
 The checked-in HTML, CSS and JavaScript at the repository root are the Windows frontend. The native commands, media helpers and installer hooks live in `src-tauri`. No patch application is required.
 
@@ -14,4 +14,6 @@ Choose Current User for a personal installation or All Users for Program Files. 
 
 ## Updates
 
-The Windows workflow is the only stable publisher. Manual publication requires main, a matching numeric tag and changelog section, and both signing and publishing enabled. The signing key remains in GitHub Actions. Only the public verification key is embedded in the app. A deliberate main commit titled `Release Hamza Player X.Y.Z` also requests publication when the version matches. Local packages without that key cannot install updates. The update service verifies the digest, Minisign signature and signed version, installer name and SHA-256 before launch.
+The Windows workflow is the only stable publisher. Manual publication requires main, a matching numeric tag and changelog section, and both signing and publishing enabled. The signing key remains in GitHub Actions. Only the public verification key is embedded in the app. A deliberate main commit titled `Release Hamza X.Y.Z` also requests publication when the version matches. Local packages without that key cannot install updates. The update service verifies the digest, Minisign signature and signed version, installer name and SHA-256 before launch.
+
+For a correction that changes the installer filename on an existing mutable release, use `Refresh Hamza X.Y.Z release <release-id> from <original-tag-sha>`. This path checks the current stable release and original tag, verifies uploaded digests, then advances the tag without force and edits the same release. It never creates a second release. Users already on that version need to download the corrected installer manually.

@@ -291,7 +291,7 @@ exports.saved=async(page,ui,thumbnail)=>{
   await page.waitForTimeout(350);
   assert.ok(await ui.locator('.transport-dock #playerUIFileInfo').isEnabled());
   await ui.locator('#subtitleInput').setInputFiles({
-    name:'screen.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:50,000\nترجمة تجريبية · Hamza Player\n')
+    name:'screen.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:50,000\nترجمة تجريبية · همزة\n')
   });
   const cue=ui.locator('#subtitleOverlay .subtitle-cue-box').first();
   await cue.waitFor({timeout:5000});

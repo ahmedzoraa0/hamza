@@ -72,6 +72,8 @@ server.listen(0,'127.0.0.1',async()=>{
     const assert=require('node:assert/strict');
     const drawer=key=>ui.locator('.playerUIRail [data-drawer="'+key+'"]');
     const {openView,verifyMenus}=require('./experience-check.cjs');
+    assert.equal(await ui.locator('.playerUIHome h1').textContent(), 'همزة');
+    assert.equal(await page.locator('#tabStripBrand span').first().textContent(), 'همزة');
     await capture('Home');
     for(const opener of ['.playerUISearch','.playerUIMore','themes','customize','#openSettingsBtn']){
       if(['themes','customize'].includes(opener))await openView(ui,opener);
@@ -133,7 +135,7 @@ server.listen(0,'127.0.0.1',async()=>{
       str(0,'RIFF');u(4,36+2*n);str(8,'WAVEfmt ');u(16,16);u(20,65537);u(24,rate);u(28,2*rate);u(32,1048578);str(36,'data');u(40,n*2);
       for(let i=0;i<n;i++)v.setInt16(44+i*2,3600*Math.sin(i*(.11+.01*Math.sin(i/rate)))+1700*Math.sin(i*.77),true);
       const fileUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
-      await window.playerUITestOpen([{fileUrl,kind:'audio',name:'Morning light.wav',artist:'Hamza Player',album:'Sound tests',ext:'WAV',size:buf.byteLength,fullPath:'',key:'wav'}]);
+      await window.playerUITestOpen([{fileUrl,kind:'audio',name:'Morning light.wav',artist:'همزة',album:'Sound tests',ext:'WAV',size:buf.byteLength,fullPath:'',key:'wav'}]);
     });
     await ui.locator('[data-choice=viz]').click();
     await page.waitForTimeout(400);

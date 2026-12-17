@@ -19,14 +19,14 @@ for (const name of fs.readdirSync(root, { recursive: true }).filter(n => n.endsW
   assert.doesNotMatch(js, /\.innerHTML\s*[+]?=\s*`[^`]*\$\{/, name);
   assert.doesNotMatch(js, /catch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\)\s*=>\s*\{\s*\}/, name);
 }
-const good = '1\r\n00:00:01,000 --> 00:00:02,000\r\nهمزة بلاير';
+const good = '1\r\n00:00:01,000 --> 00:00:02,000\r\nهمزة';
 for (const raw of ['', 'bad', '99:99:99,999 --> 99:99:99,999\nwrong',
   '00:02.000 --> 00:01.000\nreverse', '00:01.000 --> 00:02.000\n  ']) {
   assert.equal(readCues(raw).count, 0);
 }
 const mixed = readCues(good + '\n\n2\n00:00:04,000 --> 00:00:01,000\nwrong');
 assert.deepEqual([mixed.count, mixed.rejected], [1, 1]);
-assert.match(mixed.vtt, /همزة بلاير/);
+assert.match(mixed.vtt, /همزة/);
 assert.match(readCues('WEBVTT\n\n00:01.000 --> 00:02.000 align:start\nA').vtt, /align:start/);
 
 const local = new Map();

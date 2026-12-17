@@ -583,7 +583,7 @@ export function createStorageManager(storage = typeof localStorage !== 'undefine
       : null;
     const payload = {
       lyrics:readLyrics(storage),
-      app: 'همزة بلاير',
+      app: 'همزة',
       backupFormat: 'hamza-backup-v1',
       schemaVersion: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),

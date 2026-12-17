@@ -6,7 +6,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 // No tray icon at launch. Keep a single icon for explicitly tucked-away windows.
-const TRAY_ID: &str = "hamza-player";
+const TRAY_ID: &str = "hamza";
 #[derive(Default)]
 struct TrayWindows(Mutex<Vec<String>>);
 
@@ -72,7 +72,7 @@ fn ensure_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     let mut items = Vec::new();
     for (id, label) in [
-        ("show", "فتح همزة بلاير · Open"),
+        ("show", "فتح همزة · Open"),
         ("previous", "السابق · Previous"),
         ("toggle", "تشغيل / إيقاف · Play / Pause"),
         ("next", "التالي · Next"),
@@ -85,7 +85,7 @@ fn ensure_tray(app: &AppHandle) -> tauri::Result<()> {
         menu.append(item)?;
     }
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("همزة بلاير")
+        .tooltip("همزة")
         .menu(&menu)
         .show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {

@@ -24,7 +24,6 @@ html[lang=ar] :is(#trackTitle,.settings-group-title,.playlist-title,.presetGrid 
  font-family:"El Messiri",var(--font-ar),sans-serif;font-weight:700;letter-spacing:normal
 }
 html[lang=ar] .playerUIRail button{font-family:"El Messiri",var(--font-ar);font-size:13px}
-html[lang=ar] .playerUIHome small{letter-spacing:.3em}
 html[lang=ar] :is(.menu-trigger,.stage-kicker){letter-spacing:normal}
 /* Keep the scroll gutter, icon rows and captions anchored across both languages. */
 html #playerUIDialog[open]:has(.playerUIGrid)>header strong{line-height:38px}

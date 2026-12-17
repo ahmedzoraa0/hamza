@@ -1,21 +1,23 @@
 # Changelog / سجل التغييرات
 
-All notable changes to **Hamza (همزة)** are documented in this file.
+All notable changes to **همزة** are documented in this file.
 
 ---
 
 ## [2.0.1] - 2026-12-17
 
-### همزة بلاير لويندوز
+### همزة لويندوز
 
-- نزّل **Hamza-Player-Setup-2.0.1.exe** وثبّت البرنامج من جديد. صدّر نسخة احتياطية من الإصدار السابق قبل إزالته، ثم استوردها من الإعدادات. قد تحتاج إلى اختيار مجلد الوسائط مجدداً.
+- صُحّح الاسم إلى **همزة** في الواجهة والمثبّت واختصارات ويندوز. إذا ثبّتت النسخة السابقة من 2.0.1 فحمّل المثبّت المصحح يدوياً، لأن رقم الإصدار لم يتغيّر.
+
+- نزّل **Hamza-Setup-2.0.1.exe** وثبّت البرنامج من جديد. صدّر نسخة احتياطية قبل إزالة النسخة السابقة، واترك خيار حذف بيانات التطبيق دون تحديد. قد تحتاج إلى اختيار مجلد الوسائط مجدداً.
 - اختر التثبيت لحسابك أو لجميع المستخدمين. يظهر المشغل في «فتح باستخدام» والتطبيقات الافتراضية دون تغيير اختيارك الحالي.
 - يتحقق المثبّت من إمكانية الكتابة قبل نسخ الملفات. يتحقق المشغل من توقيع التحديث وإصداره واسمه وبصمته.
 - تحسين التعامل مع تلف البيانات وفشل حفظ الاختصارات ومسح أغلفة الألبومات.
 
-### Hamza Player for Windows x64
+### Windows x64
 
-A fresh install is required. Export a backup before removing the previous version. The new identity has its own profile and update feed naming. Import the backup and reselect media folders if prompted.
+This installer corrects the name to **همزة** without changing the version. Download it manually if you already installed 2.0.1. Export a backup before removing the previous version. Leave the option to remove app data unchecked. Import the backup and reselect media folders if prompted.
 
 - Per-user and all-users installation, Open With and Default Apps registration for audio, video and playlists.
 - Strictly signed update metadata, background verification, safer recovery and shortcut saving.

@@ -36,7 +36,6 @@ html[data-mode=viz] #audioStage.has-track{justify-content:flex-end;padding-botto
 #trackSubpath{font-size:15px}
 .playerUIHome{position:relative;display:grid;gap:12px;justify-items:center;max-height:85%;overflow:auto}
 .playerUIHome h1{font:600 clamp(25px,5vw,48px)/1.5 alexandria,var(--font-sans)}
-.playerUIHome small{letter-spacing:.35em;color:var(--accent)}
 .playerUIModes{position:absolute;bottom:12px;display:flex;z-index:6;border-radius:30px;background:var(--bg-inset);padding:4px}
 .playerUIBtn,#playerUIDialog input,#playerUIDialog select{background:var(--bg-surface-elevated);color:var(--text-primary);font:inherit;font-size:13px;border:0;border-radius:var(--radius-control);padding:8px 13px;cursor:pointer}
 .playerUIModes button{background:none;border-radius:24px}

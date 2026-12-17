@@ -79,7 +79,7 @@ export function dataPanel({extra,tr,node,button,invoke,api}){
 // Retain each control's English name across language changes. Dynamic names
 // (play/pause, repeat and favorites) are handled by the player's own updates.
 const arabicNames={
-  'همزة بلاير Tabs':'تبويبات همزة بلاير','Open new tab':'فتح تبويب جديد','Split view':'تقسيم العرض',
+  'همزة Tabs':'تبويبات همزة','Open new tab':'فتح تبويب جديد','Split view':'تقسيم العرض',
   'Application Menu Bar':'شريط القوائم','Desktop Menus':'قوائم التطبيق','Theme Styles':'السمات',
   'Media Viewport':'منطقة عرض الوسائط','Hide this update until the next version':'إخفاء هذا التحديث حتى الإصدار التالي',
   'Dismiss saved session':'إخفاء الجلسة المحفوظة','Dismiss message':'إغلاق الرسالة',

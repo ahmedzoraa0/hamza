@@ -1,4 +1,4 @@
-name: همزة بلاير · Windows
+name: همزة · Windows
 on:
   push:
     branches: [main]
@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: error
   windows:
     env:
-      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Hamza Player ')) }}
+      HAMZA_STABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_package && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'Release Hamza ') || startsWith(github.event.head_commit.message, 'Refresh Hamza '))) }}
     outputs:
       version: ${{ steps.manifest.outputs.version }}
     needs: codecs
@@ -82,7 +82,10 @@ jobs:
         run: |
           $v = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
-          if ($env:HAMZA_STABLE -eq 'true' -and $env:GITHUB_EVENT_NAME -eq 'push' -and $env:REQUEST -cne "Release Hamza Player $v") { throw 'Version does not match release request' }
+          if ($env:HAMZA_STABLE -eq 'true' -and $env:GITHUB_EVENT_NAME -eq 'push') {
+            $refresh = $env:REQUEST -cmatch ('^Refresh Hamza ' + [regex]::Escape($v) + ' release [0-9]+ from [0-9a-f]{40}$')
+            if (!$refresh -and $env:REQUEST -cne "Release Hamza $v") { throw 'Version does not match release request' }
+          }
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Verify frontend, security and manifest parity
         run: |
@@ -218,12 +221,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: env.HAMZA_STABLE == 'true'
         with:
-          name: Hamza-Player-Signed
+          name: Hamza-Signed
           path: desktop/player-out/
           if-no-files-found: error
   publish:
     needs: windows
-    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Hamza Player '))
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.signed_package == true && inputs.publish_release == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'Release Hamza ') || startsWith(github.event.head_commit.message, 'Refresh Hamza ')))
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -235,7 +238,7 @@ jobs:
       - name: Take the signed installer this run built
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: Hamza-Player-Signed
+          name: Hamza-Signed
           path: stage
       - name: Include the corresponding codec sources
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -249,19 +252,19 @@ jobs:
           set -euo pipefail
           case "$TAG" in ''|*[!0-9.]*) echo "::error::release_tag must be a numeric version such as 2.0.1"; exit 1 ;; esac
           ls -l stage
-          setup=$(find stage -maxdepth 1 -name 'Hamza-Player-Setup-*.exe' -print -quit)
+          setup=$(find stage -maxdepth 1 -name 'Hamza-Setup-*.exe' -print -quit)
           if [ -z "$setup" ]; then echo "::error::the artifact carries no Player installer"; exit 1; fi
           name=$(basename "$setup")
           version=$(node -p "require('./desktop/package.json').version")
           test "$TAG" = "$version"
           [[ $TAG =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$name" = "Hamza-Player-Setup-$TAG.exe"
+          test "$name" = "Hamza-Setup-$TAG.exe"
           (cd stage && sha256sum -c SHA256SUMS.txt)
           if [ ! -f "$setup.minisig" ]; then echo "::error::$name has no Minisign signature"; exit 1; fi
           if ! grep -q '^untrusted comment: signature from minisign secret key' "$setup.minisig"; then echo "::error::$name.minisig is not a Minisign signature"; exit 1; fi
           if [ ! -f stage/SHA256SUMS.txt ]; then echo "::error::SHA256SUMS.txt is missing"; exit 1; fi
           if ! grep -qi "  $name$" stage/SHA256SUMS.txt; then echo "::error::SHA256SUMS.txt does not cover $name"; exit 1; fi
-          test "$(sed -n '3p' "$setup.minisig" | tr -d '\r')" = "trusted comment: hamza-player|version=$TAG|file=$name|sha256=$(sha256sum "$setup" | cut -d' ' -f1)"
+          test "$(sed -n '3p' "$setup.minisig" | tr -d '\r')" = "trusted comment: hamza|version=$TAG|file=$name|sha256=$(sha256sum "$setup" | cut -d' ' -f1)"
           size=$(stat -c%s "$setup")
           if [ "$size" -lt 2000000 ]; then echo "::error::installer is implausibly small: $size bytes"; exit 1; fi
           echo "installer=$name bytes=$size"
@@ -273,7 +276,16 @@ jobs:
           awk -v heading="## [$TAG]" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md | sed -e '/^---$/d' -e '/./,$!d' > notes.md
           if [ ! -s notes.md ]; then echo "::error::CHANGELOG.md has no section headed '## [$TAG]'"; exit 1; fi
           cat notes.md
-      - name: Publish the release
+      - name: Update the existing release in place
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Refresh Hamza ')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REQUEST: ${{ github.event.head_commit.message }}
+          TAG: ${{ needs.windows.outputs.version }}
+        run: bash desktop/scripts/refresh-release.sh
+      - name: Publish a new release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release Hamza ')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -282,7 +294,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::release $TAG already exists; bump release_tag"; exit 1; fi
-          title="${TITLE:-همزة بلاير $TAG}"
+          title="${TITLE:-همزة $TAG}"
           test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest stage/*
 
@@ -294,7 +306,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..10}; do
-            if gh api "repos/$GH_REPO/releases/latest" > feed.json && jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft == false) and (.prerelease == false) and ([.assets[].name] | contains(["Hamza-Player-Setup-"+$tag+".exe","Hamza-Player-Setup-"+$tag+".exe.minisig","SHA256SUMS.txt"]))' feed.json; then
+            if gh api "repos/$GH_REPO/releases/latest" > feed.json && jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft == false) and (.prerelease == false) and ([.assets[].name] | contains(["Hamza-Setup-"+$tag+".exe","Hamza-Setup-"+$tag+".exe.minisig","SHA256SUMS.txt"]))' feed.json; then
               echo "Verified latest stable feed $TAG"
               exit 0
             fi

@@ -1,8 +1,8 @@
 ; Both installation scopes use the NSIS shell context selected by MultiUser.
 ; Never replace an extension's default value or Windows UserChoice.
-!define PLAYER_CAP "Software\HamzaPlayer\Capabilities"
+!define PLAYER_CAP "Software\Hamza\Capabilities"
 !define PLAYER_APP "Software\Classes\Applications\Hamza.exe"
-!define PLAYER_ID "HamzaPlayer.Media"
+!define PLAYER_ID "Hamza.Media"
 
 !macro NSIS_HOOK_PREINSTALL
   Push $0
@@ -85,25 +85,25 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}" "" "همزة بلاير"
-  WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}" "FriendlyTypeName" "Hamza Player Media"
+  WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}" "" "همزة"
+  WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}" "FriendlyTypeName" "ملف وسائط همزة"
   WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}\DefaultIcon" "" '"$INSTDIR\Hamza.exe",0'
   WriteRegStr SHCTX "Software\Classes\${PLAYER_ID}\shell\open\command" "" '"$INSTDIR\Hamza.exe" "%1"'
-  WriteRegStr SHCTX "${PLAYER_APP}" "FriendlyAppName" "همزة بلاير"
+  WriteRegStr SHCTX "${PLAYER_APP}" "FriendlyAppName" "همزة"
   WriteRegStr SHCTX "${PLAYER_APP}\shell\open\command" "" '"$INSTDIR\Hamza.exe" "%1"'
-  WriteRegStr SHCTX "${PLAYER_CAP}" "ApplicationName" "همزة بلاير"
-  WriteRegStr SHCTX "${PLAYER_CAP}" "ApplicationDescription" "Hamza Player for audio, video and playlists"
+  WriteRegStr SHCTX "${PLAYER_CAP}" "ApplicationName" "همزة"
+  WriteRegStr SHCTX "${PLAYER_CAP}" "ApplicationDescription" "مشغّل صوت وفيديو وقوائم تشغيل"
   WriteRegStr SHCTX "${PLAYER_CAP}" "ApplicationIcon" '"$INSTDIR\Hamza.exe",0'
   !insertmacro MediaTypes RegisterType
-  WriteRegStr SHCTX "Software\RegisteredApplications" "Hamza Player" "${PLAYER_CAP}"
+  WriteRegStr SHCTX "Software\RegisteredApplications" "همزة" "${PLAYER_CAP}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro MediaTypes UnregisterType
-  DeleteRegValue SHCTX "Software\RegisteredApplications" "Hamza Player"
+  DeleteRegValue SHCTX "Software\RegisteredApplications" "همزة"
   DeleteRegKey SHCTX "${PLAYER_CAP}"
-  DeleteRegKey /ifempty SHCTX "Software\HamzaPlayer"
+  DeleteRegKey /ifempty SHCTX "Software\Hamza"
   DeleteRegKey SHCTX "${PLAYER_APP}"
   DeleteRegKey SHCTX "Software\Classes\${PLAYER_ID}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -115,8 +115,8 @@
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     SetShellVarContext current
-    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Player-Setup-*.part"
-    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Player-Setup-*.exe"
+    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Setup-*.part"
+    Delete "$LOCALAPPDATA\${BUNDLEID}\updates\Hamza-Setup-*.exe"
     RMDir "$LOCALAPPDATA\${BUNDLEID}\updates"
     ClearErrors
   ${EndIf}

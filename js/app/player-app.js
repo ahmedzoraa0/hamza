@@ -327,7 +327,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           miniTop.className = 'theme-mini-top';
           const miniTitle = document.createElement('span');
           miniTitle.className = 'theme-mini-title';
-          miniTitle.textContent = 'همزة بلاير';
+          miniTitle.textContent = 'همزة';
           const miniDots = document.createElement('span');
           miniDots.className = 'theme-mini-dots';
           miniDots.append(
@@ -1085,7 +1085,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           }
         }
 
-        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة بلاير on Windows to open file paths directly).`);
+        showInfo(`Parsed ${locations.length} items from "${filename}". Open the folder containing those files first (or run همزة on Windows to open file paths directly).`);
       }
 
       /* =======================================================================
@@ -3663,7 +3663,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           const dataUrl = canvas.toDataURL('image/png');
           const safeBase = (track.displayName || 'video').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60);
           const timeStamp = formatTime(el.media.currentTime || 0).replace(/:/g, '-');
-          const fileName = `همزة بلاير_${safeBase}_${timeStamp}.png`;
+          const fileName = `همزة_${safeBase}_${timeStamp}.png`;
 
           // Brief shutter flash feedback
           el.videoSnapshotFlash.classList.remove('is-flashing');
@@ -4136,7 +4136,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if (!track) {
           const isAndroid = Boolean(desktopBridge?.isAndroid);
-          el.nowPlayingKicker.textContent = 'همزة بلاير';
+          el.nowPlayingKicker.textContent = 'همزة';
           el.trackTitle.textContent = t(isAndroid ? 'stageEmptyTitleMobile' : 'stageEmptyTitle');
           el.trackTitle.classList.add('is-empty');
           if (el.audioStage) el.audioStage.classList.remove('has-track');
@@ -4151,7 +4151,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           setRangeFill(el.seekBar, 0);
           setRangeFill(el.fsSeekBar, 0);
           if (el.mobileStageCta) el.mobileStageCta.hidden = !isAndroid;
-          document.title = 'همزة بلاير';
+          document.title = 'همزة';
           notifyShellTabState();
           return;
         }
@@ -4171,7 +4171,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         el.dockNowTitle.title = track.name;
         el.dockNowMeta.textContent = `${pos} · ${track.ext} · ${state.folderName}`;
         el.fsTitleLabel.textContent = track.displayName;
-        document.title = `${track.displayName} — همزة بلاير`;
+        document.title = `${track.displayName} — همزة`;
         notifyShellTabState();
       }
 
@@ -4181,8 +4181,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (desktopBridge?.isAndroid && typeof desktopBridge.updateMediaSession === 'function') {
           Promise.resolve(
             desktopBridge.updateMediaSession({
-              title: track ? track.displayName || track.name || 'همزة بلاير' : 'همزة بلاير',
-              artist: state.folderName || 'همزة بلاير',
+              title: track ? track.displayName || track.name || 'همزة' : 'همزة',
+              artist: state.folderName || 'همزة',
               isPlaying: Boolean(track && isPlaying),
               durationMs: Number.isFinite(el.media.duration) ? Math.round(el.media.duration * 1000) : 0,
               positionMs: Number.isFinite(el.media.currentTime) ? Math.round(el.media.currentTime * 1000) : 0,
@@ -4193,9 +4193,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         try {
           if (track && typeof MediaMetadata === 'function') {
             navigator.mediaSession.metadata = new MediaMetadata({
-              title: track.displayName || track.name || 'همزة بلاير',
-              artist: state.folderName || 'همزة بلاير',
-              album: 'همزة بلاير',
+              title: track.displayName || track.name || 'همزة',
+              artist: state.folderName || 'همزة',
+              album: 'همزة',
             });
           } else if (!track) {
             navigator.mediaSession.metadata = null;
@@ -6669,8 +6669,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               el.updateActionBtn.disabled = false;
               showNotice(
                 state.lang === 'ar'
-                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ همزة بلاير ثم اضغط تثبيت مجدداً.'
-                  : (launched.message || "Allow 'Install unknown apps' for همزة بلاير, then tap Install again."),
+                  ? 'فعّل إذن "تثبيت التطبيقات غير المعروفة" لـ همزة ثم اضغط تثبيت مجدداً.'
+                  : (launched.message || "Allow 'Install unknown apps' for همزة, then tap Install again."),
                 true
               );
             } else if (!launched || (typeof launched === 'object' && launched.status === 'error')) {
@@ -7616,9 +7616,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               const ver = await desktopBridge.getAppVersion();
               if (ver) {
                 state.appVersion = ver;
-                el.menuVersionLabel.textContent = `همزة بلاير v${ver}`;
+                el.menuVersionLabel.textContent = `همزة v${ver}`;
                 const setVerLabel = document.getElementById('setAppVersionLabel');
-                if (setVerLabel) setVerLabel.textContent = `همزة بلاير v${ver}`;
+                if (setVerLabel) setVerLabel.textContent = `همزة v${ver}`;
               }
             } catch (err) {
               errorHandler.log('desktop.getAppVersion', err);
@@ -7805,7 +7805,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                 showInfo(
                   state.lang === 'ar'
                     ? 'اضغط رجوع مرة أخرى للخروج من التطبيق.'
-                    : 'Press Back again to exit همزة بلاير.'
+                    : 'Press Back again to exit همزة.'
                 );
               },
             });

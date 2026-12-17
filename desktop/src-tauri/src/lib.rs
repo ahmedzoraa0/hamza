@@ -638,14 +638,13 @@ fn verify_file_integrity(
 fn validate_minisign_trusted_comment(
     trusted_comment: &str,
     expected_version: &str,
-    expected_asset_name: &str,
+    asset: &str,
     expected_sha256: &str,
 ) -> Result<(), String> {
     let version = expected_version.trim_start_matches(['v', 'V']);
     let digest = parse_sha256_hex(expected_sha256).ok_or("Invalid update digest")?;
-    let expected =
-        format!("hamza-player|version={version}|file={expected_asset_name}|sha256={digest}");
-    if version.is_empty() || expected_asset_name.is_empty() || trusted_comment.trim() != expected {
+    let expected = format!("hamza|version={version}|file={asset}|sha256={digest}");
+    if version.is_empty() || asset.is_empty() || trusted_comment.trim() != expected {
         return Err(
             "Update refused: signed metadata does not match the version, file and digest.".into(),
         );
@@ -659,7 +658,7 @@ fn reject_incomplete_update_metadata() {
     for comment in [
         "",
         "timestamp:123 file:test.exe",
-        "hamza-player|version=2.0.1",
+        "hamza|version=2.0.1",
         "unknown|version=2.0.1",
     ] {
         assert!(validate_minisign_trusted_comment(comment, "2.0.1", "test.exe", &digest).is_err());
@@ -1854,7 +1853,7 @@ fn hamza_new_window(app: AppHandle) -> Result<bool, String> {
     let id = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
     let label = format!("win_{id}");
     let builder = WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html".into()))
-        .title("همزة بلاير")
+        .title("همزة")
         .inner_size(1200.0, 780.0)
         .min_inner_size(460.0, 540.0)
         .resizable(true)
@@ -1880,9 +1879,8 @@ fn hamza_new_window() -> Result<bool, String> {
 #[cfg(not(target_os = "android"))]
 async fn hamza_select_folder(state: State<'_, AppState>) -> Result<Option<FolderResult>, String> {
     let result = tauri::async_runtime::spawn_blocking(|| {
-        let folder = rfd::FileDialog::new()
-            .set_title("همزة بلاير")
-            .pick_folder()?;
+        let dialog = rfd::FileDialog::new().set_title("همزة");
+        let folder = dialog.pick_folder()?;
         let mut entries = Vec::new();
         scan_local_directory(&folder, "", &mut entries);
         let folder_path = folder.to_string_lossy().into_owned();
@@ -1927,7 +1925,7 @@ async fn hamza_select_files(state: State<'_, AppState>) -> Result<Option<Inspect
         all_exts.extend_from_slice(PLAYLIST_EXTS);
 
         let files = rfd::FileDialog::new()
-            .set_title("همزة بلاير")
+            .set_title("همزة")
             .add_filter("Media & Playlists", &all_exts)
             .pick_files()?;
 
@@ -2921,7 +2919,7 @@ fn player_update<'a>(
     if parse_semver(version) <= parse_semver(current) {
         return Ok(None);
     }
-    let name = format!("Hamza-Player-Setup-{version}.exe");
+    let name = format!("Hamza-Setup-{version}.exe");
     let asset = release["assets"]
         .as_array()
         .ok_or("missing assets")?
@@ -2935,12 +2933,12 @@ fn player_update<'a>(
 fn player_update_qa() {
     for tag in ["2.0.0", "v2.0.0"] {
         let r = serde_json::json!({"tag_name":tag, "assets":[
-            {"name":"old-setup.exe"}, {"name":"Hamza-Player-Setup-2.0.0.exe"}
+            {"name":"old-setup.exe"}, {"name":"Hamza-Setup-2.0.0.exe"}
         ]});
         for prior in ["1.2.0", "1.16.0"] {
             let (version, asset) = player_update(&r, prior).unwrap().unwrap();
             assert_eq!(version, "2.0.0");
-            assert_eq!(asset["name"], "Hamza-Player-Setup-2.0.0.exe");
+            assert_eq!(asset["name"], "Hamza-Setup-2.0.0.exe");
         }
         for current in ["2.0.0", "2.0.3"] {
             assert!(player_update(&r, current).unwrap().is_none());
@@ -2980,7 +2978,7 @@ async fn hamza_check_updates(
         let agent = build_secure_http_agent(10, 20);
         let resp = agent
             .get(&url)
-            .set("User-Agent", "Hamza-Player-Updater")
+            .set("User-Agent", "Hamza-Updater")
             .set("Accept", "application/vnd.github+json")
             .call()
             .map_err(|_| "Could not contact GitHub Releases.".to_string())?;
@@ -3055,7 +3053,7 @@ async fn hamza_check_updates(
                     let agent = build_secure_http_agent(10, 15);
                     let resp = agent
                         .get(&sum_url)
-                        .set("User-Agent", "Hamza-Player-Updater")
+                        .set("User-Agent", "Hamza-Updater")
                         .call()
                         .map_err(|_| "Failed to fetch checksum manifest.".to_string())?;
                     validate_update_download_url(resp.get_url(), &repo_clone)?;
@@ -3103,7 +3101,7 @@ async fn hamza_check_updates(
         let agent = build_secure_http_agent(10, 15);
         let resp = agent
             .get(&sig_url)
-            .set("User-Agent", "Hamza-Player-Updater")
+            .set("User-Agent", "Hamza-Updater")
             .call()
             .map_err(|_| "Failed to fetch update signature file.".to_string())?;
         validate_update_download_url(resp.get_url(), &repo_clone)?;
@@ -3155,7 +3153,7 @@ fn resolve_update_cache_dir(app: &AppHandle) -> PathBuf {
     let base = app
         .path()
         .app_cache_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("hamza-player"));
+        .unwrap_or_else(|_| std::env::temp_dir().join("hamza"));
     let dir = base.join("updates");
     let _ = fs::create_dir_all(&dir);
     dir
@@ -3165,7 +3163,7 @@ fn sweep_old_update_installers(dir: &Path, keep: Option<&Path>) {
     if let Ok(entries) = fs::read_dir(dir) {
         for ent in entries.flatten() {
             let name = ent.file_name().to_string_lossy().into_owned();
-            if name.starts_with("Hamza-Player-Setup-") && Some(ent.path().as_path()) != keep {
+            if name.starts_with("Hamza-Setup-") && Some(ent.path().as_path()) != keep {
                 let _ = fs::remove_file(ent.path());
             }
         }
@@ -3268,8 +3266,8 @@ async fn hamza_download_update(app: AppHandle, state: State<'_, AppState>) -> Re
     if let Ok(active) = state.downloaded_installer.lock() {
         sweep_old_update_installers(&updates_dir, active.as_deref());
     }
-    let part_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.part"));
-    let final_path = updates_dir.join(format!("Hamza-Player-Setup-{safe_ver}-{nonce}.exe"));
+    let part_path = updates_dir.join(format!("Hamza-Setup-{safe_ver}-{nonce}.part"));
+    let final_path = updates_dir.join(format!("Hamza-Setup-{safe_ver}-{nonce}.exe"));
     let part_clone = part_path.clone();
     let final_clone = final_path.clone();
     let sha_clone = sha256_str.clone();
@@ -3282,7 +3280,7 @@ async fn hamza_download_update(app: AppHandle, state: State<'_, AppState>) -> Re
         let agent = build_secure_http_agent(10, 60);
         let resp = agent
             .get(&url)
-            .set("User-Agent", "Hamza-Player-Updater")
+            .set("User-Agent", "Hamza-Updater")
             .call()
             .map_err(|_| "Update download failed due to a network error.".to_string())?;
 
@@ -3934,7 +3932,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{safe_title} — همزة بلاير Cast</title>
+<title>{safe_title} — همزة</title>
 <style>
   *{{box-sizing:border-box;margin:0;padding:0}}
   html,body{{width:100%;height:100%;background:#040806;color:#edf5ef;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}}
@@ -3948,7 +3946,7 @@ fn build_cast_receiver_html(title: &str, has_sub: bool, token: &str) -> String {
 </head>
 <body>
   <div class="wrap">
-    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة بلاير Cast — {safe_title}</span></div></div>
+    <div class="hud" id="hud"><div class="pill"><span class="dot"></span><span>همزة — {safe_title}</span></div></div>
     <video id="v" controls autoplay playsinline crossorigin="anonymous" src="/media?token={safe_token}">{track_tag}</video>
   </div>
   <script>
@@ -4908,7 +4906,7 @@ pub fn run() {
         })
         .invoke_handler(player_ipc)
         .build(tauri::generate_context!())
-        .expect("error while building Hamza");
+        .expect("error while building همزة");
 
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
@@ -5119,7 +5117,7 @@ mod tests {
     fn update_url_and_version_validation_blocks_untrusted_sources() {
         let repo = "ahmedzoraa0/hamza";
         assert!(validate_update_download_url(
-            "https://github.com/ahmedzoraa0/hamza/releases/download/v1.5.0/Hamza-Player-Setup-1.5.0.exe",
+            "https://github.com/ahmedzoraa0/hamza/releases/download/v1.5.0/Hamza-Setup-1.5.0.exe",
             repo
         )
         .is_ok());
@@ -5344,44 +5342,25 @@ mod tests {
     #[test]
     fn minisign_trusted_comment_blocks_version_file_and_digest_replay() {
         let digest = "a".repeat(64);
-        let valid = format!(
-            "hamza-player|version=1.7.0|file=Hamza-Player_1.7.0_x64-setup.exe|sha256={digest}"
-        );
-        assert!(validate_minisign_trusted_comment(
-            &valid,
-            "1.7.0",
-            "Hamza-Player_1.7.0_x64-setup.exe",
-            &digest
-        )
-        .is_ok());
+        let name = "Hamza-Setup-1.7.0.exe";
+        let valid = format!("hamza|version=1.7.0|file={name}|sha256={digest}");
+        assert!(validate_minisign_trusted_comment(&valid, "1.7.0", name, &digest).is_ok());
 
         // Version mismatch (downgrade/replay attack) MUST fail
-        assert!(validate_minisign_trusted_comment(
-            &valid,
-            "1.8.0",
-            "Hamza-Player_1.7.0_x64-setup.exe",
-            &digest
-        )
-        .is_err());
+        assert!(validate_minisign_trusted_comment(&valid, "1.8.0", name, &digest).is_err());
 
         // Filename mismatch MUST fail
         assert!(validate_minisign_trusted_comment(
             &valid,
             "1.7.0",
-            "Hamza-Player_1.7.0_x64-other.exe",
+            "Hamza_1.7.0_x64-other.exe",
             &digest
         )
         .is_err());
 
         // Digest mismatch MUST fail
         let wrong_digest = "b".repeat(64);
-        assert!(validate_minisign_trusted_comment(
-            &valid,
-            "1.7.0",
-            "Hamza-Player_1.7.0_x64-setup.exe",
-            &wrong_digest
-        )
-        .is_err());
+        assert!(validate_minisign_trusted_comment(&valid, "1.7.0", name, &wrong_digest).is_err());
     }
 
     #[test]

@@ -747,7 +747,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
   await runTest('Mini Player & UI v1.7.0: SVG-only Mini Player HUD with seek/presets/controls & synced hints', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
-    assert.ok(html.includes(`همزة بلاير v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
+    assert.ok(html.includes(`همزة v${deskPkg.version}`), 'Menu version label must match desktop/package.json');
     assert.ok(html.includes('id="miniSeekSlider"'), 'Mini Player must include #miniSeekSlider');
     assert.ok(html.includes('id="miniTimeLabel"'), 'Mini Player must include #miniTimeLabel');
     assert.ok(html.includes('id="miniSizeBtn"'), 'Mini Player must include #miniSizeBtn');
@@ -815,9 +815,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const deskPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
     const signing = fs.readFileSync(path.join(ROOT,'desktop/player/package.ps1'),'utf8');
-    assert.ok(releaseYml.includes('gh release create') && releaseYml.includes('همزة بلاير $TAG'));
+    assert.ok(releaseYml.includes('gh release create') && releaseYml.includes('همزة $TAG'));
     assert.ok(releaseYml.includes('sha256sum -c SHA256SUMS.txt') && releaseYml.includes('Missing update verification key'));
-    assert.ok(signing.includes('hamza-player|version=$version|file=$fileName|sha256=$fileHash'));
+    assert.ok(signing.includes('hamza|version=$version|file=$fileName|sha256=$fileHash'));
     assert.ok(signing.includes('minisign -V') && signing.includes("throw 'Installer signature check failed'"));
 
     const ciYml = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
@@ -1840,21 +1840,21 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.equal(resLegacy.state.savedPlaylists[0].name, 'Old Brand Playlist');
     // New exports carry the Hamza tag while keeping the hamza-backup-v1 format key
     const newExport = smLegacy.exportBackupJson({});
-    assert.equal(JSON.parse(newExport).app, 'همزة بلاير');
+    assert.equal(JSON.parse(newExport).app, 'همزة');
     assert.equal(JSON.parse(newExport).backupFormat, 'hamza-backup-v1');
 
     const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-    assert.ok(releaseYml.includes('Hamza-Player-Setup-$TAG.exe'));
-    assert.ok(releaseYml.includes('hamza-player|version=$TAG|file=$name|sha256='));
+    assert.ok(releaseYml.includes('Hamza-Setup-$TAG.exe'));
+    assert.ok(releaseYml.includes('hamza|version=$TAG|file=$name|sha256='));
     assert.ok(releaseYml.includes('releases/latest'));
 
     const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
     assert.equal(tauriConf.identifier, 'com.hamza.player', 'Tauri identifier must stay com.hamza.player');
-    assert.equal(tauriConf.productName,'همزة بلاير'); assert.equal(tauriConf.mainBinaryName,'Hamza');
+    assert.equal(tauriConf.productName,'همزة'); assert.equal(tauriConf.mainBinaryName,'Hamza');
     const storageSrc = fs.readFileSync(path.join(ROOT, 'js/modules/storage-manager.js'), 'utf8');
     assert.ok(storageSrc.includes('hamza_media_player_state'), 'localStorage keys must stay hamza_*');
     const libRs = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
-    assert.ok(libRs.includes('hamza-player|'), 'Rust updater must keep hamza-player| signature prefix');
+    assert.ok(libRs.includes('hamza|'), 'Rust updater must keep hamza| signature prefix');
 
     // (d) No user-visible AAZ Player strings remain in shipped UI surfaces
     const surfaces = [
@@ -1872,13 +1872,13 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       assert.ok(!src.includes('حمزة'), `${rel} must not contain the misspelled Arabic product name`);
     }
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(indexHtml.includes('<title>همزة بلاير</title>'), 'document title must be همزة بلاير');
+    assert.ok(indexHtml.includes('<title>همزة</title>'), 'document title must be همزة');
     const installerHooks = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/windows/hooks.nsh'), 'utf8');
-    assert.ok(installerHooks.includes('FriendlyAppName" "همزة بلاير"'));
+    assert.ok(installerHooks.includes('FriendlyAppName" "همزة"'));
     assert.ok(installerHooks.includes('NSIS_HOOK_PREUNINSTALL') && installerHooks.includes('UnregisterType'));
 
     const rustSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/lib.rs'), 'utf8');
-    assert.ok(rustSource.includes('همزة بلاير Cast'), 'native LAN receiver UI must use the corrected Arabic brand');
+    assert.ok(rustSource.includes('همزة'), 'native LAN receiver UI must use the corrected Arabic brand');
     const rustFolderReader = rustSource.slice(rustSource.indexOf('async fn hamza_read_folder('), rustSource.indexOf('async fn hamza_read_text_file('));
     assert.ok(rustFolderReader.includes('authorized_dirs'), 'saved-folder reads must check an existing folder grant');
     const inspectPathsRust = rustSource.slice(rustSource.indexOf('async fn hamza_inspect_paths('), rustSource.indexOf('fn hamza_set_always_on_top('));
@@ -1895,7 +1895,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const errorSource = fs.readFileSync(path.join(ROOT, 'js/utils/error-handler.js'), 'utf8');
     assert.ok(!errorSource.includes('[AAZ'), 'error log labels must not expose the legacy brand');
     const appSource = fs.readFileSync(path.join(ROOT, 'js/app/player-app.js'), 'utf8');
-    assert.ok(appSource.includes('همزة بلاير_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
+    assert.ok(appSource.includes('همزة_${safeBase}_${timeStamp}.png'), 'snapshot filenames must use the corrected Arabic brand');
     assert.ok(!appSource.includes('AAZ_${safeBase}_${timeStamp}.png'), 'snapshot filenames must not expose the legacy brand');
     // Existing native Windows taskbar controls and Mini Player are audited, not duplicated.
     const taskbarSource = fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/taskbar.rs'), 'utf8');
@@ -1909,8 +1909,14 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     const miniLayoutSource = fs.readFileSync(path.join(ROOT, 'js/modules/window-layout.js'), 'utf8');
     assert.ok(miniLayoutSource.includes('resizeMiniPreset') && miniLayoutSource.includes('captureAndSaveCurrentGeometry'), 'Mini Player resizing and geometry persistence must remain connected');
 
-    const arabicName = 'همزة بلاير';
+    const arabicName = 'همزة';
     assert.equal(tauriConf.productName, arabicName);
+    assert.equal(tauriConf.app.windows[0].title, arabicName);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'))).productName, arabicName);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'metadata.json'))).name, arabicName);
+    assert.ok(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/src/player.rs'), 'utf8').includes('.tooltip("همزة")'));
+    assert.ok(installerHooks.includes('ApplicationName" "همزة"'));
+    assert.ok(indexHtml.includes('<span>همزة</span>'));
     const scanExtensions = new Set(['.js', '.cjs', '.mjs', '.ts', '.json', '.html', '.css', '.md', '.rs', '.kt', '.nsh', '.toml', '.yml', '.yaml', '.xml', '.txt', '.properties', '.gradle', '.bat', '.ps1', '.svg']);
     const ignoredDirs = new Set(['.git', 'node_modules', 'dist', 'target', 'gen', '.gradle']);
     const scanFiles = [];
@@ -1930,7 +1936,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       if (rel === 'CHANGELOG.md') return 'historical release notes; do not rewrite past release history';
       if (rel === 'tests/run-tests.cjs') return 'legacy backup fixtures, negative assertions, and compatibility tests';
       if (rel === 'desktop/src-tauri/windows/hooks.nsh' && line.includes('حمزة.lnk')) return 'remove shortcuts created by the misspelled v1.14.1 installer';
-      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('Hamza-Player-Updater') || line.includes('Hamza-Player-Setup-') || line.includes('Hamza-Player_') || line.includes('X-Hamza-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
+      if (rel === 'desktop/src-tauri/src/lib.rs' && (line.includes('Hamza-Updater') || line.includes('Hamza-Setup-') || line.includes('Hamza_') || line.includes('X-Hamza-Token'))) return 'legacy updater User-Agent/cache prefix or signed-installer regression fixture';
       if (rel === 'js/app/player-app.js' && line.includes('HamzaMediaPlayerDB')) return 'persistent IndexedDB database name; renaming requires a data migration';
       if (['desktop/android-native/MainActivity.kt', 'js/core/desktop-bridge.js', 'docs/MEDIA-ENGINES.md'].includes(rel) && line.includes('AAZAndroid')) return 'existing Kotlin/JavaScript bridge contract; renaming requires coordinated compatibility migration';
       if (line.includes('AAZ_MEDIA3') || line.includes('AAZ_UPDATER_')) return 'existing build, signing, or CI environment variable contract';
@@ -1949,6 +1955,9 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
       const rel = path.relative(ROOT, absPath).split(path.sep).join('/');
       const lines = fs.readFileSync(absPath, 'utf8').split('\n');
       lines.forEach((line, idx) => {
+        if (/^(?:js\/|css\/|index\.html$|desktop\/(?:src-tauri\/|player\/)|metadata\.json$)/.test(rel)) {
+          assert.doesNotMatch(line, /همزة\s+(?:بلاير|بلير|استوديو|ستوديو|player|studio)|hamza[ -]+(?:player|studio)\b/i, rel+' must use the Arabic name alone');
+        }
         if (!/(حمزة|AAZ Player|AAZ|AZ0)/.test(line)) return;
         const reason = legacyReason(rel, line);
         assert.ok(reason, `Undocumented legacy branding hit in ${rel}:${idx + 1}: ${line.trim()}`);
@@ -1965,7 +1974,7 @@ const lyricsPanelMod = await import(pathToFileURL(path.join(ROOT, 'js/modules/ly
     assert.ok(fs.existsSync(path.join(ROOT, 'public/brand/hamza-icon.svg')), 'Hamza icon SVG must ship in public/brand');
     assert.ok(!fs.existsSync(path.join(ROOT, 'public/brand/az0-icon.svg')), 'old AZ0 brand assets must be gone');
     assert.ok(indexHtml.includes('./brand/hamza-icon.svg'), 'index.html must reference the Hamza icon (favicon + header)');
-    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة بلاير</span>'), 'header wordmark must read همزة بلاير');
+    assert.ok(indexHtml.includes('<span class="brand-wordmark">همزة</span>'), 'header wordmark must read همزة');
     const icoSize = fs.statSync(path.join(ROOT, 'desktop/assets/icon.ico')).size;
     assert.ok(icoSize > 4000, 'desktop icon.ico must be a real multi-size icon');
     const css = readStyles();

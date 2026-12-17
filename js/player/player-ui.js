@@ -256,7 +256,7 @@ export function playerUI(api){
   }
   function toggle(key){options[key]=!options[key];refresh()}
   function themes(){
-    const box=open(tr('عوالم همزة بلاير','Theme gallery'));
+    const box=open(tr('عوالم همزة','Theme gallery'));
     const modes=node('div',box,null,'playerUIRow');
     for(const [id,ar,en] of [['dark','داكن','Dark'],['light','فاتح','Light']]){
       const b=button(modes,tr(ar,en),()=>{
@@ -409,8 +409,7 @@ export function playerUI(api){
   const home=node('section',stage,null,'playerUIHome');
   function welcome(){
     home.replaceChildren();
-    node('small',home,'HAMZA   /   02');
-    node('h1',home,tr('مرحباً بك في همزة بلاير','Welcome to همزة بلاير'));
+    node('h1',home,'همزة');
     const row=node('div',home,null,'playerUIRow');
     for(const id of ['openFilesBtn','openFolderBtn'])button(row,$(id).textContent.trim(),()=>$(id).click());
     const recent=node('div',home,null,'playerUIRow');

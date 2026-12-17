@@ -8,9 +8,9 @@ export function ask(message,ok='',notice=false){
     const dialog=document.createElement('dialog');
     dialog.className='playerUIQuestion';
     dialog.setAttribute('role','alertdialog');
-    dialog.setAttribute('aria-label','همزة بلاير');
+    dialog.setAttribute('aria-label','همزة');
     const name=document.createElement('strong');
-    name.textContent='همزة بلاير';
+    name.textContent='همزة';
     const copy=document.createElement('p');
     copy.textContent=message;copy.dir='auto';copy.id='message-'+crypto.randomUUID();
     dialog.setAttribute('aria-describedby',copy.id);

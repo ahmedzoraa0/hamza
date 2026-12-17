@@ -1,8 +1,8 @@
 {
-  "name": "hamza-player",
-  "productName": "همزة بلاير",
+  "name": "hamza",
+  "productName": "همزة",
   "version": "2.0.1",
-  "description": "Hamza Player for Windows",
+  "description": "همزة لويندوز",
   "author": "Ahmed Zoraa",
   "license": "MIT",
   "scripts": {
