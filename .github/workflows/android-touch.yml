@@ -27,8 +27,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Run shared player tests
+        run: |
+          node desktop/scripts/prepare-ci.cjs
+          node tests/run-tests.cjs
       - name: Build the Android app
-        run: gradle -p android assembleDebug --console=plain
+        run: gradle -p android assembleDebug assembleDebugAndroidTest --console=plain
+      - name: Allow the hosted runner to use KVM
+        run: sudo chown "$(whoami)" /dev/kvm
+      - name: Exercise WebView and Media3 on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: gradle -p android connectedDebugAndroidTest --console=plain
+      - name: Print device failures
+        if: failure()
+        run: |
+          find android/build/outputs/androidTest-results -name '*.xml' -exec head -c 6000 {} \; || true
+          adb logcat -d -s AndroidRuntime:E chromium:E | tail -80 || true
       - name: Verify signed preview package and bundled UI
         run: |
           set -euo pipefail

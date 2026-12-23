@@ -52,7 +52,6 @@ abstract class MobileHost : ComponentActivity() {
 
     override fun onDestroy() {
         (browser.parent as? FrameLayout)?.removeView(browser)
-        browser.removeJavascriptInterface("AAZAndroid")
         browser.destroy()
         super.onDestroy()
     }

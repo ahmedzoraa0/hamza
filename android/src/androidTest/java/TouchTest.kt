@@ -1,0 +1,84 @@
+package com.aaz.player
+
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class TouchTest {
+    private fun browser(v: View): WebView? {
+        if (v is WebView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) browser(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun ActivityScenario<MainActivity>.js(code: String): String {
+        val result = ArrayBlockingQueue<String>(1)
+        onActivity { a ->
+            val web = checkNotNull(browser(a.window.decorView))
+            web.evaluateJavascript(code) { result.offer(it ?: "null") }
+        }
+        return result.poll(8, TimeUnit.SECONDS) ?: error("WebView timeout")
+    }
+
+    private fun ActivityScenario<MainActivity>.until(code: String) {
+        repeat(80) {
+            if (js(code) == "true") return
+            Thread.sleep(200)
+        }
+        error("Not ready: $code. UI = " + js("document.body?.innerText?.slice(0,350)"))
+    }
+
+    @Test fun launchLocalAudioAndNavigate() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val ctx = inst.targetContext
+        inst.uiAutomation.executeShellCommand("pm grant " + ctx.packageName + " android.permission.POST_NOTIFICATIONS").use {
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
+        }
+        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val file = File(dir, "touch-test.wav")
+        val n = 8000 * 30 * 2
+        val buf = ByteBuffer.allocate(44 + n).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray()).putInt(36 + n).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(n)
+        file.writeBytes(buf.array())
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        val intent = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "audio/wav").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            ActivityScenario.launch<MainActivity>(intent).use { app ->
+                app.until("document.querySelectorAll('.tab').length===4")
+                app.until("document.querySelector('#track h2')?.textContent==='touch-test'")
+                app.until("document.querySelector('#duration')?.textContent==='0:30'")
+                app.until("Number(document.querySelector('#seek').value) > 0")
+                app.js("document.querySelector('#transport .mainPlay').click()")
+                app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
+                app.js("document.querySelector('#now [data-icon=more]').parentNode.click()")
+                app.until("document.querySelector('dialog').open")
+                app.js("window.__aazHandleAndroidBack()")
+                app.until("!document.querySelector('dialog').open && !document.getElementById('player').hidden")
+                app.js("window.__aazHandleAndroidBack()")
+                app.until("!document.querySelector('#mini').hidden && !document.querySelector('#home').hidden")
+                app.js("document.querySelectorAll('.tab')[2].click()")
+                app.until("document.querySelectorAll('.world').length===11")
+                app.js("document.querySelectorAll('.world')[1].click()")
+                app.until("document.documentElement.dataset.skin==='winter'")
+                app.js("document.querySelectorAll('.tab')[3].click()")
+                app.until("document.querySelectorAll('#page .row').length >= 8")
+            }
+        } finally { file.delete() }
+    }
+}

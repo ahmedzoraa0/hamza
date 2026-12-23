@@ -303,6 +303,8 @@ class MainActivity : TauriActivity() {
             orientationListener?.disable()
         } catch (_: Exception) {
         }
+        activeWebView?.removeJavascriptInterface("AAZAndroid")
+        activeWebView = null
         AazPlaybackService.actionDispatch = null
         try {
             nativeEngine?.release()

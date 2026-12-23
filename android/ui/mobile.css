@@ -103,7 +103,8 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;b
 #player{grid-template-rows:auto minmax(130px,1fr) auto;overflow:hidden}
 #now{justify-content:space-between;z-index:2}#now b{font-size:15px}
 #mediaStage{display:grid;align-items:center;justify-items:center;position:relative;min-height:0;overflow:hidden;touch-action:none}
-#record{height:94%;max-width:min(85vw,540px);max-height:540px;place-self:center}
+#mediaStage{container-type:size}
+#record{height:min(94%,85vw,540px);width:min(94cqh,85vw,540px);place-self:center}
 #record:before{content:"";position:absolute;inset:12%;background:var(--cover,var(--tone));opacity:var(--glow);filter:blur(60px);border-radius:50%;z-index:-1}
 #art{position:absolute;width:66%;height:66%;inset:17%;object-fit:cover;border-radius:var(--shape);box-shadow:0 6px 24px #0005}
 #deck{width:min(100%,620px);justify-self:center;padding:4px var(--pad) 16px}
@@ -122,15 +123,20 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;b
 .video #now,.video #deck{background:var(--bg-canvas);width:100%;max-width:100%}
 .video #mediaStage *:not(button){touch-action:none}
 #videoFrame{position:absolute;inset:0;border:0 solid black;pointer-events:none}
-#sub{position:absolute;left:3%;right:3%;text-align:center;line-height:1.5;white-space:pre-line;paint-order:stroke fill;overflow-wrap:anywhere}
+#sub{position:absolute;bottom:var(--baseline);left:3%;right:3%;text-align:center;line-height:1.5;white-space:pre-line;paint-order:stroke fill;overflow-wrap:anywhere}
 #sub span{padding:2px 6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 #videoKeys{display:none}
-.cinema #mediaStage{position:absolute;inset:0}
+.cinema #mediaStage{position:fixed;inset:0;min-height:0}
+.cinema:not(.conceal):not(.pip) #sub{bottom:max(var(--baseline),var(--raise))}
+.cinema #now{padding-inline-end:min(50vw,224px)}
 .cinema #now,.cinema #deck,.cinema #videoKeys{position:absolute;left:0;right:0;background:linear-gradient(#000b,transparent);color:white;z-index:2;--faint:#eee}
 .cinema #now{top:0}
 .cinema #deck{bottom:0;padding:0 16px 10px;background:linear-gradient(transparent,#000d)}
 .cinema #track,.cinema #tools,.cinema.conceal :is(#now,#deck,#videoKeys),.pip :is(#now,#deck,#videoKeys){display:none}
-.cinema #videoKeys{display:flex;justify-content:center;gap:10px;bottom:156px;background:none}
+.cinema #videoKeys{display:flex;justify-content:center;gap:0;top:6px;right:auto;left:60px;bottom:auto;background:none;z-index:3}
+.cinema #now{padding-inline-end:10px}
+.cinema #now b{padding-left:198px}
+@media(max-width:560px){.cinema #now b{visibility:hidden}.cinema #videoKeys{left:50%;transform:translateX(-50%)}}
 .cinema #transport{max-width:500px;margin:auto}
 .cinema #transport .mainPlay{width:56px;height:56px}
 @media (max-height:620px){
@@ -144,7 +150,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;b
  #player:not(.cinema){grid-template-columns:minmax(0,1fr) minmax(302px,48%);grid-template-rows:auto minmax(0,1fr)}
  #player:not(.cinema) #now{grid-column:1/-1}
  #player:not(.cinema) #deck{height:100%;overflow:auto;align-content:center;padding-inline:14px}
- #record{height:auto;width:min(88%,68vh);max-height:none}
+ #record{height:auto;width:min(88%,68vh,520px);max-height:none}
  .worlds{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
  .welcome{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto 1fr;align-items:center;column-gap:16px;padding:0}
  .welcome h2{align-self:end}.welcome .link{align-self:start}

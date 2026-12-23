@@ -100,7 +100,7 @@ function aspect(box){
     s.aspect=v;setting('defaultAspectRatio',v);s.zoom=1;s.dx=s.dy=0;emit('surface');
   });
   bool(box,tr('إيماءات الفيديو','Video gestures'),'gestures');
-  toggle(box,tr('صورة داخل صورة عند المغادرة','PiP on leaving the app'),pref.autoPip,v=>{set('autoPip',v);window.AAZAndroid?.setAutoPip(v)});
+  toggle(box,tr('صورة داخل صورة عند المغادرة','PiP on leaving the app'),pref.autoPip,v=>{set('autoPip',v);api?.setAutoPip(v)});
   el('p',box,'hint',tr('انقر مرتين على أحد الجانبين للتخطي، واضغط باستمرار لسرعة ٢×. اسحب يمينًا ويسارًا للتنقّل، أو رأسيًا على اليمين للصوت وعلى اليسار للسطوع.','Double tap either side to skip. Hold for 2×. Swipe across to seek, or vertically on the right for volume and left for brightness.'));
 }
 function audio(box){

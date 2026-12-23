@@ -50,7 +50,7 @@ export function design(){
     root.style.setProperty('--'+k,v);
   }
   api?.setSystemBarStyle(css.getPropertyValue(light?'--light':'--night').trim(),light);
-  window.AAZAndroid?.setAutoPip?.(pref.autoPip);
+  api?.setAutoPip(pref.autoPip);
   emit('design');
 }
 export function remember(){
@@ -60,7 +60,7 @@ export function remember(){
   }catch{notice(tr('تعذّر حفظ الإعدادات','Settings could not be saved'))}
 }
 export function mix(){
-  window.AAZAndroid?.nativeCall('mix',JSON.stringify({...pref.mix,gains:state.eqGains}));
+  native?.mix({...pref.mix,gains:state.eqGains});
 }
 export function all(){return items(state.mediaLibrary.folders.flatMap(f=>f.items))}
 export function collect(entries,path='picked',name=''){
@@ -116,7 +116,7 @@ export async function play(t,queue=live.queue,expand=true,start){
   native.setVolume(live.volume);native.setRate(live.rate);mix();
   if(t.kind==='video'&&pref.autoSub){
     const sidecar=await api.findNearbySubtitle(t.fullPath,settings.defaultSubtitleLang,pref.lang).catch(()=>null);
-    if(id===serial&&sidecar?.text&&!live.subtitles.length)live.subtitles=parseCues(sidecar.text);
+    if(id===serial&&sidecar?.text&&!live.subtitles.length){live.subtitles=parseCues(sidecar.text);emit('time')}
   }
 }
 export function step(delta,ended=false){

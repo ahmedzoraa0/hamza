@@ -80,6 +80,7 @@ export function createNativePlayerApi(getNative, eventListeners) {
       });
       return Boolean(res.ok);
     },
+    mix: (config) => call('mix', config),
     play: () => call('play'),
     pause: () => call('pause'),
     seek: (seconds) => call('seek', { ms: Math.max(0, Math.round(num(seconds) * 1000)) }),
@@ -534,6 +535,8 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return Promise.resolve(() => {});
     },
+    resetBrightness: () => getAndroidNative()?.setBrightness?.(-1),
+    setAutoPip: (enabled) => getAndroidNative()?.setAutoPip?.(Boolean(enabled)),
     setScreenBrightness: (level) => {
       const native = getAndroidNative();
       const clamped = Math.min(1, Math.max(0.05, Number(level) || 0.5));

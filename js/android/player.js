@@ -34,7 +34,7 @@ function surface(){
   panel.hidden=!show;$('record').hidden=show;
   if(show!==lastVisible){
     native?.setVideoVisible(show);api?.setVideoMode(show);lastVisible=show;lastRect='';
-    if(!show)window.AAZAndroid?.setBrightness(-1);
+    if(!show)api?.resetBrightness();
   }
   if(immersive!==fs){
     immersive=fs;api?.setImmersiveFullscreen(fs);
@@ -49,9 +49,11 @@ function surface(){
     // Mask only the letterboxes so the transparent center exposes the native video.
     const side=Math.max(0,(box.width-rect.width)/2),top=Math.max(0,(box.height-rect.height)/2);
     panel.style.borderWidth=top+'px '+side+'px';
+    panel.style.setProperty('--raise',Math.max(0,155-top)+'px');
     const sub=$('sub'),st=pref.style,px=Math.min(box.height,rect.height),py=Math.min(box.width,rect.width);
     const k=clamp(Math.min(px/480,py/460),.53,2.2);
-    Object.assign(sub.style,{bottom:st.bottomOffset+'%',fontSize:clamp(st.fontSize*k,12,px*.24)+'px',
+    sub.style.setProperty('--baseline',st.bottomOffset+'%');
+    Object.assign(sub.style,{fontSize:clamp(st.fontSize*k,12,px*.24)+'px',
       fontWeight:st.fontWeight,color:st.textColor,fontFamily:st.fontFamily,
       textShadow:'0 1px '+st.shadowBlur+'px '+st.outlineColor,webkitTextStroke:st.outlineWidth*k+'px '+st.outlineColor});
     Object.assign(sub.firstElementChild.style,{background:st.bgColor+Math.round(st.bgOpacity*2.55).toString(16).padStart(2,'0'),
@@ -188,6 +190,7 @@ export function setupPlayer(run){
   on('expand',expand);on('collapse',collapse);
   on('design',()=>{controls();lastVisible=undefined;surface()});
   new ResizeObserver(surface).observe(stage);
+  window.addEventListener('resize',()=>requestAnimationFrame(surface));
   document.addEventListener('visibilitychange',visual);
   return ()=>{if(!expanded())return false;if(s.fullscreen)full();else collapse();return true};
 }

@@ -16,6 +16,7 @@ android {
         applicationId = "com.aaz.player"
         minSdk = 24
         targetSdk = 35
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = semver
         versionCode = parts[0]*10000 + parts[1]*100 + parts[2]
     }
@@ -42,6 +43,9 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
