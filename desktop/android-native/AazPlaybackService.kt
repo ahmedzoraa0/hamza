@@ -93,13 +93,17 @@ class AazPlaybackService : Service() {
 
         try {
             val session = MediaSession(this, "AAZPlayerServiceSession")
+            val owner = actionDispatch
+            fun dispatch(action: String) {
+                if (mediaSession === session && actionDispatch === owner) owner?.invoke(action)
+            }
             session.setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { actionDispatch?.invoke("play") }
-                override fun onPause() { actionDispatch?.invoke("pause") }
-                override fun onSkipToNext() { actionDispatch?.invoke("next") }
-                override fun onSkipToPrevious() { actionDispatch?.invoke("prev") }
+                override fun onPlay() { dispatch("play") }
+                override fun onPause() { dispatch("pause") }
+                override fun onSkipToNext() { dispatch("next") }
+                override fun onSkipToPrevious() { dispatch("prev") }
                 override fun onStop() {
-                    actionDispatch?.invoke("stop")
+                    dispatch("stop")
                     stopPlaybackForeground()
                 }
             })
@@ -149,6 +153,7 @@ class AazPlaybackService : Service() {
         abandonAudioFocus()
         releaseWakeLock()
         try {
+            mediaSession?.setCallback(null)
             mediaSession?.isActive = false
             mediaSession?.release()
         } catch (_: Exception) {

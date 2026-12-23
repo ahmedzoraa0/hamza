@@ -76,6 +76,21 @@ class TouchTest {
         error("No visible video ($hits red samples, center=${center.toUInt().toString(16)}, foreground=${automation.rootInActiveWindow?.packageName})")
     }
 
+    private fun audioFixture(ctx: android.content.Context): Pair<File,Intent> {
+        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val file = File(dir, "touch-test.wav")
+        val n = 8000 * 30 * 2
+        val buf = ByteBuffer.allocate(44 + n).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray()).putInt(36 + n).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(n)
+        file.writeBytes(buf.array())
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        val intent = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "audio/wav").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return file to intent
+    }
+
     @Test fun visibleVideoAndFullscreen() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val ctx = inst.targetContext
@@ -106,6 +121,15 @@ class TouchTest {
                 app.waitForWindow()
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.getElementById('player').classList.contains('cinema') && !document.getElementById('player').hidden")
+                // New ACTION_VIEW while the same, paused video activity is alive.
+                val (audio, next) = audioFixture(ctx)
+                try {
+                    app.onActivity { it.startActivity(next) }
+                    app.until("document.querySelector('#track h2')?.textContent==='touch-test' && !document.getElementById('player').classList.contains('video')")
+                    app.until("document.querySelector('#duration')?.textContent==='0:30' && Number(document.querySelector('#seek').value) > 0")
+                    app.js("document.querySelector('#transport .mainPlay').click()")
+                    app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
+                } finally { audio.delete() }
             }
         } finally { file.delete() }
     }
@@ -116,17 +140,7 @@ class TouchTest {
         inst.uiAutomation.executeShellCommand("pm grant " + ctx.packageName + " android.permission.POST_NOTIFICATIONS").use {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
         }
-        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
-        val file = File(dir, "touch-test.wav")
-        val n = 8000 * 30 * 2
-        val buf = ByteBuffer.allocate(44 + n).order(ByteOrder.LITTLE_ENDIAN)
-        buf.put("RIFF".toByteArray()).putInt(36 + n).put("WAVEfmt ".toByteArray()).putInt(16)
-            .putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
-            .put("data".toByteArray()).putInt(n)
-        file.writeBytes(buf.array())
-        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
-        val intent = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "audio/wav").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val (file, intent) = audioFixture(ctx)
         try {
             ActivityScenario.launch<MainActivity>(intent).use { app ->
                 app.until("document.querySelectorAll('.tab').length===4")

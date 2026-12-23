@@ -12,10 +12,12 @@ val parts = semver.split(".").map(String::toInt)
 android {
     namespace = "com.aaz.player"
     compileSdk = 35
+    testOptions { execution = "ANDROIDX_TEST_ORCHESTRATOR" }
     defaultConfig {
         applicationId = "com.aaz.player"
         minSdk = 24
         targetSdk = 35
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = semver
         versionCode = parts[0]*10000 + parts[1]*100 + parts[2]
@@ -43,6 +45,7 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
+    androidTestUtil("androidx.test:orchestrator:1.5.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core:1.6.1")
