@@ -43,11 +43,18 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 2
+          ram-size: 3072M
           disable-animations: true
           # Complete the emulator's first-run navigation tutorial before injecting Back.
           script: |
+            adb shell settings put system screen_off_timeout 1800000
+            adb shell svc power stayon true
+            adb shell input keyevent KEYCODE_WAKEUP
             adb shell settings put secure immersive_mode_confirmations confirmed
-            gradle -p android connectedDebugAndroidTest --console=plain || { timeout 10s adb logcat -d -s AndroidRuntime:E chromium:E | tail -80; exit 1; }
+            adb shell wm size 720x1280
+            adb shell wm density 320
+            gradle -p android connectedDebugAndroidTest --console=plain || { timeout 10s adb logcat -d -s AndroidRuntime:E chromium:E ActivityTaskManager:I WindowManager:W | tail -120; exit 1; }
       - name: Print device failures
         if: failure()
         run: |

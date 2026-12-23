@@ -48,6 +48,8 @@ abstract class MobileHost : ComponentActivity() {
         }
         browser.settings.javaScriptEnabled = true
         onWebViewCreate(browser)
+        browser.isFocusableInTouchMode = true
+        browser.requestFocus()
         browser.loadUrl("https://appassets.androidplatform.net/index.html")
     }
 

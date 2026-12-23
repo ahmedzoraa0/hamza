@@ -45,10 +45,22 @@ class TouchTest {
     // This fixture is a 20 s, 160x90 solid red VP8 clip, generated with:
     // ffmpeg -f lavfi -i color=red:s=160x90:r=6:d=20 -c:v libvpx -pix_fmt yuv420p -an color-check.webm
     // Read the composited screen so an opaque WebView above a playing SurfaceView fails the test.
+    private fun ActivityScenario<MainActivity>.waitForWindow() {
+        var focused = false
+        repeat(45) {
+            onActivity { focused = it.hasWindowFocus() }
+            if (focused) return
+            Thread.sleep(200)
+        }
+        val window = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+        error("Android window lacks focus: " + window?.packageName + "/" + window?.className)
+    }
+
     private fun assertRedVideo() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         var hits = 0
-        repeat(16) {
+        var center = 0
+        repeat(24) {
             Thread.sleep(300)
             val bmp = automation.takeScreenshot() ?: return@repeat
             hits = 0
@@ -57,10 +69,11 @@ class TouchTest {
                 if (android.graphics.Color.red(c) > 160 && android.graphics.Color.green(c) < 75 &&
                     android.graphics.Color.blue(c) < 75) hits++
             }
+            center = bmp.getPixel(bmp.width / 2, bmp.height / 2)
             bmp.recycle()
             if (hits >= 10) return
         }
-        error("No visible video in composed screen ($hits red samples)")
+        error("No visible video ($hits red samples, center=${center.toUInt().toString(16)}, foreground=${automation.rootInActiveWindow?.packageName})")
     }
 
     @Test fun visibleVideoAndFullscreen() {
@@ -78,17 +91,19 @@ class TouchTest {
             ActivityScenario.launch<MainActivity>(intent).use { app ->
                 app.until("document.querySelector('#track h2')?.textContent==='color-check'")
                 app.until("Number(document.querySelector('#seek').value) > 0")
+                app.waitForWindow()
                 assertRedVideo()
                 app.js("document.querySelector('#transport .mainPlay').click()")
                 app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
                 app.js("document.querySelector('#tools [data-icon=full]').parentNode.click()")
                 app.until("document.getElementById('player').classList.contains('cinema')")
+                app.waitForWindow()
                 assertRedVideo()
                 app.until("""Array.from(document.querySelectorAll('#videoKeys button')).every(b=>{
                     const r=b.getBoundingClientRect();
                     return r.width>=48 && r.height>=48 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;
                 })""")
-                app.until("document.hasFocus()")
+                app.waitForWindow()
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.getElementById('player').classList.contains('cinema') && !document.getElementById('player').hidden")
             }
@@ -122,10 +137,10 @@ class TouchTest {
                 app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
                 app.js("document.querySelector('#now [data-icon=more]').parentNode.click()")
                 app.until("document.querySelector('dialog').open")
-                app.until("document.hasFocus()")
+                app.waitForWindow()
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.querySelector('dialog').open && !document.getElementById('player').hidden")
-                app.js("window.__aazHandleAndroidBack()")
+                inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.querySelector('#mini').hidden && !document.querySelector('#home').hidden")
                 app.js("document.querySelectorAll('.tab')[2].click()")
                 app.until("document.querySelectorAll('.world').length===11")
