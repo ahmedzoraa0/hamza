@@ -24,7 +24,7 @@ function full(){
 function keys(show){
   clearTimeout(hide);
   root.classList.toggle('conceal',!show&&s.fullscreen);
-  if(show&&s.playing&&s.fullscreen)hide=setTimeout(()=>keys(false),3400);
+  if(show&&s.playing&&s.fullscreen)hide=setTimeout(()=>{if(s.seeking||$('drawer').open)keys(true);else keys(false)},3400);
 }
 function surface(){
   const show=video()&&expanded(),fs=show&&(s.fullscreen||s.pip);
@@ -172,6 +172,9 @@ export function setupPlayer(run){
   bar.oninput=()=>{s.seeking=true;preview=Number(bar.value);progress(bar);time();keys(true)};
   bar.onchange=()=>{preview=null;seek(Number(bar.value))};
   bar.onpointercancel=()=>{s.seeking=false;preview=null;time()};
+  bar.addEventListener('pointerup',()=>requestAnimationFrame(()=>{
+    if(s.seeking&&preview!=null){preview=null;seek(Number(bar.value))}
+  }));
   root.addEventListener('pointerdown',()=>{if(s.fullscreen&&!root.classList.contains('conceal'))keys(true)});
   reset=gestures(stage,{
     enabled:()=>video()&&pref.gestures,playing:()=>s.playing,

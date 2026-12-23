@@ -14,6 +14,7 @@ export function gestures(stage,ctx){
     const p={x:e.clientX,y:e.clientY};
     points.set(e.pointerId,p);
     if(points.size>1){
+      if(mode==='seek')ctx.commit(true);
       cancelHold();clearTimeout(tap);mode='zoom';
       gap=Math.max(1,distance());base=ctx.zoom;return;
     }

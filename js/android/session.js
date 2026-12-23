@@ -121,6 +121,7 @@ export async function play(t,queue=live.queue,expand=true,start){
 }
 export function step(delta,ended=false){
   const q=live.queue;
+  if(!live.current||!q.length)return;
   const i=nextIndex(q.indexOf(live.current),q.length,delta,state.repeatMode,state.shuffle,ended);
   if(i<0||ended&&!pref.advance&&state.repeatMode!=='one'){
     live.playing=false;live.busy=false;live.position=live.duration;session();emit('controls');return;
@@ -147,6 +148,7 @@ function receive(e){
   switch(e.type){
     case 'ready':
       live.ready=true;live.busy=false;live.duration=e.duration||live.duration;
+      t.duration=live.duration;
       if(settings.recordWatchHistory){
         const h={id:t.key,fullPath:t.fullPath,kind:t.kind,name:t.name,title:displayName(t),lastPlayedAt:Date.now(),duration:live.duration};
         state.watchHistory=[h,...state.watchHistory.filter(x=>x.id!==t.key)].slice(0,200);
@@ -172,7 +174,7 @@ function receive(e){
       if(Date.now()-lastSave>12000)checkpoint();
       if(live.playing&&Date.now()-lastSession>5000){session();lastSession=Date.now()}
       emit('time');break;
-    case 'ended':checkpoint(true);live.ready=false;step(1,true);break;
+    case 'ended':if(live.ready){checkpoint(true);live.ready=false;step(1,true)}break;
     case 'tracks':live.tracks=e;break;
     case 'cue':live.embedded=e.text||'';emit('time');break;
     case 'error':failure();break;

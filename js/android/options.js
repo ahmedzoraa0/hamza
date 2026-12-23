@@ -138,11 +138,11 @@ function data(box){
       const r=store.importBackupJson(text);if(!r.ok){message();return}
       for(const k of ['skin','lang','theme'])if(r.prefs?.[k])pref[k]=r.prefs[k];
       if(r.prefs?.subtitleStyle)pref.style=r.prefs.subtitleStyle;
-      remember();native.release();location.reload();
+      remember();native.pause();s.playing=false;s.ready=false;native.release();location.reload();
     });
   });
   if(pref.advanced)row(box,'history',tr('التراجع عن آخر استعادة','Undo last restore'),()=>confirmAction(tr('استرجاع البيانات السابقة؟','Undo last restore?'),()=>{
-    if(store.rollbackLastRestore().ok){native.release();location.reload()}else message();
+    if(store.rollbackLastRestore().ok){native.pause();s.playing=false;s.ready=false;native.release();location.reload()}else message();
   }));
 }
 async function about(box){
@@ -184,7 +184,7 @@ export function settingsPage(box,themes,open){
 }
 let sleepTimer=0,sleepAt=0,timed=null;
 on('time',()=>{
-  if(!timed||!timed.box.isConnected)return;
+  if(!timed||!timed.box.isConnected||timed.key!==s.current?.key)return;
   const i=atTime(timed.lines,s.position,'time');
   if(i===timed.index)return;
   timed.index=i;
@@ -212,7 +212,7 @@ function lyrics(box){
     const line=parsed.timed?button(content,null,l.text,()=>seek(l.time),'line'):el('p',content,'line',l.text);
     line.dir='auto';if(translations.lines[i])el('small',line,'',translations.lines[i].text).dir='auto';
   }
-  timed=parsed.timed?{box:content,lines:parsed.lines,index:-2}:null;emit('time');
+  timed=parsed.timed?{key,box:content,lines:parsed.lines,index:-2}:null;emit('time');
 }
 function cast(box){
   row(box,'cast',tr('البحث عن شاشة على الشبكة','Find a DLNA screen'),async()=>{

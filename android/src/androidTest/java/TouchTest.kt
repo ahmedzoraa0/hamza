@@ -41,6 +41,58 @@ class TouchTest {
         error("Not ready: $code. UI = " + js("document.body?.innerText?.slice(0,350)"))
     }
 
+    // This fixture is a 20 s, 160x90 solid red VP8 clip, generated with:
+    // ffmpeg -f lavfi -i color=red:s=160x90:r=6:d=20 -c:v libvpx -pix_fmt yuv420p -an color-check.webm
+    // Read the composited screen so an opaque WebView above a playing SurfaceView fails the test.
+    private fun assertRedVideo() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        var hits = 0
+        repeat(16) {
+            Thread.sleep(300)
+            val bmp = automation.takeScreenshot() ?: return@repeat
+            hits = 0
+            for (y in 1..19) for (x in 2..8) {
+                val c = bmp.getPixel(bmp.width*x/10, bmp.height*y/20)
+                if (android.graphics.Color.red(c) > 160 && android.graphics.Color.green(c) < 75 &&
+                    android.graphics.Color.blue(c) < 75) hits++
+            }
+            bmp.recycle()
+            if (hits >= 10) return
+        }
+        error("No visible video in composed screen ($hits red samples)")
+    }
+
+    @Test fun visibleVideoAndFullscreen() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val ctx = inst.targetContext
+        inst.uiAutomation.executeShellCommand("pm grant " + ctx.packageName + " android.permission.POST_NOTIFICATIONS").use {
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
+        }
+        val file = File(File(ctx.cacheDir, "updates").apply { mkdirs() }, "color-check.webm")
+        inst.context.assets.open(file.name).use { input -> file.outputStream().use { input.copyTo(it) } }
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        val intent = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "video/webm").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            ActivityScenario.launch<MainActivity>(intent).use { app ->
+                app.until("document.querySelector('#track h2')?.textContent==='color-check'")
+                app.until("Number(document.querySelector('#seek').value) > 0")
+                assertRedVideo()
+                app.js("document.querySelector('#transport .mainPlay').click()")
+                app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
+                app.js("document.querySelector('#tools [data-icon=full]').parentNode.click()")
+                app.until("document.getElementById('player').classList.contains('cinema')")
+                assertRedVideo()
+                app.until("""Array.from(document.querySelectorAll('#videoKeys button')).every(b=>{
+                    const r=b.getBoundingClientRect();
+                    return r.width>=48 && r.height>=48 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;
+                })""")
+                inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                app.until("!document.getElementById('player').classList.contains('cinema') && !document.getElementById('player').hidden")
+            }
+        } finally { file.delete() }
+    }
+
     @Test fun launchLocalAudioAndNavigate() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val ctx = inst.targetContext

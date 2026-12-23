@@ -31,6 +31,7 @@ jobs:
         run: |
           node desktop/scripts/prepare-ci.cjs
           node tests/run-tests.cjs
+          node --test android/model.test.mjs
       - name: Build the Android app
         run: gradle -p android assembleDebug assembleDebugAndroidTest --console=plain
       - name: Allow the hosted runner to use KVM
