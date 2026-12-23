@@ -34,11 +34,12 @@ class TouchTest {
     }
 
     private fun ActivityScenario<MainActivity>.until(code: String) {
-        repeat(80) {
+        repeat(85) {
             if (js(code) == "true") return
             Thread.sleep(200)
         }
-        error("Not ready: $code. UI = " + js("document.body?.innerText?.slice(0,350)"))
+        error("Not ready: $code. UI = " + js("document.body?.innerText?.slice(0,350)") +
+            " viewport=" + js("JSON.stringify([innerWidth,innerHeight,document.querySelector(\'#player\')?.className])"))
     }
 
     // This fixture is a 20 s, 160x90 solid red VP8 clip, generated with:

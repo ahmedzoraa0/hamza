@@ -44,12 +44,12 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: gradle -p android connectedDebugAndroidTest --console=plain
+          script: gradle -p android connectedDebugAndroidTest --console=plain || { timeout 10s adb logcat -d -s AndroidRuntime:E chromium:E | tail -80; exit 1; }
       - name: Print device failures
         if: failure()
         run: |
           find android/build/outputs/androidTest-results -name '*.xml' -exec head -c 6000 {} \; || true
-          adb logcat -d -s AndroidRuntime:E chromium:E | tail -80 || true
+
       - name: Verify signed preview package and bundled UI
         run: |
           set -euo pipefail
