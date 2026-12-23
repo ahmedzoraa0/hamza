@@ -1,0 +1,46 @@
+name: همزة · Android touch
+on:
+  workflow_dispatch:
+  push:
+    branches: ['android/touch-2']
+    paths: ['android/**', 'desktop/android-native/**', 'js/android/**']
+permissions:
+  contents: read
+concurrency:
+  group: android-touch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build the Android app
+        run: gradle -p android assembleDebug --console=plain
+      - name: Verify signed preview package and bundled UI
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=$(find android/build/outputs/apk/debug -name '*.apk' -print -quit)
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.aaz.player.touchpreview'" "$RUNNER_TEMP/badging.txt"
+          unzip -t "$apk" assets/index.html assets/js/android/app.js assets/js/player/worlds.js
+          cp "$apk" Hamza-Android-Preview.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Hamza-Android-Preview
+          path: Hamza-Android-Preview.apk
+          if-no-files-found: error
