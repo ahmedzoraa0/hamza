@@ -59,6 +59,8 @@ class MainActivity : TauriActivity() {
     private var askedNotificationPermission = false
 
     private val pendingLaunchUris = ArrayList<String>()
+    @Volatile private var autoPip = true
+    private var pickingText = false
     private var pendingFilesCallbackId: String? = null
     private var pendingFolderCallbackId: String? = null
     private var pendingFolderShallow: Boolean = false
@@ -74,7 +76,6 @@ class MainActivity : TauriActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         contentServer = AazContentServer(applicationContext)
-        contentServer.start()
         mediaHelper = AazMediaHelper(applicationContext, contentServer)
         castHelper = AazCastHelper(applicationContext)
         updater = AazUpdater(this) { payload ->
@@ -82,6 +83,8 @@ class MainActivity : TauriActivity() {
         }
 
         openFilesLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val text = pickingText
+            pickingText = false
             val cbId = pendingFilesCallbackId
             pendingFilesCallbackId = null
             if (cbId == null) return@registerForActivityResult
@@ -92,6 +95,11 @@ class MainActivity : TauriActivity() {
             }
             val uris = extractUrisFromIntent(data)
             persistReadPermissions(uris)
+            if (text) {
+                val uri = uris.firstOrNull()?.toString()?.takeIf { isSafeContentUri(it) }
+                resolveJsCallback(cbId, if (uri == null) "null" else JSONObject.quote(uri))
+                return@registerForActivityResult
+            }
             ioExecutor.execute {
                 val payload = mediaHelper.inspectContentUris(uris)
                 resolveJsCallback(cbId, payload.toString())
@@ -169,7 +177,7 @@ class MainActivity : TauriActivity() {
 
         applyDarkSystemBars()
         installSystemInsetsPadding()
-        setupSensorOrientationListener()
+        // Respect Android's rotation lock. Explicit rotation remains available in the player.
         AazPlaybackService.actionDispatch = { action ->
             emitJsEvent("media-action", JSONObject.quote(action))
         }
@@ -230,7 +238,7 @@ class MainActivity : TauriActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Auto-enter Picture-in-Picture when user leaves app while video is actively playing (API 26+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isVideoActive && isPlaybackActive) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && autoPip && isVideoActive && isPlaybackActive) {
             try {
                 val params = PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
@@ -281,6 +289,7 @@ class MainActivity : TauriActivity() {
         webView.addJavascriptInterface(AazAndroidBridge(), "AAZAndroid")
         // Optional Media3 engine (only present in builds that opt in with AAZ_MEDIA3=1); null = HTML element only
         nativeEngine = AazNativeEngineLoader.create(this, webView) { name, payload -> emitJsEvent(name, payload) }
+        mediaHelper.directPlayback = nativeEngine != null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -444,7 +453,7 @@ class MainActivity : TauriActivity() {
                 window.statusBarColor = parsedColor
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = parsedColor
-                activeWebView?.setBackgroundColor(parsedColor)
+                if (!isVideoActive) activeWebView?.setBackgroundColor(parsedColor)
                 findViewById<View>(android.R.id.content)?.setBackgroundColor(parsedColor)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val lightMask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
@@ -627,9 +636,40 @@ class MainActivity : TauriActivity() {
         }
 
         @JavascriptInterface
+        fun setAutoPip(enabled: Boolean) { autoPip = enabled }
+
+        @JavascriptInterface
+        fun selectText(callbackId: String) {
+            if (!isValidCallbackId(callbackId)) return
+            runOnUiThread {
+                if (pendingFilesCallbackId != null) {
+                    resolveJsCallback(callbackId, "null")
+                    return@runOnUiThread
+                }
+                pendingFilesCallbackId = callbackId
+                pickingText = true
+                try {
+                    openFilesLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        type = "*/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                } catch (_: Exception) {
+                    pendingFilesCallbackId = null
+                    pickingText = false
+                    resolveJsCallback(callbackId, "null")
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun selectFiles(callbackId: String) {
             if (!isValidCallbackId(callbackId)) return
             runOnUiThread {
+                if (pendingFilesCallbackId != null) {
+                    resolveJsCallback(callbackId, "null")
+                    return@runOnUiThread
+                }
                 pendingFilesCallbackId = callbackId
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -847,7 +887,7 @@ class MainActivity : TauriActivity() {
         fun setBrightness(level: Float) {
             runOnUiThread {
                 val lp = window.attributes
-                lp.screenBrightness = level.coerceIn(0.05f, 1.0f)
+                lp.screenBrightness = if (level < 0) -1f else level.coerceIn(0.05f, 1.0f)
                 window.attributes = lp
             }
         }
@@ -855,6 +895,7 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun setVideoMode(active: Boolean) {
             isVideoActive = active
+            runOnUiThread { activeWebView?.keepScreenOn = active && isPlaybackActive }
             if (!active && !orientationLocked && currentForcedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
                 currentForcedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 runOnUiThread {
@@ -965,11 +1006,13 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun updateMediaSession(title: String, artist: String, isPlaying: Boolean, positionMs: Long, durationMs: Long) {
             isPlaybackActive = isPlaying
+            runOnUiThread { activeWebView?.keepScreenOn = isVideoActive && isPlaying }
             if (isPlaying) {
                 maybeRequestNotificationPermission()
             }
             val svcIntent = Intent(this@MainActivity, AazPlaybackService::class.java).apply {
                 action = AazPlaybackService.ACTION_UPDATE
+                putExtra("nativeFocus", nativeEngine != null)
                 putExtra(AazPlaybackService.EXTRA_TITLE, title.ifBlank { "همزة" })
                 putExtra(AazPlaybackService.EXTRA_ARTIST, artist.ifBlank { "همزة" })
                 putExtra(AazPlaybackService.EXTRA_PLAYING, isPlaying)

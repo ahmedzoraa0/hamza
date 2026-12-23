@@ -54,6 +54,7 @@ console.log('[configure-android] Installed native Kotlin sources (AazNativeEngin
 if (media3Enabled) {
   const media3Src = path.join(nativeSrcDir, 'media3', 'AazNativePlayer.kt');
   if (fs.existsSync(media3Src)) {
+    fs.copyFileSync(path.join(nativeSrcDir, 'media3', 'HamzaMixer.kt'), path.join(javaPkgDir, 'HamzaMixer.kt'));
     fs.copyFileSync(media3Src, path.join(javaPkgDir, 'AazNativePlayer.kt'));
     console.log('[configure-android] AAZ_MEDIA3=1: installed AazNativePlayer.kt (Media3 native engine).');
   } else {

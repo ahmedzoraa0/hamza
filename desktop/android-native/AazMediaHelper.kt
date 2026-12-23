@@ -33,6 +33,7 @@ class AazMediaHelper(
     private val context: Context,
     private val contentServer: AazContentServer
 ) {
+    @Volatile var directPlayback = false
     private val videoToSubSiblings = ConcurrentHashMap<String, List<SubtitleCandidate>>()
 
     data class SubtitleCandidate(
@@ -747,7 +748,7 @@ class AazMediaHelper(
             put("mtimeMs", mtimeMs)
             put("fullPath", uriStr)
             put("folderPath", folderLabel)
-            put("fileUrl", if (kind == "audio" || kind == "video") contentServer.buildMediaUrl(uriStr) else "")
+            put("fileUrl", if (!directPlayback && (kind == "audio" || kind == "video")) contentServer.buildMediaUrl(uriStr) else "")
         }
     }
 }

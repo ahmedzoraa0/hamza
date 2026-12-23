@@ -45,6 +45,7 @@ class AazNativePlayer(
 ) : AazNativeEngine {
 
     private val main = Handler(Looper.getMainLooper())
+    private val mixer = HamzaMixer()
     private var player: ExoPlayer? = null
     private var surfaceView: SurfaceView? = null
     private var videoWanted = false
@@ -155,7 +156,17 @@ class AazNativePlayer(
         }
         return try {
             when (method) {
-                "load" -> { val a = args; main.post { load(a) }; ok() }
+                "mix" -> { mixer.configureMix(args); ok() }
+                "load" -> {
+                    val uri = android.net.Uri.parse(args.optString("uri"))
+                    if (uri.scheme != "content" || uri.authority.isNullOrBlank()) return fail("local-only")
+                    main.post {
+                        try { load(args) } catch (_: Exception) {
+                            emit(JSONObject().put("type", "error").put("kind", "io"))
+                        }
+                    }
+                    ok()
+                }
                 "play" -> { main.post { player?.play() }; ok() }
                 "pause" -> { main.post { player?.pause() }; ok() }
                 "seek" -> { val ms = args.optLong("ms", 0L); main.post { player?.seekTo(ms) }; ok() }
@@ -220,7 +231,13 @@ class AazNativePlayer(
 
     private fun ensurePlayer(): ExoPlayer {
         player?.let { return it }
-        val renderers = DefaultRenderersFactory(activity)
+        val renderers = object : DefaultRenderersFactory(activity) {
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
+                return androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf(mixer)).build()
+            }
+        }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON) // FFmpeg audio after platform decoders
             .setEnableDecoderFallback(true)
         val p = ExoPlayer.Builder(activity, renderers)
@@ -257,6 +274,8 @@ class AazNativePlayer(
             .setUri(uri)
             .apply { if (currentMime.isNotBlank()) setMimeType(currentMime) }
             .build()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
         p.setMediaItem(item, args.optLong("startMs", 0L).coerceAtLeast(0L))
         p.playWhenReady = args.optBoolean("autoPlay", false)
         p.prepare()
@@ -282,6 +301,7 @@ class AazNativePlayer(
             JSONObject()
                 .put("type", "position")
                 .put("position", p.currentPosition.coerceAtLeast(0L) / 1000.0)
+                .put("spectrum", JSONArray(mixer.peaks.toList()))
                 .put("duration", durationSeconds(p))
         )
     }
@@ -331,7 +351,7 @@ class AazNativePlayer(
                 sv.visibility = View.GONE
                 player?.clearVideoSurfaceView(sv)
             }
-            webView.setBackgroundColor(Color.parseColor("#060b08"))
+            webView.setBackgroundColor(Color.TRANSPARENT)
         }
     }
 
@@ -344,7 +364,7 @@ class AazNativePlayer(
         val h = max(1, (args.optDouble("h", 0.0) * dpr).roundToInt())
         val left = (webView.left + x * dpr).roundToInt()
         val top = (webView.top + y * dpr).roundToInt()
-        val lp = FrameLayout.LayoutParams(w, h)
+        val lp = FrameLayout.LayoutParams(w, h, android.view.Gravity.TOP or android.view.Gravity.LEFT)
         lp.leftMargin = left
         lp.topMargin = top
         sv.layoutParams = lp

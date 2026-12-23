@@ -350,6 +350,7 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return Promise.resolve(null);
     },
+    selectText: () => callAndroidAsync((native, id) => native.selectText(id)),
     selectFiles: () => {
       if (isAndroid && getAndroidNative()) {
         return callAndroidAsync((native, cbId) => native.selectFiles(cbId));

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-skin="foliage" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>همزة</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/materials.css">
+<link rel="stylesheet" href="mobile.css">
+<script type="module" src="js/android/app.js"></script>
+</head>
+<body>
+<div id="home">
+  <header id="bar"></header>
+  <main id="page"></main>
+  <aside id="mini" hidden></aside>
+  <nav id="tabs"></nav>
+</div>
+<section id="player" hidden>
+  <header id="now"></header>
+  <div id="mediaStage" dir="ltr">
+    <div id="record"><canvas id="spectrum"></canvas><img id="art" hidden alt=""></div>
+    <div id="videoFrame" hidden><div id="sub"><span dir="auto"></span></div></div>
+    <div id="indicator" hidden></div>
+    <div id="videoKeys"></div>
+  </div>
+  <div id="deck">
+    <div id="track"></div>
+    <div id="clock" dir="ltr">
+      <input type="range" min="0" max="1" step="0.1" value="0" id="seek">
+      <div><time id="elapsed">0:00</time><time id="duration">0:00</time></div>
+    </div>
+    <div id="transport" dir="ltr"></div>
+    <div id="tools"></div>
+  </div>
+</section>
+<dialog id="drawer" aria-labelledby="heading">
+  <header id="handle"></header>
+  <div id="sheet"></div>
+</dialog>
+<output id="notice" role="status" aria-live="polite" hidden></output>
+</body>
+</html>

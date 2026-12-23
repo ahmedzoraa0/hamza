@@ -53,6 +53,7 @@ class AazPlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+    private var nativeFocus = false
     private var hasAudioFocus = false
     private var isForegroundStarted = false
     private var noisyReceiverRegistered = false
@@ -129,6 +130,7 @@ class AazPlaybackService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_UPDATE -> {
+                nativeFocus = intent.getBooleanExtra("nativeFocus", false)
                 currentTitle = intent.getStringExtra(EXTRA_TITLE)?.ifBlank { "همزة" } ?: "همزة"
                 currentArtist = intent.getStringExtra(EXTRA_ARTIST)?.ifBlank { "همزة" } ?: "همزة"
                 currentPlaying = intent.getBooleanExtra(EXTRA_PLAYING, false)
@@ -159,11 +161,12 @@ class AazPlaybackService : Service() {
         updateMediaSessionState()
 
         if (currentPlaying) {
-            requestAudioFocus()
+            if (!nativeFocus) requestAudioFocus()
             registerNoisyReceiver()
             acquireWakeLock()
         } else {
             unregisterNoisyReceiver()
+            abandonAudioFocus()
             releaseWakeLock()
         }
 
