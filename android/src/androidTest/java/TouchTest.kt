@@ -129,7 +129,13 @@ class TouchTest {
                     app.until("document.querySelector('#duration')?.textContent==='0:30' && Number(document.querySelector('#seek').value) > 0")
                     app.js("document.querySelector('#transport .mainPlay').click()")
                     app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
-                } finally { audio.delete() }
+                } finally {
+                    // ActivityScenario filters lifecycle events by its launch intent.
+                    // onNewIntent updated the same instance to the audio URI. Restore
+                    // only the test fixture identity before Scenario.close observes teardown.
+                    app.onActivity { it.intent = intent }
+                    audio.delete()
+                }
             }
         } finally { file.delete() }
     }
