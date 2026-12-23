@@ -88,6 +88,7 @@ class TouchTest {
                     const r=b.getBoundingClientRect();
                     return r.width>=48 && r.height>=48 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;
                 })""")
+                app.until("document.hasFocus()")
                 inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.getElementById('player').classList.contains('cinema') && !document.getElementById('player').hidden")
             }
@@ -121,7 +122,8 @@ class TouchTest {
                 app.until("!!document.querySelector('#transport .mainPlay [data-icon=play]')")
                 app.js("document.querySelector('#now [data-icon=more]').parentNode.click()")
                 app.until("document.querySelector('dialog').open")
-                app.js("window.__aazHandleAndroidBack()")
+                app.until("document.hasFocus()")
+                inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 app.until("!document.querySelector('dialog').open && !document.getElementById('player').hidden")
                 app.js("window.__aazHandleAndroidBack()")
                 app.until("!document.querySelector('#mini').hidden && !document.querySelector('#home').hidden")

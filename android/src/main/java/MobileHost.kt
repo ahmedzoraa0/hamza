@@ -1,6 +1,7 @@
 package com.aaz.player
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -48,6 +49,16 @@ abstract class MobileHost : ComponentActivity() {
         browser.settings.javaScriptEnabled = true
         onWebViewCreate(browser)
         browser.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    // A focused WebView may consume hardware Back before the activity sees it.
+    // Key and gesture navigation must both traverse the same sheet/player stack.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+            onBackPressedDispatcher.onBackPressed()
+        }
+        return true
     }
 
     override fun onDestroy() {
