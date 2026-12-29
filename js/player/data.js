@@ -67,7 +67,7 @@ export function applyCheckpoint(storage, state) {
     }
     state.currentTime = point.time;
     const list = state.savedPlaylists.find(v => v.id === state.activeSavedPlaylistId);
-    if (list) {
+    if (list && (!Array.isArray(list.trackKeys) || list.trackKeys.includes(point.key))) {
       list.lastTrackKey = point.key;
       list.lastTrackName = state.trackName;
       list.lastTime = point.time;

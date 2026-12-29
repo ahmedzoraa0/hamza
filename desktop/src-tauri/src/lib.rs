@@ -948,8 +948,10 @@ struct AudioMetadata {
     sample_rate: Option<u32>,
 }
 
-fn scan_local_directory(current_dir: &Path, rel_prefix: &str, out: &mut Vec<MediaEntry>) {
-    scan_local_directory_inner(current_dir, rel_prefix, 0, out);
+// Opening may show a partial result. Refreshing a saved list must never interpret
+// an unreadable subtree or a scan limit as files deleted by the user.
+fn scan_local_directory(current_dir: &Path, rel_prefix: &str, out: &mut Vec<MediaEntry>) -> bool {
+    scan_local_directory_inner(current_dir, rel_prefix, 0, out)
 }
 
 fn scan_local_directory_inner(
@@ -957,32 +959,36 @@ fn scan_local_directory_inner(
     rel_prefix: &str,
     depth: usize,
     out: &mut Vec<MediaEntry>,
-) {
+) -> bool {
     if depth >= MAX_DIR_SCAN_DEPTH || out.len() >= MAX_DIR_SCAN_ENTRIES {
-        return;
+        return false;
     }
-    let entries = match fs::read_dir(current_dir) {
-        Ok(rd) => rd,
-        Err(_) => return,
+    let Ok(entries) = fs::read_dir(current_dir) else {
+        return false;
     };
 
-    for entry in entries.flatten() {
+    let mut complete = true;
+    for entry in entries {
         if out.len() >= MAX_DIR_SCAN_ENTRIES {
-            break;
+            return false;
         }
+        let Ok(entry) = entry else {
+            complete = false;
+            continue;
+        };
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') {
             continue;
         }
         let full_path = entry.path();
-        let file_type = match entry.file_type() {
-            Ok(ft) => ft,
-            Err(_) => continue,
+        let Ok(file_type) = entry.file_type() else {
+            complete = false;
+            continue;
         };
 
         if file_type.is_dir() {
             let next_prefix = format!("{rel_prefix}{name}/");
-            scan_local_directory_inner(&full_path, &next_prefix, depth + 1, out);
+            complete &= scan_local_directory_inner(&full_path, &next_prefix, depth + 1, out);
         } else if file_type.is_file() {
             let ext = path_ext_lower(&full_path);
             let kind = if is_ext_in(&ext, VIDEO_EXTS) {
@@ -1034,6 +1040,7 @@ fn scan_local_directory_inner(
             });
         }
     }
+    complete
 }
 
 fn extract_supported_paths_from_argv(argv: &[String]) -> Vec<String> {
@@ -1965,6 +1972,7 @@ async fn hamza_read_folder(
     state: State<'_, AppState>,
     folder_path: String,
     lang: Option<String>,
+    require_complete: Option<bool>,
 ) -> Result<Option<FolderResult>, String> {
     let requested = PathBuf::from(folder_path.trim());
     if requested.as_os_str().is_empty() {
@@ -2026,7 +2034,10 @@ async fn hamza_read_folder(
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mut entries = Vec::new();
-        scan_local_directory(&canon, "", &mut entries);
+        let complete = scan_local_directory(&canon, "", &mut entries);
+        if require_complete == Some(true) && !complete {
+            return None;
+        }
         let folder_name = canon
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
@@ -2038,16 +2049,14 @@ async fn hamza_read_folder(
         })
     })
     .await
-    .ok()
-    .flatten();
+    .map_err(|_| "Could not scan folder")?
+    .ok_or("Incomplete folder scan")?;
 
-    if let Some(ref res) = result {
-        authorize_dir_path(&state, Path::new(&res.folder_path));
-        for entry in &res.entries {
-            authorize_file_path(&state, Path::new(&entry.full_path));
-        }
+    authorize_dir_path(&state, Path::new(&result.folder_path));
+    for entry in &result.entries {
+        authorize_file_path(&state, Path::new(&entry.full_path));
     }
-    Ok(result)
+    Ok(Some(result))
 }
 
 #[tauri::command]
@@ -4973,6 +4982,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hamza_test_{prefix}_{nanos}"));
         fs::create_dir_all(&dir).expect("create temp test dir");
         dir
+    }
+
+    #[test]
+    fn folder_scan_distinguishes_empty_from_incomplete() {
+        let dir = make_temp_test_dir("refresh");
+        let mut rows = Vec::new();
+        assert!(scan_local_directory(&dir, "", &mut rows));
+        assert!(rows.is_empty());
+        let limit = MAX_DIR_SCAN_DEPTH;
+        assert!(!scan_local_directory_inner(&dir, "", limit, &mut rows));
+        let nested = dir.join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(nested.join("a.mp4"), b"video").unwrap();
+        fs::write(dir.join("ignore.txt"), b"text").unwrap();
+        assert!(scan_local_directory(&dir, "", &mut rows));
+        assert_eq!(rows.len(), 1);
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(!scan_local_directory(&dir, "", &mut rows));
     }
 
     #[test]

@@ -75,6 +75,26 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(await ui.locator('.playerUIHome h1').textContent(), 'همزة');
     assert.equal(await page.locator('#tabStripBrand span').first().textContent(), 'همزة');
     await capture('Home');
+    const expectDrawer=(frame,key)=>frame.locator('#sidebarPane[data-drawer="'+key+'"]').waitFor({state:'attached',timeout:5000});
+    await expectDrawer(ui,'queue');
+    assert.ok(await ui.locator('#panelQueue').isVisible());
+    await page.locator('#newTabBtn').click();
+    const second=page.frameLocator('iframe').nth(1);
+    await expectDrawer(second,'queue');
+    await second.locator('.playerUIRail [data-drawer=saved]').click();
+    await expectDrawer(ui,'saved');
+    await page.reload();
+    await expectDrawer(ui,'saved');
+    await drawer('saved').click();
+    await page.locator('#newTabBtn').click();
+    await expectDrawer(second,'');
+    await second.locator('.playerUIRail [data-drawer=favorites]').click();
+    await expectDrawer(ui,'favorites');
+    await second.locator('.playerUIRail [data-drawer=favorites]').click();
+    await expectDrawer(ui,'');
+    await page.reload();
+    await expectDrawer(ui,'');
+    console.log('Shared sidebar defaults, selection, close and restart passed');
     for(const opener of ['.playerUISearch','.playerUIMore','themes','customize','#openSettingsBtn']){
       if(['themes','customize'].includes(opener))await openView(ui,opener);
       else await ui.locator(opener).click({timeout:4000});
@@ -180,9 +200,9 @@ server.listen(0,'127.0.0.1',async()=>{
     for(let i=0;i<60 && !(await body.evaluate(()=>window.qaChecks));i++) await qa.waitForTimeout(150);
     assert.equal(await body.evaluate(()=>window.qaChecks),1);
     assert.equal(await frame.locator('#updateBanner').isVisible(),false);
-    await body.evaluate(()=>{window.qaOffer={status:'available',version:'2.0.2'}});
+    await body.evaluate(()=>{window.qaOffer={status:'available',version:'2.0.3'}});
     await frame.locator('#setCheckUpdatesBtn').evaluate(b=>b.click());
-    await frame.locator('#updateBannerText').filter({hasText:'2.0.2'}).waitFor({timeout:4000});
+    await frame.locator('#updateBannerText').filter({hasText:'2.0.3'}).waitFor({timeout:4000});
     assert.equal(await body.evaluate(()=>window.qaChecks),2);
     await body.evaluate(()=>{window.qaOffer={status:'not-available'}});
     await frame.locator('[data-cmd="check-updates"]').first().evaluate(b=>b.click());

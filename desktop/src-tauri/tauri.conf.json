@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "همزة",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "identifier": "com.hamza.player",
   "build": {
     "frontendDist": "../app"
@@ -55,7 +55,7 @@
       }
     },
     "resources": {},
-    "publisher": "Ahmed Zoraa"
+    "publisher": "أحمد أشرف زُرعه"
   },
   "mainBinaryName": "Hamza"
 }

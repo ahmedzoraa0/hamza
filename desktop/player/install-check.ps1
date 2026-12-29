@@ -39,6 +39,8 @@ foreach ($mode in 'CurrentUser','AllUsers','CurrentUser') {
     $cap = "$hive\Software\Hamza\Capabilities"
     Invoke-Setup $installer.FullName "/S /$mode"
     $entry = Get-ItemProperty -LiteralPath $key
+    if ($entry.Publisher -cne 'أحمد أشرف زُرعه') { throw "Unexpected Windows publisher: $($entry.Publisher)" }
+    Write-Host "Verified $mode publisher $($entry.Publisher)"
     $target = ($entry.DisplayIcon -replace ',0$','').Trim('"')
     Write-Host "Verified $mode $name $version executable $target"
     if ($entry.DisplayVersion -ne $version -or $entry.DisplayName -ne $name -or !(Test-Path $target) -or (Split-Path $target -Leaf) -ne 'Hamza.exe') { throw 'Unexpected player identity' }

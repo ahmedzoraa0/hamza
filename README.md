@@ -3,8 +3,8 @@
   <h1>همزة</h1>
   <p dir="rtl"><strong>مشغّل صوت وفيديو لويندوز بواجهة عربية وإنجليزية</strong><br>افتح ملفاتك من جهازك، واضبط الصوت والترجمة لكل جلسة. يعمل التشغيل المحلي دون حساب أو اتصال بالإنترنت.</p>
   <p>A local audio and video player for Windows</p>
-  <a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.1/Hamza-Setup-2.0.1.exe"><img alt="تحميل همزة لويندوز · Download for Windows x64 · v2.0.1" src="https://img.shields.io/badge/Download_for_Windows_x64-v2.0.1-46D8A2?style=for-the-badge&amp;labelColor=0B3932" /></a>
-  <p><a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.1/Hamza-Setup-2.0.1.exe"><strong>تحميل همزة لويندوز</strong></a>　·　<a href="https://github.com/ahmedzoraa0/hamza/releases/latest">أحدث إصدار</a>　·　<a href="#features">المميزات</a>　·　<a href="#keys">الاختصارات</a>　·　<a href="#english">English</a></p>
+  <a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.2/Hamza-Setup-2.0.2.exe"><img alt="تحميل همزة لويندوز · Download for Windows x64 · v2.0.2" src="https://img.shields.io/badge/Download_for_Windows_x64-v2.0.2-46D8A2?style=for-the-badge&amp;labelColor=0B3932" /></a>
+  <p><a href="https://github.com/ahmedzoraa0/hamza/releases/download/2.0.2/Hamza-Setup-2.0.2.exe"><strong>تحميل همزة لويندوز</strong></a>　·　<a href="https://github.com/ahmedzoraa0/hamza/releases/latest">أحدث إصدار</a>　·　<a href="#features">المميزات</a>　·　<a href="#keys">الاختصارات</a>　·　<a href="#english">English</a></p>
 </div>
 
 <a href="docs/showcase/theme-egyptian.webp"><img src="docs/showcase/theme-egyptian.webp" width="100%" alt="واجهة همزة الحقيقية أثناء تشغيل ملف صوتي مع مؤثرات عالم مصر القديمة" /></a>
@@ -18,7 +18,7 @@
 | الاستخدام | ما يقدّمه المشغّل |
 | --- | --- |
 | **تنظيم المكتبة** | افتح مجلداً وابدأ التشغيل مباشرة. ابحث بالاسم أو الفنان أو الألبوم، وأضف ما تحب إلى المفضّلة. |
-| **قوائم التشغيل** | احفظ قوائمك واستأنف من آخر موضع. استورد وصدّر قوائم <bdi>XSPF</bdi> و<bdi>M3U8</bdi> و<bdi>PLS</bdi>. |
+| **قوائم التشغيل** | احفظ قوائمك واستأنف من آخر موضع. اضغط «تحديث من المجلد» لمزامنة القائمة مع الملفات الموجودة حاليًا. استورد وصدّر قوائم <bdi>XSPF</bdi> و<bdi>M3U8</bdi> و<bdi>PLS</bdi>. |
 | **المقارنة بين ملفين** | افتح كل ملف في تبويب، واعرضهما جنباً إلى جنب. لكل تبويب قائمة تشغيل ومخرج صوت مستقلّان. |
 | **مراجعة درس أو مشهد** | غيّر سرعة التشغيل، وكرّر المقطع بين نقطتين <bdi>A–B</bdi>، واحفظ علامة زمنية للعودة إليه. |
 | **مشاهدة الفيديو** | انتقل إطاراً بإطار، والتقط صورة، أو ثبّت المشغّل المصغّر فوق النوافذ أثناء العمل. |
@@ -97,7 +97,7 @@
 
 **[Download the latest release](https://github.com/ahmedzoraa0/hamza/releases/latest)** · [Keyboard shortcuts](#keys) · [Release notes](CHANGELOG.md)
 
-- **Library and tabs.** Search tracks, save favourites, resume playback and exchange XSPF, M3U8 and PLS playlists. Compare two files side by side with separate queues and audio outputs.
+- **Library and tabs.** Search tracks, save favourites, resume playback and exchange XSPF, M3U8 and PLS playlists. Refresh folder playlists in place. The sidebar remembers your selection across tabs and restarts. Compare two files side by side with separate queues and audio outputs.
 - **Audio.** In EQ, enable **Fix one-sided audio** to hear a single active channel through both speakers. Stereo returns when both channels are active. Adjust five frequency bands, auto level, compression, mono, channel swap, balance and delay.
 - **Video and study.** Change speed, loop an A–B segment, bookmark a timestamp, step through frames, take a snapshot or keep a mini player on top.
 - **Subtitles and lyrics.** Load SRT or VTT subtitles and double-click **CC** to adjust timing and style. Open synced LRC lyrics or plain text. Online lyrics search uses LRCLIB with your consent.

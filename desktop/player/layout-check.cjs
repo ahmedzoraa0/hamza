@@ -239,6 +239,14 @@ exports.saved=async(page,ui,thumbnail)=>{
         mode==='relocate'?[]:paths.slice(0,mode==='partial'?1:2).reverse().map(p=>make(p.split('\\').pop(),'\\\\?\\d:\\موسيقى\\'))}),
       selectFiles:async()=>({entries:[make('single.mp4','D:/')]}),
       selectFolder:async()=>({folderName:'Moved',folderPath:'E:/Moved',entries:names.map(n=>make(n,'E:\\Moved\\'))}),
+      readFolder:async(folder,strict)=>{
+        if(!strict || folder!=='E:/Moved')throw Error('Unexpected folder request');
+        if(window.emptyScan)return {folderPath:folder,entries:[]};
+        const fresh=make('001.mp4','E:\\Moved\\');
+        const audio={...make('extra.mp3','E:\\Moved\\'),kind:'audio',ext:'mp3'};
+        return {folderPath:folder,folderName:'Moved',entries:[fresh,audio,
+          {kind:'subtitle',name:'001.srt',fullPath:'E:\\Moved\\001.srt'}]};
+      },
       findNearbySubtitle:async()=>null
     });
     if(mode==='save'){
@@ -276,6 +284,29 @@ exports.saved=async(page,ui,thumbnail)=>{
     assert.ok(playing,name+' should start playback');
   }
   console.log('File and folder autoplay passed');
+  const rail=key=>ui.locator('.playerUIRail [data-drawer="'+key+'"]');
+  if(await ui.locator('#sidebarPane').getAttribute('data-drawer')!=='queue')await rail('queue').click();
+  const source=await ui.locator('#mediaEngine').evaluate(el=>{el.pause();return el.src});
+  await ui.locator('#refreshFolderBtn').click();
+  assert.deepEqual((await inspect()).tracks,['001.mp4','extra.mp3']);
+  assert.equal(await ui.locator('#mediaEngine').evaluate(el=>el.src),source);
+  await body.evaluate(async()=>{
+    await window.savedFixture.openFolderWithPersistence(false);
+    await window.savedFixture.save('Folder refresh');
+    await window.savedFixture.openFilesPicker();
+  });
+  await rail('saved').click();
+  const refresh=ui.locator('.saved-pl-card .folder-refresh').first();
+  await refresh.click();
+  const result=await inspect();
+  assert.equal(result.active,'single.mp4');
+  assert.deepEqual(result.saved[0],['E:\\Moved\\001.mp4','E:\\Moved\\extra.mp3']);
+  await body.evaluate(()=>{window.emptyScan=true});
+  await refresh.click();
+  await ui.locator('dialog.playerUIQuestion[open] [data-answer=cancel]').click();
+  assert.deepEqual((await inspect()).saved[0],result.saved[0]);
+  await rail('saved').click();
+  console.log('Folder refresh, inactive saved list, uninterrupted media and empty scan cancellation passed');
   await connect('save');
   assert.equal(await body.evaluate(()=>JSON.parse(sessionStorage.lastGranted).length),2);
   await reopen('same');

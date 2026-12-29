@@ -1,8 +1,8 @@
 [package]
 name = "hamza-desktop"
-version = "2.0.1"
+version = "2.0.2"
 description = "همزة"
-authors = ["Ahmed Zoraa"]
+authors = ["أحمد أشرف زُرعه"]
 edition = "2021"
 
 [lib]

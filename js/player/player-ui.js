@@ -517,32 +517,59 @@ export function playerUI(api){
   const pane=$('sidebarPane');
   const drawerKeys=['queue','saved','library','favorites'];
   const activeDrawer=()=>state.sidebarHidden?'':state.playerUIFavorites?'favorites':state.sidebarTab;
+  let applyingDrawer=false;
   function syncDrawer(){
+    if(applyingDrawer)return;
     if(state.playerUIFavorites&&(state.sidebarHidden||state.sidebarTab!=='queue')){
       state.playerUIFavorites=false;
       api.updatePlaylistHeader();api.renderPlaylist();
     }
-    pane.dataset.drawer=activeDrawer();
+    const key=activeDrawer();
+    pane.dataset.drawer=key;
     for(const b of rail.querySelectorAll('button')){
-      const id=b.dataset.drawer;
-      if(drawerKeys.indexOf(id)<4)b.setAttribute('aria-expanded',String(id===activeDrawer()));
+      if(drawerKeys.includes(b.dataset.drawer))b.setAttribute('aria-expanded',String(b.dataset.drawer===key));
     }
   }
-  state.onDrawerChange=syncDrawer;
+  state.onDrawerChange=()=>{
+    if(applyingDrawer)return;
+    syncDrawer();
+    write('drawer',activeDrawer());
+  };
+  function applyDrawer(key,local=false){
+    if(key!==''&&!drawerKeys.includes(key))key='queue';
+    applyingDrawer=true;
+    try{
+      if(key){
+        if(local)options.focus=options.cinema=false;
+        if(state.sidebarHidden)api.toggleSidebar();
+        state.playerUIFavorites=key==='favorites';
+        if(local&&['queue','favorites'].includes(key)){
+          state.searchQuery='';$('searchInput').value='';
+          if(state.playlistMode==='starred')api.setPlaylistMode('all');
+        }
+        api.switchSidebarTab(state.playerUIFavorites?'queue':key);
+        api.updatePlaylistHeader();api.renderPlaylist();
+        if(local)refresh();
+      }else if(!state.sidebarHidden)api.toggleSidebar();
+    }finally{
+      applyingDrawer=false;
+      syncDrawer();
+    }
+  }
   function panel(key){
-    if(key===activeDrawer()){api.toggleSidebar();return}
-    options.focus=options.cinema=false;
-    if(state.sidebarHidden)api.toggleSidebar();
-    state.playerUIFavorites=key==='favorites';
-    if(['queue','favorites'].includes(key)){
-      state.searchQuery='';$('searchInput').value='';
-      if(state.playlistMode==='starred')api.setPlaylistMode('all');
-    }
-    api.switchSidebarTab(state.playerUIFavorites?'queue':key);
-    api.updatePlaylistHeader();api.renderPlaylist();refresh();syncDrawer();
+    applyDrawer(key===activeDrawer()?'':key,true);
+    write('drawer',activeDrawer());
   }
-  if(!state.sidebarHidden)api.toggleSidebar();
+  // Read the latest value, even when several tabs changed it before this event.
+  function restoreDrawer(){
+    const key=read('drawer','queue');
+    if(key!==activeDrawer())applyDrawer(key);
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key==='playerUI.drawer'||e.key===null)restoreDrawer();
+  });
   if(state.playlistMode==='starred')api.setPlaylistMode('all');
+  restoreDrawer();
   function drawRail(){
     rail.replaceChildren();
     for(const [path,ar,en,fn] of navigation){

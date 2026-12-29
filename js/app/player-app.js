@@ -1118,12 +1118,150 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         if (state.sidebarTab === 'saved') renderSavedPlaylists();
       }
 
-      function applyTracksSnapshotToSavedEntry(pl, tracks) {
+      let scanningFolder = false;
+      let queueRefreshButton;
+
+      function folderRefreshButton(playlistId) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'saved-pl-icon-btn folder-refresh';
+        button.disabled = scanningFolder;
+        button.title = t('refreshFolder');
+        button.setAttribute('aria-label', button.title);
+        button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L4 8m0-5v5h5M4 14a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></svg>';
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          void refreshFolder(playlistId ?? state.activeSavedPlaylistId);
+        });
+        return button;
+      }
+
+      function scanning(busy) {
+        scanningFolder = busy;
+        for (const button of document.querySelectorAll('.folder-refresh')) {
+          button.disabled = busy;
+          button.setAttribute('aria-busy', String(busy));
+        }
+      }
+
+      async function refreshFolder(id) {
+        if (scanningFolder || !desktopBridge?.readFolder) return;
+        const saved = id && StateStore.loadSavedPlaylists().find(p => p.id === id);
+        const active = id === state.activeSavedPlaylistId;
+        const folder = id ? saved?.nativeFolderPath : state.nativeFolderPath;
+        if (!folder) return;
+        const queue = state.allTracks;
+        const original = queue.slice();
+        const openSeq = savedPlaylistOpenSeq;
+        scanning(true);
+        try {
+          const result = await desktopBridge.readFolder(folder, true);
+          if (!result) return; // Native picker cancelled.
+          const { folderPath, entries } = result;
+          if (!folderPath || !Array.isArray(entries)) throw Error('Invalid folder result');
+          const root = folderKey(folderPath);
+          if (root !== folderKey(folder) &&
+              !await ask(t('refreshRelink', { folder: folderPath }), t('refreshFolder'))) return;
+          const media = entries.filter(e => ['audio', 'video', 'subtitle'].includes(e.kind));
+          if (media.some(e => !pathKey(e.fullPath).startsWith(root))) throw Error('Unexpected folder entry');
+          const scan = buildTracksFromDesktopEntries(media);
+          const previous = saved ? savedRows(saved) : original;
+          const { tracks, added, removed } = mergeFolder(previous, scan.tracks);
+          if (!tracks.length && previous.length && !await ask(t('refreshEmpty'), t('refreshFolder'))) return;
+
+          // A scan or a native picker may outlive the queue it was started for.
+          if (openSeq !== savedPlaylistOpenSeq || (active && (id !== state.activeSavedPlaylistId ||
+              queue !== state.allTracks || queue.length !== original.length ||
+              queue.some((item, i) => item !== original[i])))) {
+            showInfo(t('refreshChanged'));
+            return;
+          }
+          let label = result.folderName || state.folderName;
+          if (saved) {
+            const lists = StateStore.loadSavedPlaylists();
+            const next = lists.find(p => p.id === id);
+            if (!sameSnapshot(saved, next)) {
+              showInfo(t('refreshChanged'));
+              return;
+            }
+            label = next.name;
+            refreshResume(next, previous, tracks);
+            next.nativeFolderPath = folderPath;
+            next.folderName = result.folderName || next.folderName;
+            applyTracksSnapshotToSavedEntry(next, tracks, false);
+            next.updatedAt = Date.now();
+            if (!StateStore.saveSavedPlaylists(lists)) return;
+            state.savedPlaylists = lists;
+            if (active) state.linkedSnapshot = next;
+            renderSavedPlaylists();
+            void keepPlaylistFiles(next.nativeFilePaths);
+          }
+          if (active) await replaceFolderQueue(tracks, scan.subMap, label, folderPath);
+          showInfo(added || removed ? t('refreshSummary', { added, removed }) : t('refreshSame'));
+        } catch (error) {
+          errorHandler.log('playlist.refreshFolder', error);
+          showNotice(t('refreshFailed'), true);
+        } finally {
+          scanning(false);
+        }
+      }
+
+      async function replaceFolderQueue(tracks, subMap, label, folderPath) {
+        const current = getCurrentTrack();
+        const index = state.allTracks.indexOf(current);
+        const playing = !el.media.paused && !el.media.ended;
+        const retained = tracks.findIndex(track => sameFile(current, track));
+        const valid = new Set(tracks.map(track => track.key));
+        state.upNextKeys = state.upNextKeys.filter(key => valid.has(key));
+        if (!valid.has(state.stopAfterKey)) state.stopAfterKey = '';
+        state.lastRemovedUndo = null;
+        state.incompleteList = null;
+        session.cancel();
+        if (!tracks.length) {
+          const id = state.activeSavedPlaylistId;
+          trackLoadGen++;
+          subtitleOpGen++;
+          clearQueue();
+          state.activeSavedPlaylistId = id;
+          state.nativeFolderPath = folderPath;
+          state.folderName = label;
+          state.sourceMode = 'desktop';
+          updatePlaylistHeader();
+          return;
+        }
+        if (retained < 0) {
+          const next = tracks[Math.min(Math.max(index, 0), tracks.length - 1)];
+          await applyLoadedTracks(tracks, subMap, label, 'desktop', {
+            restoreSavedPosition: false, autoPlay: playing, keepActiveSavedPlaylist: true,
+            nativeFolderPath: folderPath, preferredKey: next.key, startTime: 0
+          });
+          return;
+        }
+        // Preserve object identity for in-flight playback and conversion callbacks.
+        tracks[retained] = current;
+        state.allTracks = tracks;
+        state.nativeFolderPath = folderPath;
+        state.folderName = label;
+        state.subtitlesByBaseKey = subMap;
+        if (!getModeQueue().length) {
+          state.playlistMode = 'all';
+          updateModeTabsUI();
+        }
+        updateModeCounts();
+        updateSidebarCounts();
+        updatePlaylistHeader();
+        updateTransportAvailability();
+        updateNowPlayingUI();
+        renderPlaylist();
+        persistPlaybackState();
+      }
+
+      function applyTracksSnapshotToSavedEntry(pl, tracks, remember = true) {
         if (!pl || !Array.isArray(tracks)) return;
         const paths = tracks.map((tr) => tr.fullPath).filter(Boolean);
         const oldPaths=new Set(pl.nativeFilePaths||[]);
         const added=paths.filter(p=>!oldPaths.has(p));
-        if(added.length)void keepPlaylistFiles(added);
+        if(remember && added.length)void keepPlaylistFiles(added);
         pl.trackKeys = tracks.map((tr) => tr.key);
         pl.trackMeta = tracks.map(buildSavedTrackMeta);
         pl.nativeFilePaths = paths;
@@ -1203,6 +1341,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         state.savedPlaylists = nextSavedPlaylists;
         state.activeSavedPlaylistId = id;
+        state.linkedSnapshot = entry;
         persistPlaybackState();
         renderSavedPlaylists();
         updateSidebarCounts();
@@ -1239,7 +1378,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
         if(desktopBridge && (exactFilePaths.length || (!pl.nativeFolderPath && pl.trackMeta?.length))){
           try{
-            const {rows,missing}=await resolveSaved(pl,desktopBridge,async n=>seq===savedPlaylistOpenSeq&&await ask(state.lang==='ar'?
+            const {rows,missing,selectedFolder}=await resolveSaved(pl,desktopBridge,async n=>seq===savedPlaylistOpenSeq&&await ask(state.lang==='ar'?
               'عدد الملفات غير المتاحة '+n+'. هل تختار مجلداً لإعادة ربط الملفات؟':'Unavailable files: '+n+'. Locate their folder?',state.lang==='ar'?'اختيار المجلد':'Locate folder'));
             if(seq!==savedPlaylistOpenSeq)return;
             if(!rows.length){showInfo(t('savedFilesMissing',{name:pl.name}));return}
@@ -1248,9 +1387,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             await keepPlaylistFiles(rows.map(row=>row.fullPath));
             if(seq!==savedPlaylistOpenSeq)return;
             if(rows.some(row=>pathKey(pl.trackMeta?.[row.savedIndex]?.fullPath||exactFilePaths[row.savedIndex])!==pathKey(row.fullPath))){
-              storageManager.update(latest=>{
+              const relinked=storageManager.update(latest=>{
                 const saved=latest.savedPlaylists?.find(p=>p.id===pl.id);
-                if(!saved)return latest;
+                if(!sameSnapshot(pl,saved))return latest;
                 const paths=[...(saved.nativeFilePaths||[])];
                 const meta=saved.trackMeta||[];
                 if(Math.max(paths.length,meta.length)!==rows.length+missing)return latest;
@@ -1266,8 +1405,13 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
                   }
                 }
                 saved.nativeFilePaths=paths.map((path,i)=>path||meta[i]?.fullPath).filter(Boolean);
+                const inside=dir=>saved.nativeFilePaths.every(path=>pathKey(path).startsWith(folderKey(dir)));
+                if(saved.nativeFolderPath && !inside(saved.nativeFolderPath)){
+                  saved.nativeFolderPath=!missing && selectedFolder && inside(selectedFolder)?selectedFolder:'';
+                }
                 return latest;
               });
+              if(relinked.ok)Object.assign(pl,relinked.state.savedPlaylists.find(p=>p.id===pl.id));
             }
             const used=new Set();
             for(const item of tracks){
@@ -1278,10 +1422,11 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             const match=tracks.find(x=>x.key===targetTrackKey)||(named.length===1?named[0]:null);
             state.sortMode='custom';updateSortButtonUI();
             state.incompleteList=missing?pl.id:null;
+            state.linkedSnapshot=pl;
             state.activeSavedPlaylistId=pl.id;state.playlistMode='all';updateModeTabsUI();
             await applyLoadedTracks(tracks,subMap,pl.name,'desktop',{
               restoreSavedPosition:false,autoPlay:true,keepActiveSavedPlaylist:true,
-              preferredKey:match?.key,startTime:match?targetTime:0
+              nativeFolderPath:pl.nativeFolderPath || '',preferredKey:match?.key,startTime:match?targetTime:0
             });
             if(seq!==savedPlaylistOpenSeq)return;
             switchSidebarTab('queue');renderSavedPlaylists();
@@ -1309,6 +1454,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
               updateSortButtonUI();
             }
             state.activeSavedPlaylistId = pl.id;
+            state.linkedSnapshot = pl;
+            state.incompleteList = null;
             state.playlistMode = pl.playlistMode || 'all';
             updateModeTabsUI();
             await applyLoadedTracks(tracks, subMap, pl.name, 'desktop', {
@@ -1812,6 +1959,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
             deleteSavedPlaylist(pl.id);
           });
 
+          if (pl.nativeFolderPath && desktopBridge?.readFolder && !desktopBridge.isAndroid) {
+            headActions.appendChild(folderRefreshButton(pl.id));
+          }
           headActions.appendChild(quickDelBtn);
           top.append(dragGrip, titleWrap, headActions);
 
@@ -1875,7 +2025,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           });
 
           card.addEventListener('keydown', (e) => {
-            if (e.target.closest('input')) return;
+            if (e.target.closest('input, button')) return;
             if (e.key === 'Enter') {
               openSavedPlaylist(pl.id);
             } else if (e.key === 'Delete') {
@@ -2129,7 +2279,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
 
           if (state.activeSavedPlaylistId && state.allTracks.length > 0) {
             const pl = latestPlaylists.find((p) => p.id === state.activeSavedPlaylistId);
-            if (pl) {
+            const linked = state.linkedSnapshot;
+            if (pl && (!linked?.nativeFolderPath || linked.id !== pl.id || sameSnapshot(linked, pl))) {
               if (track) {
                 pl.lastTrackKey = track.key;
                 pl.lastTrackName = track.name;
@@ -2154,6 +2305,9 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         });
 
         if (res.ok) {
+          if (state.activeSavedPlaylistId) {
+            state.linkedSnapshot = res.state.savedPlaylists.find(p => p.id === state.activeSavedPlaylistId);
+          }
           session.committed();
           checkpointWarned = false;
           state.savedSession = { ...sessionPatch, savedPlaylists: res.state.savedPlaylists };
@@ -4374,6 +4528,17 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
         el.clearQueueBtn.hidden = total === 0;
         el.openSavePlBarBtn.hidden = total === 0;
+        const canRefresh = state.nativeFolderPath && desktopBridge?.readFolder && !desktopBridge.isAndroid;
+        if (canRefresh && !queueRefreshButton) {
+          queueRefreshButton = folderRefreshButton();
+          queueRefreshButton.id = 'refreshFolderBtn';
+          el.openSavePlBarBtn.before(queueRefreshButton);
+        }
+        if (queueRefreshButton) {
+          queueRefreshButton.hidden = !canRefresh;
+          queueRefreshButton.title = t('refreshFolder');
+          queueRefreshButton.setAttribute('aria-label', queueRefreshButton.title);
+        }
       }
 
       /* =======================================================================
@@ -8271,6 +8436,7 @@ import {playerUI,restoreChoices} from '../player/player-ui.js';
 import {beginPlayback,recoverPlayback,stopConversion} from '../player/playback.js';
 
 import {pathKey,resolveSaved} from '../player/restore.js';
+import { folderKey, mergeFolder, refreshResume, sameFile, sameSnapshot, savedRows } from '../player/folder-refresh.js';
 
 import { mountChannels, enabled as channelsActive } from '../player/channel-tools.js';
 import { discoverOutputs } from '../player/audio-outputs.js';

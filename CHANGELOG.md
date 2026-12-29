@@ -4,6 +4,20 @@ All notable changes to **همزة** are documented in this file.
 
 ---
 
+## [2.0.2] - 2026-12-30
+
+### همزة لويندوز
+
+- استخدم «تحديث من المجلد» في قائمة التشغيل الحالية أو بجوار اسم القائمة المحفوظة لإضافة المقاطع الجديدة وإزالة المقاطع التي لم تعد في المجلد. يظل المقطع الحالي في موضعه إذا كان متاحًا.
+- يفتح الشريط الجانبي على قائمة التشغيل عند أول استخدام. تتشارك التبويبات حالة الشريط والقسم المختار ويتذكّرها البرنامج عند إعادة فتحه.
+- يظهر اسم الناشر في تطبيقات ويندوز المثبتة باسم **أحمد أشرف زُرعه**.
+
+### Windows x64
+
+- Refresh an open folder or a saved folder playlist in place. Keep the order of surviving tracks and continue playing the current file when available.
+- The sidebar starts open on Queue and remembers your selection across tabs and restarts.
+- Updated the publisher shown in Windows Installed apps.
+
 ## [2.0.1] - 2026-12-17
 
 ### همزة لويندوز

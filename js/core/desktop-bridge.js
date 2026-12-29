@@ -367,11 +367,11 @@ export function attachDesktopBridge(win = typeof window !== 'undefined' ? window
       }
       return invoke('hamza_get_embedded_artwork', { filePath });
     },
-    readFolder: (folderPath) => {
+    readFolder: (folderPath, requireComplete = false) => {
       if (isAndroid && getAndroidNative() && String(folderPath || '').startsWith('content://')) {
         return callAndroidAsync((native, cbId) => native.readFolder(cbId, String(folderPath)));
       }
-      return invoke('hamza_read_folder', { folderPath, lang: win.document?.documentElement?.lang || 'en' });
+      return invoke('hamza_read_folder', { folderPath, requireComplete, lang: win.document?.documentElement?.lang || 'en' });
     },
     readTextFile: (filePath) => {
       if (isAndroid && getAndroidNative() && String(filePath || '').startsWith('content://')) {

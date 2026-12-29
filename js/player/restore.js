@@ -20,9 +20,11 @@ export async function resolveSaved(pl,bridge,ask){
   const byPath=new Map(found.map(r=>[pathKey(r.fullPath),r]));
   const ordered=slots.map(t=>byPath.get(pathKey(t.fullPath)));
   const missing=ordered.filter(x=>!x).length;
+  let selectedFolder;
   if(missing&&await ask(missing)){
     const folder=await bridge.selectFolder();
     if(folder?.entries?.length){
+      selectedFolder=folder.folderPath;
       const pool=mediaRows(folder.entries);
       const candidates=new Map();
       for(const item of pool){
@@ -54,5 +56,5 @@ export async function resolveSaved(pl,bridge,ask){
   }
   const rows=[];
   ordered.forEach((r,i)=>{if(r)rows.push({...r,savedKey:slots[i].key||'',savedIndex:i,duration:r.duration||slots[i].duration||null})});
-  return {rows,missing:slots.length-rows.length};
+  return {rows,missing:slots.length-rows.length,selectedFolder};
 }

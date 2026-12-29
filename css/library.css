@@ -912,6 +912,28 @@
       color: var(--accent-text, var(--accent));
     }
 
+    .folder-refresh:disabled {
+      cursor: progress;
+      opacity: 0.6;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .folder-refresh:disabled svg { animation: folder-refresh-spin 1s linear infinite; }
+      @keyframes folder-refresh-spin { to { transform: rotate(360deg); } }
+    }
+
+    .playlist-header:has(.folder-refresh:not([hidden])) {
+      flex-wrap: wrap;
+    }
+
+    #sidebarPane .playlist-header:has(.folder-refresh:not([hidden])) .playlist-heading-group {
+      min-width: 108px;
+    }
+
+    .playlist-header:has(.folder-refresh:not([hidden])) .playlist-header-actions {
+      margin-inline-start: auto;
+    }
+
     .saved-pl-head-actions {
       display: flex;
       align-items: center;

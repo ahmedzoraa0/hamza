@@ -120,3 +120,29 @@ assert.deepEqual(matrix({...defaults, mono:true}), [.5,.5,.5,.5]);
 assert.deepEqual(matrix({...defaults, swap:true}), [0,1,1,0]);
 assert.deepEqual(matrix({...defaults, balance:100}), [0,0,0,1]);
 console.log('Stereo, one-sided repair, swap, balance and mono passed');
+
+import { mergeFolder, refreshResume, savedRows, sameSnapshot, sameFile } from '../app/js/player/folder-refresh.js';
+{
+  const make = (file, key, size = 50) => ({ fullPath: 'D:/Music/' + file, key, name: file, size });
+  const old = [make('B.mp3', 'keep'), make('old.mp4', 'gone'), make('A.mp3', 'last')];
+  const next = [make('a.mp3', 'a'), make('new.mp4', 'new'), make('B.mp3', 'b'), make('new.mp4', 'dup')];
+  next[2].fullPath = '\\\\?\\d:\\music\\B.mp3';
+  const list = { id: 'p', nativeFolderPath: 'D:/Music', nativeFilePaths: old.map(x => x.fullPath),
+    trackMeta: [...old].reverse(), lastTrackKey: 'keep', lastTime: 17 };
+  const { tracks, added, removed } = mergeFolder(savedRows(list), next);
+  assert.deepEqual([added, removed], [1, 1]);
+  assert.deepEqual(tracks.map(t => t.key), ['keep', 'last', 'dup']);
+  assert.equal(sameFile(old[0], tracks[0]), true);
+  assert.equal(sameFile(old[0], make('B.mp3', 'keep', 65)), false);
+  refreshResume(list, old, tracks);
+  assert.equal(list.lastTime, 17);
+  list.lastTrackKey = 'gone';
+  refreshResume(list, old, tracks);
+  assert.deepEqual([list.lastTrackKey, list.lastTime], ['keep', 0]);
+  assert.ok(sameSnapshot(list, { ...list, name: 'renamed' }));
+  assert.ok(!sameSnapshot(list, { ...list, nativeFilePaths: tracks.map(t => t.fullPath) }));
+  refreshResume(list, old, []);
+  assert.equal(list.lastTrackKey, '');
+  assert.equal(mergeFolder(tracks, tracks).added, 0);
+  console.log('Folder order, additions, removal, path aliases, empty list and resume checks passed');
+}

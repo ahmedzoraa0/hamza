@@ -1,9 +1,9 @@
 {
   "name": "hamza",
   "productName": "همزة",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "همزة لويندوز",
-  "author": "Ahmed Zoraa",
+  "author": "أحمد أشرف زُرعه",
   "license": "MIT",
   "scripts": {
     "tauri": "tauri",
