@@ -15,6 +15,8 @@ import { sanitizeSubtitleStyle as sanitizeSharedSubtitleStyle } from '../modules
 export const TAB_TO_SHELL_TYPES = Object.freeze(
   new Set([
     'hamza-tab-ready',
+    'hamza-restore-tabs',
+    'hamza-forget-tabs',
     'hamza-tab-state',
     'hamza-new-tab',
     'hamza-close-tab',
@@ -114,6 +116,8 @@ export function validateTabToShellMessage(data, expectedTabId) {
 
   switch (type) {
     case 'hamza-tab-ready':
+    case 'hamza-restore-tabs':
+    case 'hamza-forget-tabs':
     case 'hamza-new-tab':
     case 'hamza-close-tab':
       return { type, tabId };

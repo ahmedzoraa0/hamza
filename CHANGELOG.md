@@ -4,6 +4,18 @@ All notable changes to **همزة** are documented in this file.
 
 ---
 
+## [Unreleased]
+
+### همزة لويندوز
+
+- عند إعادة فتح همزة، اختر «استعادة كل التبويبات» لاسترجاع قوائمها ومواضع التشغيل والعودة إلى التبويب الذي كنت تستخدمه. تبقى التبويبات الأخرى متوقفة.
+- إذا احتاج أحد التبويبات إلى إذن للوصول إلى ملفاته، يمكنك اختيار المجلد من داخله دون تعطيل استعادة التبويبات الأخرى.
+
+### Windows x64
+
+- Restore all tabs from the previous session, including the active tab, queues and playback positions. Background tabs stay paused.
+- If a tab needs file access, locate its folder from that tab without interrupting the others.
+
 ## [2.0.2] - 2026-12-30
 
 ### همزة لويندوز

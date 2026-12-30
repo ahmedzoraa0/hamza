@@ -25,6 +25,7 @@ function instrumentPlayer() {
         mini:active=>phase3.applyMiniPlayerVisuals(active,false),
         full:active=>{state.windowFullscreen=active;el.mediaStage.classList.toggle('is-pseudo-fullscreen',active);onFullscreenChange()}
       };
+      if(window.sessionBridge)window.savedFixture.connect(window.sessionBridge);
       window.playerUITestOpen=rows=>{
         const {tracks,subMap}=buildTracksFromDesktopEntries(rows,{preserveOrder:true});
         state.videoDisplayMode='audio';
@@ -190,6 +191,7 @@ server.listen(0,'127.0.0.1',async()=>{
     work=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'hamza-media-'));
     await require('./media-check.cjs')(page,ui,work);
     await checks.saved(page,ui,thumbnail);
+    await require('./tab-check.cjs')(page);
     if(errors.length)throw errors[0];
     // Exercise the real initial-tab timer and both manual entry points in a fresh session.
     const qa = await browser.newPage({viewport:{width:1280,height:800}});

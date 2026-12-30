@@ -1,3 +1,4 @@
+import { workspaceSession } from '../player/tab-session.js';
 import { report } from '../player/diagnostics.js';
 /**
  * Top-Level Multi-Tab Workspace Shell (Phase 1 Messaging Hardening + Phase 3 Window Layout & Mini Player).
@@ -86,6 +87,9 @@ export function initWorkspaceShell() {
 
   const tabs = [];
   let activeTabId = null;
+  const sessions = workspaceSession({
+    tabs, activeId: () => activeTabId, create: createTab, activate: activateTab, win: window
+  });
   import('../player/player-ui.js').then(m=>m.shell(()=>tabs.find(t=>t.id===activeTabId)?.iframe.contentWindow));
   let tabSeq = 0;
 
@@ -664,6 +668,7 @@ export function initWorkspaceShell() {
     const target = tabs.find((tb) => tb.id === tabId);
     if (!target) return;
     activeTabId = tabId;
+    sessions.changed();
     tabs.forEach((tb) => {
       tb.iframe.classList.toggle('is-active', tb.id === tabId);
     });
@@ -718,6 +723,7 @@ export function initWorkspaceShell() {
     const wasInSplit = isInSplit(tabId);
     const partnerId = wasInSplit ? (tabId === split.firstId ? split.secondId : split.firstId) : null;
     const [removed] = tabs.splice(idx, 1);
+    sessions.changed();
     try {
       removed.iframe.src = 'about:blank';
     } catch (error) { report('tab.detach', error); }
@@ -813,8 +819,17 @@ export function initWorkspaceShell() {
 
     const { tab, message: msg } = received;
 
+    if (msg.type === 'hamza-restore-tabs') {
+      sessions.restore(tab);
+      return;
+    }
+    if (msg.type === 'hamza-forget-tabs') {
+      sessions.forget();
+      return;
+    }
     if (msg.type === 'hamza-tab-ready') {
       tab.ready = true;
+      sessions.ready(tab);
       if (tab.pendingExternalPaths && tab.pendingExternalPaths.length > 0) {
         const queued = tab.pendingExternalPaths;
         tab.pendingExternalPaths = null;
@@ -860,6 +875,7 @@ export function initWorkspaceShell() {
       tab.title = msg.title || '';
       tab.isPlaying = Boolean(msg.isPlaying);
       tab.hasMedia = Boolean(msg.hasMedia);
+      sessions.changed();
       tab.canPrev = Boolean(msg.canPrev);
       tab.canNext = Boolean(msg.canNext);
       tab.kind = msg.kind || '';
@@ -906,6 +922,7 @@ export function initWorkspaceShell() {
       if (msg.action === 'minimize') {
         shellDesktop?.minimizeWindow?.().catch(error => report('window.minimize', error));
       } else if (msg.action === 'close') {
+        sessions.save();
         windowLayout.captureAndSaveCurrentGeometry().finally(() => {
           shellDesktop?.closeWindow?.().catch(error => report('window.close', error));
         });
@@ -1013,6 +1030,7 @@ export function initWorkspaceShell() {
     }
     if (winCloseBtn) {
       winCloseBtn.addEventListener('click', async () => {
+        sessions.save();
         await windowLayout.captureAndSaveCurrentGeometry();
         shellDesktop.closeWindow?.().catch(error => report('window.close', error));
       });

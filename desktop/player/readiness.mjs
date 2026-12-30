@@ -146,3 +146,56 @@ import { mergeFolder, refreshResume, savedRows, sameSnapshot, sameFile } from '.
   assert.equal(mergeFolder(tracks, tracks).added, 0);
   console.log('Folder order, additions, removal, path aliases, empty list and resume checks passed');
 }
+
+import { parseSession, snapshotTab, workspaceSession, tabSession, sessionKey } from '../app/js/player/tab-session.js';
+{
+  const one = { fullPath: 'D:/one.mp4', key: 'x', name: 'one.mp4' };
+  const point = snapshotTab({ allTracks:[one], activeSavedPlaylistId:'saved' }, one,
+    { currentTime:42, paused:false });
+  const second = snapshotTab({ allTracks:[one], pendingSeekTime:16 }, one,
+    { currentTime:0, paused:true });
+  assert.deepEqual(point.paths, []);
+  assert.deepEqual(second.paths, [one.fullPath]);
+  const saved = { active:2, tabs:[point,null,second] };
+  assert.equal(parseSession(JSON.stringify(saved)).tabs[2].time,16);
+  assert.equal(parseSession('{"tabs":[{},{}],"active":1}'), null);
+  assert.equal(parseSession('{"tabs":[null],"active":-1}'), null);
+  const storage = new Map([[sessionKey, JSON.stringify(saved)]]);
+  const win = Object.assign(new EventTarget(), {
+    document:new EventTarget(), setTimeout:()=>0, clearTimeout:()=>{},
+    localStorage:{
+      getItem:k=>storage.get(k), setItem:(k,v)=>storage.set(k,v), removeItem:k=>storage.delete(k)
+    }
+  });
+  let focus = 0, offered;
+  const calls = [], tabs = [];
+  function create() {
+    const id = tabs.length;
+    const api = {
+      offer:n=>{offered=n}, dismiss:()=>{}, read:()=>saved.tabs[id],
+      restore:(entry,selected)=>calls.push([id,entry?.time,selected])
+    };
+    const tab = { id, iframe:{contentWindow:{[tabSession]:api}} };
+    tabs.push(tab);
+    return tab;
+  }
+  const initial = create();
+  const session = workspaceSession({tabs, win, activeId:()=>focus, create, activate:i=>{focus=i}});
+  session.ready(initial);
+  assert.equal(offered,3);
+  session.save();
+  assert.ok(storage.has(sessionKey));
+  session.restore(initial);
+  session.restore(initial);
+  session.ready(tabs[1]);
+  session.ready(tabs[2]);
+  await new Promise(done=>setTimeout(done,0));
+  assert.equal(focus,2);
+  assert.deepEqual(calls,[[0,42,false],[1,undefined,false],[2,16,true]]);
+  tabs.pop();
+  win.dispatchEvent(new Event('pagehide'));
+  assert.equal(JSON.parse(storage.get(sessionKey)).tabs.length,2);
+  session.forget();
+  assert.ok(!storage.has(sessionKey));
+  console.log('Tab session validation, active selection, blank tabs, closed tabs and history reset passed');
+}

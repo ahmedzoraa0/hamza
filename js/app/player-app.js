@@ -1,3 +1,4 @@
+import { snapshotTab, tabSession } from '../player/tab-session.js';
 import { createMixer } from './mixer.js';
 import { createHandleStore } from './handles.js';
 import { playerElements } from './elements.js';
@@ -502,6 +503,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
           if (key) node.textContent = t(key);
         });
 
+        if (!el.resumeBanner.hidden && !restoringTab) tabOffer();
         el.menuOverflow.title = t('menuOverflow');
         el.menuOverflow.setAttribute('aria-label', t('menuOverflow'));
         el.menuBar.setAttribute('aria-label', t('menuOverflow'));
@@ -2773,7 +2775,7 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         stopConversion(); state.currentKey = '';
         state.searchQuery = '';
         el.searchInput.value = '';
-        el.resumeBanner.hidden = true;
+        dismissTabs();
 
         if (getModeQueue().length === 0 && state.playlistMode !== 'all') {
           state.playlistMode = 'all';
@@ -5374,6 +5376,108 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
         }
       }
 
+      let pendingTab = null;
+      let restoreCount = 0;
+      let restoringTab = false;
+
+      function tabOffer() {
+        if (!pendingTab && !restoreCount) return;
+        const caption = el.resumeSessionBtn.querySelector('span');
+        caption.dataset.i18n = pendingTab ? 'restoreLocate' : 'restoreTabs';
+        caption.textContent = t(caption.dataset.i18n);
+        el.resumeTrackLabel.textContent = pendingTab
+          ? pendingTab.name || pendingTab.label : t('tabCount', { count: restoreCount });
+        el.resumeDetailLabel.textContent = t(pendingTab ? 'restoreMissing' : 'restoreDetail');
+        el.resumeBanner.hidden = false;
+      }
+
+      function dismissTabs() {
+        pendingTab = null;
+        restoreCount = 0;
+        el.resumeBanner.hidden = true;
+        const caption = el.resumeSessionBtn.querySelector('span');
+        caption.dataset.i18n = 'btnResumeLast';
+        caption.textContent = t('btnResumeLast');
+      }
+
+      async function restoreTab(entry, selected, locate = false) {
+        if (restoringTab || state.allTracks.length) return;
+        dismissTabs();
+        if (!entry) return;
+        const generation = trackLoadGen;
+        restoringTab = true;
+        pendingTab = entry;
+        try {
+          const lists = StateStore.loadSavedPlaylists();
+          const saved = lists.find(list => list.id === entry.list);
+          // Use each saved list's latest membership, but this tab's own cursor.
+          // Never launch file dialogs in background tabs.
+          const source = saved || { nativeFilePaths: entry.paths.length ? entry.paths : [entry.path] };
+          if (!desktopBridge?.inspectPaths) return;
+          const { rows, missing, selectedFolder } = await resolveSaved(source, desktopBridge, () => locate);
+          if (generation !== trackLoadGen || !rows.length || entry !== pendingTab) return;
+          const { tracks, subMap } = buildTracksFromDesktopEntries(rows, { preserveOrder: true });
+          const used = new Set();
+          for (const item of tracks) {
+            if (item.savedKey && !used.has(item.savedKey)) item.key = item.savedKey;
+            used.add(item.key);
+          }
+          const current = tracks.find(tr => pathKey(tr.fullPath) === pathKey(entry.path))
+            || tracks.find(tr => tr.key === entry.key);
+          let folder = saved ? saved.nativeFolderPath : entry.folder;
+          if (folder && selectedFolder && tracks.every(tr => pathKey(tr.fullPath).startsWith(folderKey(selectedFolder)))) {
+            folder = selectedFolder;
+          }
+          if (folder && tracks.some(tr => !pathKey(tr.fullPath).startsWith(folderKey(folder)))) folder = '';
+          state.savedPlaylists = lists;
+          state.activeSavedPlaylistId = saved?.id || null;
+          state.linkedSnapshot = saved;
+          state.incompleteList = missing ? saved?.id : null;
+          state.sortMode = entry.sort;
+          state.playlistMode = entry.mode;
+          state.videoDisplayMode = entry.display;
+          updateModeTabsUI();
+          updateSortButtonUI();
+          pendingTab = null;
+          await applyLoadedTracks(tracks, subMap, saved?.name || entry.label, 'desktop', {
+            restoreSavedPosition: false, keepActiveSavedPlaylist: !!saved,
+            nativeFolderPath: folder || '', preferredKey: current?.key,
+            autoPlay: !!(selected && current && entry.playing), startTime: current ? entry.time : 0
+          });
+          if (missing) showInfo(t('restorePartial'));
+        } catch (error) {
+          errorHandler.log('tabs.restore', error);
+        } finally {
+          restoringTab = false;
+          if (pendingTab && generation === trackLoadGen) tabOffer();
+        }
+      }
+
+      if (IS_TAB_FRAME) {
+        window[tabSession] = Object.freeze({
+          read: () => snapshotTab(state, getCurrentTrack(), el.media) || pendingTab,
+          restore: restoreTab,
+          offer(count) {
+            if (!IS_INITIAL_TAB || state.allTracks.length) return;
+            restoreCount = count;
+            tabOffer();
+          },
+          dismiss: dismissTabs
+        });
+        window.addEventListener('playerUI-history-reset', () => postToShell('hamza-forget-tabs'));
+      }
+
+      function resumeFromBanner() {
+        if (restoreCount) {
+          dismissTabs();
+          postToShell('hamza-restore-tabs');
+        } else if (pendingTab) {
+          void restoreTab(pendingTab, true, true);
+        } else {
+          void handleResumeLastSession();
+        }
+      }
+
       let resumeOffered=false;
       function refreshResumeBanner(initial=false) {
         if(state.currentKey || state.allTracks.length){el.resumeBanner.hidden=true;return}
@@ -7039,8 +7143,8 @@ export function initPlayerApp({ currentTabId, isInitialTab, isTabFrame }) {
       });
 
       // Resume & Notice
-      el.resumeSessionBtn.addEventListener('click', handleResumeLastSession);
-      el.dismissResumeBtn.addEventListener('click',()=>{el.resumeBanner.hidden=true});
+      el.resumeSessionBtn.addEventListener('click', resumeFromBanner);
+      el.dismissResumeBtn.addEventListener('click', dismissTabs);
       el.closeNoticeBtn.addEventListener('click', () => hideNotice());
       if (el.videoZoomChip) {
         el.videoZoomChip.addEventListener('click', (ev) => {
