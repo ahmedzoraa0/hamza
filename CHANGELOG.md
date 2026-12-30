@@ -4,28 +4,20 @@ All notable changes to **همزة** are documented in this file.
 
 ---
 
-## [Unreleased]
-
-### همزة لويندوز
-
-- عند إعادة فتح همزة، اختر «استعادة كل التبويبات» لاسترجاع قوائمها ومواضع التشغيل والعودة إلى التبويب الذي كنت تستخدمه. تبقى التبويبات الأخرى متوقفة.
-- إذا احتاج أحد التبويبات إلى إذن للوصول إلى ملفاته، يمكنك اختيار المجلد من داخله دون تعطيل استعادة التبويبات الأخرى.
-
-### Windows x64
-
-- Restore all tabs from the previous session, including the active tab, queues and playback positions. Background tabs stay paused.
-- If a tab needs file access, locate its folder from that tab without interrupting the others.
-
 ## [2.0.2] - 2026-12-30
 
 ### همزة لويندوز
 
+- اختر «استعادة كل التبويبات» عند إعادة فتح همزة لاسترجاع القوائم ومواضع التشغيل والعودة إلى التبويب الأخير. تبقى التبويبات الأخرى متوقفة. يمكنك اختيار مجلد أي تبويب يحتاج إلى إذن من داخله.
+- إذا كنت قد ثبّتَّ النسخة الأولى من 2.0.2، نزّل المثبّت مجددًا من هذه الصفحة لتفعيل استعادة التبويبات. لا يظهر تحديث تلقائي عند ثبات رقم الإصدار.
 - استخدم «تحديث من المجلد» في قائمة التشغيل الحالية أو بجوار اسم القائمة المحفوظة لإضافة المقاطع الجديدة وإزالة المقاطع التي لم تعد في المجلد. يظل المقطع الحالي في موضعه إذا كان متاحًا.
 - يفتح الشريط الجانبي على قائمة التشغيل عند أول استخدام. تتشارك التبويبات حالة الشريط والقسم المختار ويتذكّرها البرنامج عند إعادة فتحه.
 - يظهر اسم الناشر في تطبيقات ويندوز المثبتة باسم **أحمد أشرف زُرعه**.
 
 ### Windows x64
 
+- Restore all tabs from the previous session, including the active tab, queues and playback positions. Background tabs stay paused.
+- Already using the first build of 2.0.2? Download this installer again to get tab restoration. Automatic updates only detect higher version numbers.
 - Refresh an open folder or a saved folder playlist in place. Keep the order of surviving tracks and continue playing the current file when available.
 - The sidebar starts open on Queue and remembers your selection across tabs and restarts.
 - Updated the publisher shown in Windows Installed apps.

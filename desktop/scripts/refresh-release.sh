@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A name correction on a mutable, existing Windows release. Never create a release,
+# Refresh one mutable Windows release in place. Never create a release,
 # replace an unrelated asset, force-push a reference, or change the release version.
 set -euo pipefail
 : "${GH_REPO:?}" "${GITHUB_SHA:?}" "${TAG:?}" "${REQUEST:?}"
@@ -22,9 +22,9 @@ jq -e --arg tag "$TAG" --argjson id "$id" '
 name="Hamza-Setup-$TAG.exe"
 # Limit the change to one installer, its detached signature and the checksum file.
 prior=$(jq -er --arg version "$TAG" '[.assets[].name | select(endswith("-Setup-"+$version+".exe"))] | select(length==1) | .[0]' existing.json)
-[[ $prior =~ ^[A-Za-z0-9.-]+$ && $prior != "$name" ]]
+[[ $prior =~ ^[A-Za-z0-9.-]+$ ]]
 asset_id() {
-  jq -er --arg name "$1" '[.assets[] | select(.name==$name) | .id] | select(length==1) | .[0]' existing.json
+  jq -er --arg name "$1" '[.assets[] | select(.name==$name) | .id] | select(length==1) | .[0]' "${2:-existing.json}"
 }
 old_installer=$(asset_id "$prior")
 old_signature=$(asset_id "$prior.minisig")
@@ -39,28 +39,59 @@ check_asset() {
 check_asset Windows-codec-sources.tar.gz stage/Windows-codec-sources.tar.gz existing.json
 (cd stage && sha256sum -c SHA256SUMS.txt)
 test -s "stage/$name.minisig"
-# Stage all replacement files first and compare server-side digests before the switch.
-pending="checksums-$GITHUB_SHA.txt"
-cp stage/SHA256SUMS.txt "$pending"
-gh release upload "$TAG" "stage/$name" "stage/$name.minisig" "$pending"
+# Upload under temporary names so the current installer remains downloadable
+# while GitHub verifies the replacement bytes, even for a same-name rebuild.
+names=(SHA256SUMS.txt "$name.minisig" "$name")
+prior_names=(SHA256SUMS.txt "$prior.minisig" "$prior")
+old_ids=("$old_checksum" "$old_signature" "$old_installer")
+pending=()
+new_ids=()
+for i in 0 1 2; do
+  pending+=("pending-$GITHUB_SHA-$i.bin")
+  cp "stage/${names[i]}" "${pending[i]}"
+done
+gh release upload "$TAG" "${pending[@]}"
 gh api "$release" > staged.json
-check_asset "$name" "stage/$name" staged.json
-check_asset "$name.minisig" "stage/$name.minisig" staged.json
-check_asset "$pending" "$pending" staged.json
-new_checksum=$(jq -er --arg name "$pending" '.assets[] | select(.name==$name) | .id' staged.json)
+for i in 0 1 2; do
+  check_asset "${pending[i]}" "stage/${names[i]}" staged.json
+  new_ids+=("$(asset_id "${pending[i]}" staged.json)")
+  test "$(asset_id "${prior_names[i]}" staged.json)" = "${old_ids[i]}"
+done
 test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
 test "$(gh api "$ref" --jq '.object.sha')" = "$previous"
-# The new commit descends from the original source. Only advance this one tag.
-gh api --method PATCH "$repo/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=false --silent
-test "$(gh api "$ref" --jq '.object.sha')" = "$GITHUB_SHA"
+test "$(gh api "$repo/releases/latest" --jq .id)" = "$id"
 rename_asset() {
   gh api --method PATCH "$repo/releases/assets/$1" -f name="$2" --silent
 }
-rename_asset "$old_checksum" "previous-$id.txt"
-if ! rename_asset "$new_checksum" SHA256SUMS.txt; then
-  rename_asset "$old_checksum" SHA256SUMS.txt
-  exit 1
-fi
+# Keep each original asset until all three replacements have been checked.
+# If promotion fails, put the original names back in reverse order.
+renamed=0
+promoted=0
+rollback() {
+  local i
+  for ((i=renamed-1; i>=0; i--)); do
+    if (( i < promoted )); then
+      rename_asset "${new_ids[i]}" "${pending[i]}" || echo "::error::Could not unstage ${names[i]}"
+    fi
+    rename_asset "${old_ids[i]}" "${prior_names[i]}" || echo "::error::Check original asset ${old_ids[i]}"
+  done
+}
+trap rollback EXIT
+for i in 0 1 2; do
+  rename_asset "${old_ids[i]}" "previous-$GITHUB_SHA-$i.bin"
+  renamed=$((i+1))
+  rename_asset "${new_ids[i]}" "${names[i]}"
+  promoted=$((i+1))
+done
+gh api "$release" > promoted.json
+for i in 0 1 2; do
+  check_asset "${names[i]}" "stage/${names[i]}" promoted.json
+done
+# Only advance the specified tag, without forcing or changing older releases.
+test "$(gh api "$ref" --jq '.object.sha')" = "$previous"
+gh api --method PATCH "$repo/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=false --silent
+trap - EXIT
+test "$(gh api "$ref" --jq '.object.sha')" = "$GITHUB_SHA"
 jq -n --arg title "همزة $TAG" --arg commit "$GITHUB_SHA" --rawfile body notes.md \
   '{name:$title,target_commitish:$commit,body:$body}' > edit.json
 gh api --method PATCH "$release" --input edit.json > updated.json

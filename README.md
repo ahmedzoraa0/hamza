@@ -18,7 +18,7 @@
 | الاستخدام | ما يقدّمه المشغّل |
 | --- | --- |
 | **تنظيم المكتبة** | افتح مجلداً وابدأ التشغيل مباشرة. ابحث بالاسم أو الفنان أو الألبوم، وأضف ما تحب إلى المفضّلة. |
-| **قوائم التشغيل** | احفظ قوائمك واستأنف من آخر موضع. اضغط «تحديث من المجلد» لمزامنة القائمة مع الملفات الموجودة حاليًا. استورد وصدّر قوائم <bdi>XSPF</bdi> و<bdi>M3U8</bdi> و<bdi>PLS</bdi>. |
+| **قوائم التشغيل** | اختر «استعادة كل التبويبات» عند فتح همزة لتعود إلى قوائمك ومواضع التشغيل. اضغط «تحديث من المجلد» لمزامنة القائمة مع الملفات الموجودة حاليًا. استورد وصدّر قوائم <bdi>XSPF</bdi> و<bdi>M3U8</bdi> و<bdi>PLS</bdi>. |
 | **المقارنة بين ملفين** | افتح كل ملف في تبويب، واعرضهما جنباً إلى جنب. لكل تبويب قائمة تشغيل ومخرج صوت مستقلّان. |
 | **مراجعة درس أو مشهد** | غيّر سرعة التشغيل، وكرّر المقطع بين نقطتين <bdi>A–B</bdi>، واحفظ علامة زمنية للعودة إليه. |
 | **مشاهدة الفيديو** | انتقل إطاراً بإطار، والتقط صورة، أو ثبّت المشغّل المصغّر فوق النوافذ أثناء العمل. |
@@ -85,6 +85,7 @@
 <ul>
   <li>تشغيل ملفاتك المحلية لا يحتاج إلى الإنترنت. يتصل فحص التحديثات بموقع GitHub، ويستخدم البحث الاختياري عن الكلمات معلومات المقطع للبحث في LRCLIB.</li>
   <li>إذا اختفت بعض السماعات، اختر «إظهار مخارج الصوت المخفية». قد يطلب همزة إذن الميكروفون مؤقتاً لقراءة أسماء الأجهزة، ثم يوقفه دون تسجيل الصوت أو إرساله.</li>
+  <li>لاستعادة تبويبات الملفات غير المحفوظة دون اختيار المجلد مرة أخرى، فعّل «تذكّر كل الملفات والمجلدات المختارة» في إعدادات الخصوصية قبل فتح الملفات.</li>
   <li>لاستعادة الوصول إلى ملفات قوائمك بعد إغلاق البرنامج، فعّل خيار «تذكّر ملفات القوائم المحفوظة بعد الإغلاق» في إعدادات الخصوصية. قد تحتوي النسخة الاحتياطية على مسارات ملفاتك، فاحتفظ بها في مكان خاص.</li>
 </ul>
 </details>
@@ -97,7 +98,7 @@
 
 **[Download the latest release](https://github.com/ahmedzoraa0/hamza/releases/latest)** · [Keyboard shortcuts](#keys) · [Release notes](CHANGELOG.md)
 
-- **Library and tabs.** Search tracks, save favourites, resume playback and exchange XSPF, M3U8 and PLS playlists. Refresh folder playlists in place. The sidebar remembers your selection across tabs and restarts. Compare two files side by side with separate queues and audio outputs.
+- **Library and tabs.** Search tracks, save favourites, resume playback and exchange XSPF, M3U8 and PLS playlists. Restore all tabs and their playback positions after a restart. Refresh folder playlists in place. The sidebar remembers your selection across tabs and restarts. Compare two files side by side with separate queues and audio outputs.
 - **Audio.** In EQ, enable **Fix one-sided audio** to hear a single active channel through both speakers. Stereo returns when both channels are active. Adjust five frequency bands, auto level, compression, mono, channel swap, balance and delay.
 - **Video and study.** Change speed, loop an A–B segment, bookmark a timestamp, step through frames, take a snapshot or keep a mini player on top.
 - **Subtitles and lyrics.** Load SRT or VTT subtitles and double-click **CC** to adjust timing and style. Open synced LRC lyrics or plain text. Online lyrics search uses LRCLIB with your consent.
